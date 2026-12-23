@@ -12,10 +12,10 @@ const line = (points: Point[]) => `M${points.map(([x, y]) => `${r2(x)} ${r2(y)}`
 const FREEHAND = { size: STROKE_WIDTH + 1, thinning: 0.5, smoothing: 0.5, streamline: 0.5, last: true }
 
 /** Outline of a freehand stroke (perfect-freehand) through normalised points, as a closed path to fill. */
-export function strokePath(points: readonly Point[]): string {
+export function strokePath(points: readonly Point[], size = FREEHAND.size): string {
   const outline = getStroke(
     points.map(([x, y]) => [x * CANVAS.w, y * CANVAS.h]),
-    FREEHAND,
+    { ...FREEHAND, size },
   )
   if (outline.length === 0) return ''
   let d = `M${r2(outline[0][0])} ${r2(outline[0][1])}`

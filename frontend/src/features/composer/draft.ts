@@ -30,7 +30,7 @@ export const DEFAULTS = { paper: 'yellow', paperShape: 'square', ink: 'black', f
 
 export const EMPTY_LAYERS: Layers = { strokes: [], shapes: [], stickers: [] }
 
-export const ERASER_RADIUS = 14
+export const eraserRadius = (brush: number) => brush * 2 + 2
 /** Canvas px between two sampled points of a stroke: keeps the point budget for long lines. */
 export const MIN_STEP = 3
 export const STAMP_SIZE = 0.22
@@ -62,9 +62,9 @@ export function hasContent(draft: Draft): boolean {
 }
 
 /** Text keeps inside the silhouette's safe box, with room for at least a line and a few letters. */
-export function clampText(text: Pick<NoteText, 'x' | 'y' | 'font'>, paperShape: string): { x: number; y: number } {
+export function clampText(text: Pick<NoteText, 'x' | 'y' | 'font' | 'size'>, paperShape: string, measuredHeight = 0): { x: number; y: number } {
   const [x0, y0, x1, y1] = safeRect(paperShape)
-  const line = (fontFor(text.font).fontSize * LINE_HEIGHT) / CANVAS.h
+  const line = Math.max(fontFor(text.font, text.size).fontSize * LINE_HEIGHT, measuredHeight) / CANVAS.h
   return {
     x: round4(clamp(text.x, x0, Math.max(x0, x1 - MIN_TEXT_WIDTH))),
     y: round4(clamp(text.y, y0, Math.max(y0, y1 - line))),
@@ -132,12 +132,12 @@ function shapeTouched(shape: DrawingShape, c: Point, r: number): boolean {
  * One eraser dab at `c` (normalised): splits touched strokes, removes touched shapes.
  * Returns null when nothing was touched. Splitting can add strokes: past the cap the shortest fragments go.
  */
-export function erase(layers: Layers, c: Point, limits: Limits): Pick<Layers, 'strokes' | 'shapes'> | null {
+export function erase(layers: Layers, c: Point, limits: Limits, radius: number): Pick<Layers, 'strokes' | 'shapes'> | null {
   const centre = px(c)
   const fragments = new Set<Stroke>()
   let changed = false
   let strokes = layers.strokes.flatMap((stroke) => {
-    const pieces = eraseStroke(stroke, centre, ERASER_RADIUS)
+    const pieces = eraseStroke(stroke, centre, radius)
     if (!pieces) return [stroke]
     changed = true
     pieces.forEach((p) => fragments.add(p))
@@ -151,7 +151,7 @@ export function erase(layers: Layers, c: Point, limits: Limits): Pick<Layers, 's
     if (shortest < 0) break
     strokes = strokes.filter((_, i) => i !== shortest)
   }
-  const shapes = layers.shapes.filter((s) => !shapeTouched(s, centre, ERASER_RADIUS))
+  const shapes = layers.shapes.filter((s) => !shapeTouched(s, centre, radius))
   if (shapes.length !== layers.shapes.length) changed = true
   return changed ? { strokes, shapes } : null
 }
@@ -168,9 +168,9 @@ export function buildNoteIn(draft: Draft, door: Door): NoteIn {
     x: round4(door.x),
     y: round4(door.y),
     rotation: round2(door.rotation),
-    text: body ? { body, x: round4(draft.text.x), y: round4(draft.text.y), color: draft.text.color, font: draft.text.font } : null,
+    text: body ? { ...draft.text, body, x: round4(draft.text.x), y: round4(draft.text.y) } : null,
     drawing: {
-      strokes: draft.strokes.map((s) => ({ points: round(s.points), color: s.color })),
+      strokes: draft.strokes.map((s) => ({ ...s, points: round(s.points) })),
       shapes: draft.shapes.map((s) => ({
         shape: s.shape,
         x: round4(s.x),

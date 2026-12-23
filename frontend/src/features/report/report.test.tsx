@@ -83,13 +83,14 @@ describe('on-note actions follow hover, focus and touch (L35)', () => {
     expect(within(note).getByText('body a')).toBeTruthy()
   })
 
-  it('sit at the bottom right and leave room for the share slot of a later task', async () => {
+  it('places sharing and reporting together, opposite the like button', async () => {
     const { note } = await fridgeWith()
 
     fireEvent.mouseEnter(note)
 
     const actions = note.querySelector('.note__actions')!
-    expect(actions.querySelectorAll('button')).toHaveLength(1)
+    expect(Array.from(actions.querySelectorAll('.note__end-actions button'), button => button.getAttribute('aria-label')))
+      .toEqual(['Share this note', 'Report this note'])
     expect(note.lastElementChild).toBe(actions)
   })
 })

@@ -53,10 +53,23 @@ export function retire(qc: QueryClient, id: string, kind: 'fall' | 'fade') {
   if (leave(qc, id, kind)) countVisible(qc, -1)
 }
 
-/** The page is going away: forget every exit in progress. */
+type NoteEvent = Extract<ServerMessage, { type: `note.${string}` }>
+
+/** Events that arrived while the notes were being read, waiting for that read to end. */
+const queued: NoteEvent[] = []
+let unwatch: (() => void) | null = null
+const QUEUE_MAX = 1000
+/** An event was dropped because the queue was full: the notes must be read again once the read ends. */
+let overflowed = false
+
+/** The page is going away: forget every exit in progress and every event still waiting. */
 export function clearLeaving() {
   exits.forEach(clearTimeout)
   exits.clear()
+  unwatch?.()
+  unwatch = null
+  queued.length = 0
+  overflowed = false
 }
 
 function upsert(qc: QueryClient, note: Note) {
@@ -65,18 +78,55 @@ function upsert(qc: QueryClient, note: Note) {
   countVisible(qc, 1)
 }
 
+/** Once the read in flight has ended, applies what arrived meanwhile, in order, on top of its result. */
+function applyWhenIdle(qc: QueryClient) {
+  if (unwatch) return
+  const stop = qc.getQueryCache().subscribe((event) => {
+    const { query } = event
+    if (event.type !== 'updated' || query.queryKey[0] !== notesKey[0] || query.queryKey[1] !== notesKey[1]) return
+    if (query.state.fetchStatus !== 'idle') return
+    stop()
+    unwatch = null
+    // Idempotent on purpose: the result may or may not already hold what an event says.
+    queued.splice(0).forEach((message) => applyNoteEvent(qc, message))
+    if (overflowed) {
+      overflowed = false
+      void qc.invalidateQueries({ queryKey: notesKey })
+    }
+  })
+  unwatch = stop
+}
+
 /**
- * Applies a note event to the cache. If the notes are not loaded yet, or are being read right now (the answer may
- * predate the event), they are read again instead: the server's list always wins over a guess.
+ * Applies a note event to the cache. While the notes are being read (the answer may predate the event) it waits for
+ * the read to end and applies it on top, so a burst of events costs no extra read and never blanks the fridge.
  */
-export function applyNoteEvent(qc: QueryClient, message: Extract<ServerMessage, { type: `note.${string}` }>) {
-  if (!readNotes(qc) || qc.isFetching({ queryKey: notesKey }) > 0) {
-    // A read already under way may predate this event, and one with no data yet cannot be restarted in place:
-    // cancel it, then read again.
-    void qc.cancelQueries({ queryKey: notesKey }).then(() => qc.invalidateQueries({ queryKey: notesKey }))
-    void qc.invalidateQueries({ queryKey: fridgeKey })
+export function applyNoteEvent(qc: QueryClient, message: NoteEvent) {
+  if (message.type === 'note.hidden') {
+    qc.setQueriesData<NotesResponse>({ queryKey: ['notes-at'] }, (old) => old && {
+      ...old,
+      notes: old.notes.filter((note) => note.id !== message.id),
+    })
+    void qc.invalidateQueries({ queryKey: ['share-png'] })
+  }
+  if (qc.isFetching({ queryKey: notesKey }) > 0) {
+    if (queued.length >= QUEUE_MAX) {
+      queued.shift()
+      overflowed = true
+    }
+    queued.push(message)
+    applyWhenIdle(qc)
     return
   }
+  // Not loaded and not loading (a memory is on screen): the next read of the live fridge will be current anyway.
+  if (!readNotes(qc)) return
   if (message.type === 'note.pinned') return upsert(qc, message.note)
+  if (message.type === 'note.likes') {
+    qc.setQueryData<NotesResponse>(notesKey, (old) => old && {
+      ...old,
+      notes: old.notes.map((note) => note.id === message.id ? { ...note, like_count: message.like_count } : note),
+    })
+    return
+  }
   retire(qc, message.id, message.type === 'note.fallen' ? 'fall' : 'fade')
 }

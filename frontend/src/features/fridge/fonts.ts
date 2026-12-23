@@ -10,10 +10,24 @@ const FONTS: Record<string, { family: string; size: number }> = {
 const FALLBACK = { family: '', size: 24 }
 
 /** Font family stack and size (note-canvas px) for a catalog font slug; unknown slugs use a generic cursive. */
-export function fontFor(slug: string): { fontFamily: string; fontSize: number } {
+export function fontFor(slug: string, size?: number): { fontFamily: string; fontSize: number } {
   const font = Object.hasOwn(FONTS, slug) ? FONTS[slug] : FALLBACK
   return {
     fontFamily: font.family ? `"${font.family}", cursive` : 'cursive',
-    fontSize: font.size,
+    fontSize: size ?? font.size,
   }
+}
+
+/** Fits handwritten text within a paper shape, in unscaled canvas pixels. */
+export function fitCanvasText(el: HTMLElement, size: number, available: number, minimum: number): number {
+  const textarea = el instanceof HTMLTextAreaElement
+  if (textarea) el.style.height = '0px'
+  el.style.fontSize = `${size}px`
+  while (size > minimum && el.scrollHeight > available + 1) {
+    size -= 1
+    el.style.fontSize = `${size}px`
+  }
+  const height = el.scrollHeight
+  if (textarea) el.style.height = `${height}px`
+  return height
 }

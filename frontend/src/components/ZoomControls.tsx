@@ -18,7 +18,7 @@ export function ZoomControls() {
   const fit = useFridgeView((s) => s.fit)
 
   return (
-    <Cutout className="zc">
+    <Cutout className="zc" taped={false}>
       <div role="group" aria-label={t('zoom.group')} className="zc__row">
         <button
           type="button"

@@ -1,7 +1,13 @@
 import { useTranslation } from 'react-i18next'
+import { useMutation } from '@tanstack/react-query'
+import { Share } from 'pixelarticons/react/Share.js'
 
+import { getShareInstant } from '../api/client'
+import { useShare } from '../features/share/share'
 import { useNow } from '../hooks/useNow'
+import { CLOCK_BUTTON_ID } from '../features/travel/DateTimeWindow'
 import { useRealtime } from '../store/realtime'
+import { useTimeTravel } from '../store/timeTravel'
 import type { Language } from '../i18n'
 import { Cutout } from './Cutout'
 import { CalendarIcon, FridgeIcon } from './pixelIcons'
@@ -11,11 +17,19 @@ const LANGUAGES: { code: Language; label: string }[] = [
   { code: 'en', label: 'English' },
 ]
 
-/** Win98-style taskbar: the language toggle, the live count of visitors and the yellow clock (calendar is T12's). */
+/** Win98-style taskbar: the language toggle, the live count of visitors and the yellow clock, which opens the date and time window (time travel). */
 export function Taskbar() {
   const { t, i18n } = useTranslation()
   const now = useNow()
   const presence = useRealtime((s) => s.presence)
+  const open = useTimeTravel((s) => s.open)
+  const sharingFridge = useShare((s) => !!s.target && 'at' in s.target)
+  const share = useMutation({
+    mutationFn: async (trigger: HTMLButtonElement) => {
+      const at = useTimeTravel.getState().at ?? (await getShareInstant()).at
+      useShare.getState().open({ at }, trigger)
+    },
+  })
   const time = new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(now)
 
   return (
@@ -25,7 +39,20 @@ export function Taskbar() {
           <FridgeIcon className="start__icon" />
           <span>fridge-notes</span>
         </div>
-        <div className="tray">
+        <button
+          type="button"
+          className="share-trigger chunk"
+          aria-label={t('share.fridge')}
+          aria-haspopup="dialog"
+          aria-expanded={sharingFridge}
+          disabled={share.isPending}
+          onClick={(event) => share.mutate(event.currentTarget)}
+        >
+          <Share width={16} height={14} aria-hidden="true" focusable={false} />
+          <span>{t('share.trigger')}</span>
+        </button>
+        {share.isError && <span className="vh" role="status">{t('share.unavailable')}</span>}
+        <div className="taskbar__tray">
           <div className="lang" role="group" aria-label={t('language')}>
             {LANGUAGES.map(({ code, label }) => (
               <button
@@ -40,11 +67,22 @@ export function Taskbar() {
               </button>
             ))}
           </div>
-          <p className="presence">{presence === null ? t('presence.none') : t('presence.count', { count: presence })}</p>
-          <time className="clock" dateTime={new Date(now).toISOString()}>
+          <p className="presence" role="status">
+            <i aria-hidden="true" data-online={presence !== null} />
+            {presence === null ? t('presence.none') : t('presence.count', { count: presence })}
+          </p>
+          <button
+            type="button"
+            id={CLOCK_BUTTON_ID}
+            className="clock"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={() => useTimeTravel.getState().setOpen(!open)}
+          >
             <CalendarIcon className="clock__icon" />
-            <span>{time}</span>
-          </time>
+            <time dateTime={new Date(now).toISOString()}>{time}</time>
+            <span className="vh">{t('travel.open')}</span>
+          </button>
         </div>
       </Cutout>
     </footer>

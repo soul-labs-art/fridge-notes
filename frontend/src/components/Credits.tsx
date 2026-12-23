@@ -13,6 +13,8 @@ export function Credits() {
       <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
         CC BY-SA 4.0
       </a>
+      {' · '}
+      <a href="/about">{t('credits.about')}</a>
     </p>
   )
 }

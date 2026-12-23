@@ -13,6 +13,7 @@ import type { Note } from '../../api/types'
 import { useComposer } from '../../store/composer'
 import { useFridgeView } from '../../store/fridgeView'
 import { NoteView } from '../fridge/NoteView'
+import { noteHalfSize } from '../fridge/geometry'
 import type { Palette } from '../fridge/palette'
 import { PAPER_SHAPES } from '../fridge/paperShapes'
 import { DOOR } from '../fridge/view'
@@ -52,10 +53,17 @@ function PlacedNote({ rank, now, palette }: Props) {
   const rotationMax = useRotationMax()
   const draft = useComposer()
   const zoom = useFridgeView((s) => s.zoom)
+  const panY = useFridgeView((s) => s.ty)
+  const viewportHeight = useFridgeView((s) => s.viewport.h)
   const handle = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; from: { x: number; y: number } } | null>(null)
   const { door, submitting, retryIn } = draft
   const shaped = Object.hasOwn(PAPER_SHAPES, draft.paperShape)
+  const half = noteHalfSize(shaped)
+  const radians = door.rotation * Math.PI / 180
+  const lowerEdge = panY + zoom * (DOOR.y + door.y * DOOR.h
+    + Math.abs(Math.sin(radians)) * half.w + Math.cos(radians) * half.h)
+  const above = viewportHeight - lowerEdge < 68
 
   useEffect(() => handle.current?.focus(), [])
 
@@ -104,15 +112,16 @@ function PlacedNote({ rank, now, palette }: Props) {
     left: pct(door.x),
     top: pct(door.y),
     '--r': `${door.rotation}deg`,
-    '--z': rank + 30,
+    '--z': rank * 2 + 30,
     // Buttons on the note keep their on-screen size whatever the zoom.
     '--inv': (1 / zoom).toFixed(4),
+    '--bubble-gap': `${12 / zoom}px`,
   }
 
   return (
     <>
       <div className="placement__preview" aria-hidden="true" inert>
-        <NoteView note={note} rank={rank} now={now} palette={palette} />
+        <NoteView note={note} rank={rank} now={now} palette={palette} staticNote />
       </div>
       <div
         ref={handle}
@@ -128,9 +137,11 @@ function PlacedNote({ rank, now, palette }: Props) {
         onPointerCancel={() => (drag.current = null)}
         onKeyDown={onKeyDown}
       >
-        <button type="button" className="placement__ok" disabled={submitting || retryIn > 0} onClick={() => void pinNote(queryClient)}>
-          {t('place.confirm')}
-        </button>
+        <div className={`placement__bubble${above ? ' placement__bubble--above' : ''}`}>
+          <button type="button" className="chunk placement__ok" disabled={submitting || retryIn > 0} onClick={() => void pinNote(queryClient)}>
+            {t('place.confirm')}
+          </button>
+        </div>
       </div>
     </>
   )

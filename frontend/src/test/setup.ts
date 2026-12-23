@@ -6,6 +6,7 @@ import i18n from '../i18n'
 import { useComposer } from '../store/composer'
 import { useRealtime } from '../store/realtime'
 import { useReport } from '../store/report'
+import { useTimeTravel } from '../store/timeTravel'
 import { NOW } from './fixtures'
 import { installMockSocket } from './mockSocket'
 
@@ -16,6 +17,9 @@ beforeEach(async () => {
   useComposer.setState(useComposer.getInitialState(), true)
   useRealtime.setState(useRealtime.getInitialState(), true)
   useReport.setState(useReport.getInitialState(), true)
+  useTimeTravel.setState(useTimeTravel.getInitialState(), true)
+  // A past view lives in the address; every test starts at the plain page.
+  history.replaceState(null, '', '/')
   await i18n.changeLanguage('en')
   // No test reaches a real server: the app's live connection is a mock the test drives.
   installMockSocket()

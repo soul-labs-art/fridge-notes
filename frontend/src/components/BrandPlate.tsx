@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
-import { useFridge } from '../api/queries'
+import { useFridge, useNotes } from '../api/queries'
+import { useTimeTravel } from '../store/timeTravel'
 import { Cutout } from './Cutout'
 import { FridgeIcon } from './pixelIcons'
 
@@ -8,9 +9,13 @@ import { FridgeIcon } from './pixelIcons'
 export function BrandPlate() {
   const { t } = useTranslation()
   const { data: fridge } = useFridge()
-  const visible = fridge?.visible_count ?? '—'
+  // In a memory the count is that day's: the notes that were on the fridge then.
+  const memory = useTimeTravel((s) => s.at !== null)
+  const pastNotes = useNotes().data?.notes
+  const shown = memory ? pastNotes?.length : fridge?.visible_count
+  const visible = shown ?? '—'
   const capacity = fridge?.capacity ?? '—'
-  const filled = fridge ? Math.min(100, (fridge.visible_count / Math.max(1, fridge.capacity)) * 100) : 0
+  const filled = fridge && shown !== undefined ? Math.min(100, (shown / Math.max(1, fridge.capacity)) * 100) : 0
 
   return (
     <header className="top">
@@ -29,7 +34,7 @@ export function BrandPlate() {
             aria-label={t('capacity.label')}
             aria-valuemin={0}
             aria-valuemax={fridge?.capacity}
-            aria-valuenow={fridge?.visible_count}
+            aria-valuenow={shown}
           >
             <i style={{ width: `${filled}%` }} />
           </div>

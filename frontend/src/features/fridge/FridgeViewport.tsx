@@ -15,13 +15,16 @@ import { useCatalog, useFridge, useNotes } from '../../api/queries'
 import { useNow } from '../../hooks/useNow'
 import { errorMessage } from '../../i18n'
 import { createCursorSender, sendCursor } from '../../realtime/cursors'
-import { finishLeaving, leave } from '../../realtime/notes'
+import { finishLeaving, retire } from '../../realtime/notes'
 import { useFridgeView } from '../../store/fridgeView'
-import { useRealtime } from '../../store/realtime'
+import { useComposer } from '../../store/composer'
+import { type Leaving, useRealtime } from '../../store/realtime'
+import { useTimeTravel } from '../../store/timeTravel'
 import { capture } from '../composer/canvas'
 import { Placement } from '../composer/Placement'
 import { isExpired } from './ageing'
 import { DoorScraps } from './DoorScraps'
+import { FridgeBackdrop } from './FridgeBackdrop'
 import { GhostCursors } from './GhostCursors'
 import { NOTE_SCALE } from './geometry'
 import { NoteView } from './NoteView'
@@ -30,6 +33,7 @@ import { DOOR, PAN_STEP, PAN_STEP_FAST, ZOOM_STEP, hoverScale } from './view'
 
 /** setTimeout cannot wait longer than this (a signed 32-bit number of milliseconds). */
 const MAX_TIMER_MS = 2 ** 31 - 1
+const NOTHING_LEAVING: Record<string, Leaving> = {}
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 type Point = { x: number; y: number }
@@ -50,7 +54,11 @@ export function FridgeViewport() {
   const fridgeQuery = useFridge()
   const catalogQuery = useCatalog()
   const palette = useMemo(() => buildPalette(catalogQuery.data), [catalogQuery.data])
-  const now = useNow()
+  const liveNow = useNow()
+  // In a memory the clock stands at the instant travelled to: ageing and expiry are as they were then.
+  const at = useTimeTravel((s) => s.at)
+  const past = at !== null
+  const now = at ? Date.parse(at) : liveNow
   const ref = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture>({ pointers: new Map(), last: { x: 0, y: 0 }, moved: false })
   const zoom = useFridgeView((s) => s.zoom)
@@ -89,25 +97,28 @@ export function FridgeViewport() {
   }, [])
 
   const queryClient = useQueryClient()
-  const leaving = useRealtime((s) => s.leaving)
+  const liveLeaving = useRealtime((s) => s.leaving)
+  // Nothing falls, fades or expires in a memory.
+  const leaving = past ? NOTHING_LEAVING : liveLeaving
 
   // A note that is leaving stays until its animation ends, even if its time is up meanwhile.
   const notes = useMemo(
     () =>
       (notesQuery.data?.notes ?? [])
-        .filter((note) => leaving[note.id] || !isExpired(note, now))
+        .filter((note) => past || leaving[note.id] || !isExpired(note, now))
         .sort((a, b) => a.z - b.z),
-    [notesQuery.data, now, leaving],
+    [notesQuery.data, now, leaving, past],
   )
 
   // Every note falls when its own time is up (L34): the clients schedule it, the server never announces it.
   useEffect(() => {
+    if (past) return
     const timers = (notesQuery.data?.notes ?? []).flatMap((note) => {
       const wait = Date.parse(note.expires_at) - Date.now()
-      return wait > 0 && wait < MAX_TIMER_MS ? [setTimeout(() => leave(queryClient, note.id, 'fall'), wait)] : []
+      return wait > 0 && wait < MAX_TIMER_MS ? [setTimeout(() => retire(queryClient, note.id, 'fall'), wait)] : []
     })
     return () => timers.forEach(clearTimeout)
-  }, [notesQuery.data, queryClient])
+  }, [notesQuery.data, queryClient, past])
 
   const gone = useCallback((id: string) => finishLeaving(queryClient, id), [queryClient])
 
@@ -190,11 +201,21 @@ export function FridgeViewport() {
 
   const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
     const g = gesture.current
-    g.pointers.delete(event.pointerId)
+    const wasPanning = g.pointers.delete(event.pointerId)
     g.pinch = undefined
     const [rest] = [...g.pointers.values()]
     if (rest) g.last = rest
     else ref.current?.classList.remove('fv--panning')
+    if (!wasPanning || rest || g.moved || event.type !== 'pointerup') return
+    const draft = useComposer.getState()
+    if (draft.phase !== 'placing' || draft.submitting) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const view = useFridgeView.getState()
+    const x = ((event.clientX - rect.left - view.tx) / view.zoom - DOOR.x) / DOOR.w
+    const y = ((event.clientY - rect.top - view.ty) / view.zoom - DOOR.y) / DOOR.h
+    if (x < 0 || x > 1 || y < 0 || y > 1) return
+    draft.moveDoor(x, y)
+    event.currentTarget.querySelector<HTMLElement>('.placement')?.focus({ preventScroll: true })
   }
 
   // --inv keeps things that must stay readable (ghost cursors) at their screen size whatever the zoom.
@@ -204,7 +225,7 @@ export function FridgeViewport() {
     <div
       ref={ref}
       id="fridge"
-      className="fv"
+      className={`fv${past ? ' fv--memory' : ''}`}
       style={style}
       tabIndex={0}
       role="region"
@@ -228,24 +249,7 @@ export function FridgeViewport() {
           transform: `translate(${Math.round(tx * 100) / 100}px, ${Math.round(ty * 100) / 100}px) scale(${zoom.toFixed(4)})`,
         }}
       >
-        <div className="floor" aria-hidden="true" />
-        <div className="fridge" aria-hidden="true">
-          <div className="fridge__body">
-            <div className="fridge__cut">
-              <div className="fridge__top" />
-              <div className="fridge__bottom">
-                <i />
-              </div>
-              <i className="fridge__handle" />
-            </div>
-          </div>
-          <svg className="fridge__kick" viewBox="0 0 860 120" preserveAspectRatio="none">
-            <path d="M64 4L796 4L800 48L794 54L70 54L62 48z" fill="#2c3036" stroke="#101215" strokeWidth="2" />
-            <path d="M66 5L794 5" stroke="#9aa1ab" strokeWidth="3" />
-            <path d="M300 22h260M300 34h260" stroke="#4a5059" strokeWidth="3" strokeLinecap="round" />
-          </svg>
-          <i className="fridge__seam" />
-        </div>
+        <FridgeBackdrop />
         <section
           className="door"
           aria-labelledby="door-heading"
@@ -256,7 +260,8 @@ export function FridgeViewport() {
               width: DOOR.w,
               height: DOOR.h,
               '--sc': NOTE_SCALE,
-              '--zraise': notes.length + 10,
+              '--shaped-layer': notes.length,
+              '--zraise': notes.length * 2 + 10,
             } as Vars
           }
         >
@@ -273,6 +278,7 @@ export function FridgeViewport() {
                 now={now}
                 palette={palette}
                 leaving={leaving[note.id]}
+                readOnly={past}
                 onGone={gone}
               />
             ))}
@@ -287,7 +293,7 @@ export function FridgeViewport() {
       )}
       {empty && (
         <p className="fv__slip" role="status">
-          {t('fridge.empty')}
+          {past ? t('travel.empty') : t('fridge.empty')}
         </p>
       )}
       {error && (

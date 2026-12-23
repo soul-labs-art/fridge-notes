@@ -23,10 +23,15 @@
 /* ---- the window ---- */
 
 .cmp {
-  right: 26px;
-  top: 108px;
+  right: 14px;
+  top: 112px;
   z-index: 7;
-  width: min(680px, calc(100vw - 52px));
+  width: min(584px, calc(100vw - 28px));
+  transform: rotate(0.7deg);
+}
+
+.cmp:has([aria-expanded='true']) {
+  z-index: 24;
 }
 
 .cmp__window {
@@ -34,6 +39,8 @@
   padding: 3px;
   color: #000;
   font: 12px/1.3 var(--font-w98);
+  background: #f5f1e8;
+  box-shadow: none;
 }
 
 .cmp__window:focus {
@@ -41,9 +48,40 @@
 }
 
 .cmp .title-bar {
-  height: 28px;
+  height: 26px;
+  justify-content: flex-start;
+  gap: 4px;
   align-items: center;
   padding: 2px 4px;
+}
+
+.cmp__title-icon {
+  width: 13px;
+  height: 18px;
+  flex: none;
+}
+
+.cmp__title-controls {
+  display: flex;
+  margin-left: auto;
+  gap: 4px;
+}
+
+.cmp__title-controls .tbb {
+  width: 52px;
+  background: #a8d4ff;
+  box-shadow: inset 1px 1px #f0f8ff, inset -2px -2px #4f86b8, 0 0 0 1px #000;
+}
+
+.cmp__decoration {
+  display: grid;
+  width: 26px;
+  height: 24px;
+  place-items: center;
+  background: var(--w98-face);
+  box-shadow: var(--bevel-raised);
+  color: #000;
+  font: 700 15px/1 var(--font-w98);
 }
 
 .cmp .title-bar-text h2 {
@@ -79,7 +117,12 @@
 /* Dropdowns and trays hang over the window's edge like Win98's, so the body only scrolls when the screen is short. */
 .cmp__body {
   margin: 0;
-  padding: 10px;
+  padding: 8px 6px;
+}
+
+.cmp__body--dim {
+  opacity: 0.5;
+  filter: grayscale(0.5);
 }
 
 @media (max-height: 700px) {
@@ -92,7 +135,7 @@
 .cmp__cols {
   display: grid;
   grid-template-columns: 360px minmax(0, 1fr);
-  gap: 12px 14px;
+  gap: 8px 12px;
   align-items: start;
 }
 
@@ -104,8 +147,51 @@
 
 .cmp__side {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
+}
+
+.cmp__side > .grp + .grp,
+.cmp__side > .cmp__selects {
+  padding-top: 6px;
+  border-top: 1px solid #a6a194;
+}
+
+.cmp__pickers,
+.cmp__send {
+  grid-column: 1 / -1;
+}
+
+.cmp__send .send {
+  width: 100%;
+  min-height: 52px;
+}
+
+.cmp .sw {
+  width: 24px;
+  height: 24px;
+  --c: #fff;
+}
+
+.cmp .sw input:checked + i {
+  box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px #fff, 0 0 0 3px #000;
+}
+
+.cmp .cmp__brush i {
+  display: grid;
+  place-items: center;
+}
+
+.cmp .cmp__brush input:checked + i::after {
+  content: none;
+}
+
+.cmp .cmp__brush i::before {
+  content: '';
+  width: var(--brush-dot);
+  aspect-ratio: 1;
+  background: #000;
+  border-radius: 50%;
 }
 
 @media (max-width: 760px) {
@@ -372,7 +458,7 @@
   background: var(--c-pink);
 }
 
-.pk:last-child .pk__button {
+.pk:nth-of-type(2) .pk__button {
   background: #e3d4f7;
 }
 
@@ -449,13 +535,23 @@
   opacity: 0.85;
 }
 
+.tray__ghost > :is(svg, img) {
+  width: 100%;
+  height: 100%;
+}
+
 /* ---- counters, error and the pin button ---- */
 
 .cmp__counts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 12px;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
   margin: 0;
+}
+
+.cmp__letters {
+  margin-left: auto;
 }
 
 .cmp__counts div {
@@ -472,11 +568,6 @@
 .cmp__counts dd {
   margin: 0;
   font: 700 12px/1 var(--font-mono);
-}
-
-.cmp__counts meter {
-  width: 64px;
-  height: 10px;
 }
 
 .cmp__error {
@@ -532,8 +623,7 @@
   user-select: none;
 }
 
-.cv--pen,
-.cv--stamp {
+.cv--pen {
   cursor: crosshair;
 }
 
@@ -590,6 +680,7 @@
   resize: none;
   background: transparent;
   border: 0;
+  box-shadow: none;
   color: inherit;
   font: inherit;
   line-height: inherit;
@@ -601,14 +692,42 @@
   opacity: 1;
 }
 
+.cv__text:hover,
+.cv__text--selected {
+  outline: 2px dashed var(--c-focus);
+  outline-offset: 3px;
+}
+
 .cv__text:focus-within {
   outline: 2px solid var(--c-focus);
   outline-offset: 3px;
 }
+.cv__text-handle {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  background: #fff;
+  color: var(--c-focus);
+  border: 2px solid var(--c-focus);
+  box-shadow: none;
+  cursor: move;
+  touch-action: none;
+  opacity: 0;
+}
+
+.cv__text:hover .cv__text-handle,
+.cv__text--selected .cv__text-handle,
+.cv__text:focus-within .cv__text-handle {
+  opacity: 1;
+}
 
 .cv--pen .cv__text,
-.cv--eraser .cv__text,
-.cv--stamp .cv__text {
+.cv--eraser .cv__text {
   pointer-events: none;
 }
 
@@ -634,8 +753,7 @@
 }
 
 .cv--pen .obj,
-.cv--eraser .obj,
-.cv--stamp .obj {
+.cv--eraser .obj {
   pointer-events: none;
 }
 
@@ -693,21 +811,50 @@
   outline-style: solid;
 }
 
-/* A big, obvious button on the note that keeps its on-screen size at any zoom. */
-.placement__ok {
+.placement__bubble {
   position: absolute;
   left: 50%;
   top: 100%;
-  min-height: 44px;
-  margin-top: 16px;
-  padding: 0 18px;
-  background: #9ee6b8;
-  color: #000;
-  font: 700 15px/1 var(--font-w98);
-  white-space: nowrap;
-  cursor: pointer;
-  transform: translateX(-50%) scale(var(--inv));
+  margin-top: var(--bubble-gap);
+  padding: 6px;
+  background: var(--c-paper);
+  border: 1px solid #20160e;
+  box-shadow: 3px 4px 0 #0006;
+  transform: translateX(-50%) rotate(calc(-1 * var(--r))) scale(var(--inv));
   transform-origin: 50% 0;
+}
+
+.placement__bubble::before {
+  position: absolute;
+  left: calc(50% - 6px);
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-left: 1px solid #20160e;
+  border-top: 1px solid #20160e;
+  background: var(--c-paper);
+  content: '';
+  transform: rotate(45deg);
+}
+
+.placement__bubble--above {
+  top: auto;
+  bottom: 100%;
+  margin-top: 0;
+  margin-bottom: var(--bubble-gap);
+  transform-origin: 50% 100%;
+}
+
+.placement__bubble--above::before {
+  top: auto;
+  bottom: -6px;
+  transform: rotate(225deg);
+}
+
+.placement__ok {
+  min-height: 34px;
+  padding: 0 14px;
+  white-space: nowrap;
 }
 
 .placement__ok:disabled {
@@ -732,6 +879,14 @@
     4px 5px 0 rgba(0, 0, 0, 0.35);
   color: #000;
   transform: translateX(-50%);
+}
+
+@media (min-width: 1240px) and (min-height: 800px) {
+  .pbar {
+    left: calc((100% - 604px) / 2);
+    top: auto;
+    bottom: 18px;
+  }
 }
 
 .pbar__hint {

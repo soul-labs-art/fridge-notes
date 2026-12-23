@@ -38,7 +38,7 @@ export function DrawingLayer({ strokes, shapes, palette, className }: Props) {
         return (
           <path
             key={`stroke-${i}`}
-            d={strokePath(stroke.points)}
+            d={strokePath(stroke.points, stroke.size)}
             fill={color}
             stroke={color}
             strokeWidth={1}

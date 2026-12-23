@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react'
+import { type CSSProperties, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown } from 'pixelarticons/react/ArrowDown.js'
 import { ArrowLeft } from 'pixelarticons/react/ArrowLeft.js'
@@ -21,12 +21,12 @@ import type { Catalog } from '../../api/types'
 import { Cutout } from '../../components/Cutout'
 import { FridgeIcon } from '../../components/pixelIcons'
 import { errorMessage } from '../../i18n'
-import { type Tool, useComposer } from '../../store/composer'
+import { BRUSH_SIZES, type Tool, useComposer } from '../../store/composer'
 import { fontFor } from '../fridge/fonts'
 import { buildPalette } from '../fridge/palette'
 import { PAPER_SHAPES } from '../fridge/paperShapes'
 import { CanvasEditor } from './CanvasEditor'
-import { NUDGE, SCALE_STEP, TURN, hasContent, pointsUsed } from './draft'
+import { NUDGE, SCALE_STEP, TURN, hasContent } from './draft'
 import { PickerPopup } from './PickerPopup'
 import { SubmitError } from './SubmitError'
 import { ShapeTray, StickerTray } from './Trays'
@@ -37,32 +37,35 @@ const ICON = { width: 16, height: 16, 'aria-hidden': true, focusable: false } as
 /** The collapsible note composer (L24, L25): a Win98 window on the right, opened by the "New note" tab. */
 export function Composer() {
   const phase = useComposer((s) => s.phase)
-  return phase === 'open' ? <ComposerWindow /> : null
+  return phase === 'closed' ? null : <ComposerWindow placing={phase === 'placing'} />
 }
 
-function ComposerWindow() {
+function ComposerWindow({ placing }: { placing: boolean }) {
   const { t } = useTranslation()
   const catalogQuery = useCatalog()
-  const frame = useRef<HTMLElement>(null)
-  useEffect(() => frame.current?.focus(), [])
 
   return (
     <Cutout className="cmp">
-      <aside ref={frame} id="composer" className="window cmp__window" aria-labelledby="composer-title" tabIndex={-1}>
+      <aside id="composer" className="window cmp__window" aria-labelledby="composer-title" aria-hidden={placing || undefined} inert={placing}>
         <div className="title-bar">
+          <FridgeIcon className="cmp__title-icon" />
           <div className="title-bar-text">
             <h2 id="composer-title">{t('composer.title')}</h2>
           </div>
-          <button
+          <div className="cmp__title-controls">
+            <button
             type="button"
             className="tbb"
             aria-label={t('composer.minimize')}
             onClick={() => useComposer.getState().close()}
           >
             <i aria-hidden="true" />
-          </button>
+            </button>
+            <i className="cmp__decoration" aria-hidden="true">□</i>
+            <i className="cmp__decoration" aria-hidden="true">×</i>
+          </div>
         </div>
-        <div className="window-body cmp__body">
+        <div className={`window-body cmp__body${placing ? ' cmp__body--dim' : ''}`}>
           {catalogQuery.data ? (
             <Workbench catalog={catalogQuery.data} />
           ) : catalogQuery.error ? (
@@ -94,17 +97,21 @@ function Workbench({ catalog }: { catalog: Catalog }) {
       </div>
       <div className="cmp__side">
         <Tools />
-        <Swatches catalog={catalog} />
+        <Swatches catalog={catalog} kind="ink" />
+        <Brushes />
+        <Swatches catalog={catalog} kind="paper" />
         <Selects catalog={catalog} />
-        <div className="cmp__pickers">
+      </div>
+      <div className="cmp__pickers">
           <PickerPopup label={t('composer.shapes')} icon={<Shapes {...ICON} />}>
-            {(close) => <ShapeTray shapes={catalog.shapes} close={close} />}
+            {(close) => <ShapeTray catalog={catalog} close={close} />}
           </PickerPopup>
           <PickerPopup label={t('composer.stickers')} icon={<Sticker {...ICON} />}>
             {(close) => <StickerTray catalog={catalog} close={close} />}
           </PickerPopup>
-        </div>
         <Counts limits={limits} />
+      </div>
+      <div className="cmp__send">
         <SubmitError />
         <button type="button" className="send chunk" disabled={!canPin} onClick={() => useComposer.getState().startPlacing()}>
           <FridgeIcon className="send__icon" />
@@ -162,7 +169,7 @@ function Tools() {
 function SelectionBar() {
   const { t } = useTranslation()
   const selection = useComposer((s) => s.selection)
-  const sticker = selection?.kind === 'sticker'
+  const object = selection !== null && selection.kind !== 'text'
   const state = useComposer.getState
   const nudge = (dx: number, dy: number) => () => state().nudgeSelection(dx * NUDGE.small, dy * NUDGE.small)
   return (
@@ -172,16 +179,16 @@ function SelectionBar() {
       <IconButton label={t('move.down')} icon={<ArrowDown {...ICON} />} disabled={!selection} onClick={nudge(0, 1)} />
       <IconButton label={t('move.right')} icon={<ArrowRight {...ICON} />} disabled={!selection} onClick={nudge(1, 0)} />
       <span className="grp__gap" aria-hidden="true" />
-      <IconButton label={t('move.rotateLeft')} icon={<Reload {...ICON} className="flip" />} disabled={!sticker} onClick={() => state().turnSelection(-TURN)} />
-      <IconButton label={t('move.rotateRight')} icon={<Reload {...ICON} />} disabled={!sticker} onClick={() => state().turnSelection(TURN)} />
-      <IconButton label={t('composer.selection.smaller')} icon={<Minus {...ICON} />} disabled={!sticker} onClick={() => state().scaleSelection(-SCALE_STEP)} />
-      <IconButton label={t('composer.selection.larger')} icon={<Plus {...ICON} />} disabled={!sticker} onClick={() => state().scaleSelection(SCALE_STEP)} />
-      <IconButton label={t('composer.selection.remove')} icon={<Trash {...ICON} />} disabled={!sticker} onClick={() => state().removeSelection()} />
+      <IconButton label={t('move.rotateLeft')} icon={<Reload {...ICON} className="flip" />} disabled={!object} onClick={() => state().turnSelection(-TURN)} />
+      <IconButton label={t('move.rotateRight')} icon={<Reload {...ICON} />} disabled={!object} onClick={() => state().turnSelection(TURN)} />
+      <IconButton label={t('composer.selection.smaller')} icon={<Minus {...ICON} />} disabled={!selection} onClick={() => state().scaleSelection(-SCALE_STEP)} />
+      <IconButton label={t('composer.selection.larger')} icon={<Plus {...ICON} />} disabled={!selection} onClick={() => state().scaleSelection(SCALE_STEP)} />
+      <IconButton label={t('composer.selection.remove')} icon={<Trash {...ICON} />} disabled={!object} onClick={() => state().removeSelection()} />
     </div>
   )
 }
 
-function Swatches({ catalog }: { catalog: Catalog }) {
+function Swatches({ catalog, kind }: { catalog: Catalog; kind: 'ink' | 'paper' }) {
   const { t } = useTranslation()
   const ink = useComposer((s) => s.ink)
   const paper = useComposer((s) => s.paper)
@@ -193,16 +200,29 @@ function Swatches({ catalog }: { catalog: Catalog }) {
     </label>
   )
   return (
-    <>
-      <fieldset className="grp">
-        <legend className="vh">{t('composer.ink')}</legend>
-        {catalog.inks.map((i) => swatch('ink', i.key, i.color, ink === i.key, () => useComposer.getState().setInk(i.key)))}
-      </fieldset>
-      <fieldset className="grp">
-        <legend className="vh">{t('composer.paper')}</legend>
-        {catalog.papers.map((p) => swatch('paper', p.key, p.color, paper === p.key, () => useComposer.getState().setPaper(p.key)))}
-      </fieldset>
-    </>
+    <fieldset className="grp">
+      <legend className="vh">{t(`composer.${kind}`)}</legend>
+      {kind === 'ink'
+        ? catalog.inks.map((i) => swatch('ink', i.key, i.color, ink === i.key, () => useComposer.getState().setInk(i.key)))
+        : catalog.papers.map((p) => swatch('paper', p.key, p.color, paper === p.key, () => useComposer.getState().setPaper(p.key)))}
+    </fieldset>
+  )
+}
+
+function Brushes() {
+  const { t } = useTranslation()
+  const selected = useComposer((s) => s.brush)
+  return (
+    <fieldset className="grp cmp__brushes">
+      <legend className="vh">{t('composer.brush')}</legend>
+      {BRUSH_SIZES.map((size, index) => (
+        <label className="sw cmp__brush" key={size} style={{ '--brush-dot': `${[5, 9, 14][index]}px` } as CSSProperties}>
+          <input type="radio" name="brush" checked={size === selected} onChange={() => useComposer.getState().setBrush(size)} />
+          <i aria-hidden="true" />
+          <span className="vh">{t(`composer.brushSizes.${size}`)}</span>
+        </label>
+      ))}
+    </fieldset>
   )
 }
 
@@ -263,32 +283,24 @@ function Selects({ catalog }: { catalog: Catalog }) {
 function Counts({ limits }: { limits: Catalog['limits'] }) {
   const { t } = useTranslation()
   const body = useComposer((s) => s.text.body)
-  const strokes = useComposer((s) => s.strokes)
+  const strokes = useComposer((s) => s.strokes.length)
   const stickers = useComposer((s) => s.stickers.length)
-  const used = pointsUsed(strokes)
   return (
     <dl className="cmp__counts">
       <div>
-        <dt>{t('composer.counts.letters')}</dt>
-        <dd>{limits.text_max - body.length}</dd>
-      </div>
-      <div>
-        <dt>{t('composer.counts.strokes')}</dt>
-        <dd>
-          {strokes.length}/{limits.strokes_max}
-        </dd>
-      </div>
-      <div>
-        <dt>{t('composer.counts.stickers')}</dt>
+        <dt className="vh">{t('composer.counts.stickers')}</dt>
         <dd>
           {stickers}/{limits.stickers_max}
         </dd>
       </div>
-      <div>
-        <dt>{t('composer.counts.ink')}</dt>
-        <dd>
-          <meter aria-label={t('composer.counts.ink')} min={0} max={limits.points_max} value={limits.points_max - used} low={limits.points_max * 0.15} optimum={limits.points_max} />
-        </dd>
+      <div className="vh">
+        <dt>{t('composer.counts.strokes')}</dt>
+        <dd>{strokes}/{limits.strokes_max}</dd>
+      </div>
+      <div className="cmp__letters">
+        <Pencil {...ICON} />
+        <dt className="vh">{t('composer.counts.letters')}</dt>
+        <dd>{limits.text_max - body.length}</dd>
       </div>
     </dl>
   )

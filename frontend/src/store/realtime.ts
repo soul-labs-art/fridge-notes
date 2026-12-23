@@ -6,7 +6,7 @@ import type { GhostCursor } from '../realtime/messages'
 export const CURSOR_TTL_MS = 3000
 
 export type Leaving = 'fall' | 'fade'
-export type Fatal = 'forbidden' | 'not_found'
+export type Fatal = 'forbidden' | 'not_found' | 'failed'
 
 interface Ghost {
   x: number
@@ -19,6 +19,8 @@ interface RealtimeState {
   connection: 'connecting' | 'open' | 'retrying' | 'stopped'
   /** How many visitors are in the kitchen; null while disconnected or before the server says. */
   presence: number | null
+  /** The lifetime visit count, as the server last said. */
+  visitors: { date: string; count: number } | null
   /** Why live updates are off for good, when a retry cannot help. */
   fatal: Fatal | null
   cursors: Record<string, Ghost>
@@ -28,6 +30,7 @@ interface RealtimeState {
   opened: () => void
   closed: (code: number, retrying: boolean) => void
   setPresence: (count: number) => void
+  setVisitors: (date: string, count: number) => void
   setCursors: (cursors: GhostCursor[], now: number) => void
   sweepCursors: (now: number) => void
   startLeaving: (id: string, kind: Leaving) => void
@@ -38,6 +41,7 @@ interface RealtimeState {
 const initial = {
   connection: 'connecting' as const,
   presence: null,
+  visitors: null,
   fatal: null,
   cursors: {},
   leaving: {},
@@ -50,11 +54,13 @@ export const useRealtime = create<RealtimeState>((set, get) => ({
   closed: (code, retrying) =>
     set({
       connection: retrying ? 'retrying' : 'stopped',
-      fatal: retrying ? null : code === 4403 ? 'forbidden' : 'not_found',
+      fatal: retrying ? null : code === 4403 ? 'forbidden' : code === 4404 ? 'not_found' : 'failed',
       presence: null,
       cursors: {},
     }),
   setPresence: (presence) => set({ presence }),
+  setVisitors: (date, count) =>
+    set((state) => (state.visitors && state.visitors.count >= count ? state : { visitors: { date, count } })),
   setCursors: (cursors, now) =>
     set((s) => ({
       cursors: { ...s.cursors, ...Object.fromEntries(cursors.map((c) => [c.id, { x: c.x, y: c.y, seen: now }])) },

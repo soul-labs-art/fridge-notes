@@ -1,13 +1,25 @@
 import { useTranslation } from 'react-i18next'
 
+import { useVisitors } from '../api/queries'
+import { longDate } from '../features/travel/format'
+import { useRealtime } from '../store/realtime'
+import { dateOfAt, useTimeTravel } from '../store/timeTravel'
 import { Cutout } from './Cutout'
 import { BenchIcon } from './pixelIcons'
 
 const DIGITS = 6
 
-/** Frame of the visitor window: the live number is T12's, so the odometer shows dashes. */
+/** The lifetime counter follows live visits or the exact point in the fridge's history. */
 export function VisitorsWindow() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const at = useTimeTravel((s) => s.at)
+  const date = dateOfAt(at)
+  const live = useRealtime((s) => s.visitors)
+  const read = useVisitors(at).data
+  const count = at || !live ? read?.count : Math.max(live.count, read?.count ?? 0)
+  const digits = count === undefined ? Array.from({ length: DIGITS }, () => '—') : String(count).padStart(DIGITS, '0').split('')
+  const value = count === undefined ? '—' : String(count)
+  const when = date ? longDate(t, i18n.language, date) : null
   return (
     <aside className="under-wrap" aria-label={t('visitors.file')}>
       <Cutout className="under">
@@ -34,19 +46,19 @@ export function VisitorsWindow() {
           </div>
           <div className="window-body visitors">
             <div className="visitors__row">
-              <span className="odo" role="img" aria-label={t('visitors.counter', { value: '—' })}>
-                {Array.from({ length: DIGITS }, (_, i) => (
+              <span className="odo" role="img" aria-label={when ? t('visitors.counterOn', { date: when, value }) : t('visitors.counter', { value })}>
+                {digits.map((digit, i) => (
                   <span key={i} className="odo__digit" aria-hidden="true">
-                    —
+                    {digit}
                   </span>
                 ))}
               </span>
-              <span className="visitors__today">{t('visitors.today')}</span>
+              <span className="visitors__today">{when ? t('visitors.through', { date: when }) : t('visitors.totalShort')}</span>
+              <p className="bench">
+                <span>{t('visitors.bench')}</span>
+                <BenchIcon className="bench__icon" />
+              </p>
             </div>
-            <p className="bench">
-              <span>{t('visitors.bench')}</span>
-              <BenchIcon className="bench__icon" />
-            </p>
           </div>
         </div>
       </Cutout>

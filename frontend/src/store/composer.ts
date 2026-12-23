@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 import type { ApiError } from '../api/client'
-import type { Sticker } from '../api/types'
+import type { DrawingShape, Sticker } from '../api/types'
 import {
   DEFAULTS,
   type Door,
@@ -15,18 +15,23 @@ import {
   clamp,
   clampText,
   erase,
+  eraserRadius,
   moveSticker,
   pixelGap,
   pointsUsed,
   round4,
+  wrapDegrees,
 } from '../features/composer/draft'
 import { noteHalfSize } from '../features/fridge/geometry'
+import { fontFor } from '../features/fridge/fonts'
 import { PAPER_SHAPES } from '../features/fridge/paperShapes'
 import { DOOR } from '../features/fridge/view'
 import { useFridgeView } from './fridgeView'
 
-export type Tool = 'select' | 'pen' | 'eraser' | 'text' | 'stamp'
-export type Selection = { kind: 'text' } | { kind: 'sticker'; index: number } | null
+export type Tool = 'select' | 'pen' | 'eraser' | 'text'
+export const BRUSH_SIZES = [3, 6, 10] as const
+type Brush = typeof BRUSH_SIZES[number]
+export type Selection = { kind: 'text' } | { kind: 'sticker' | 'shape'; index: number } | null
 type Phase = 'closed' | 'open' | 'placing'
 
 const HISTORY_MAX = 100
@@ -35,7 +40,7 @@ interface ComposerState extends Draft {
   phase: Phase
   tool: Tool
   ink: string
-  stampShape: string
+  brush: Brush
   selection: Selection
   /** Layer snapshots before each action; the layers are immutable, so a snapshot is just references. */
   history: Layers[]
@@ -56,20 +61,21 @@ interface ComposerState extends Draft {
 
   setTool: (tool: Tool) => void
   setInk: (key: string) => void
+  setBrush: (brush: Brush) => void
   setPaper: (key: string) => void
   setPaperShape: (key: string) => void
   setFont: (key: string) => void
-  setStampShape: (key: string) => void
   setBody: (body: string) => void
-  placeText: (p: Point) => void
+  placeText: (p: Point, height?: number) => void
   select: (selection: Selection) => void
 
   startStroke: (p: Point, limits: Limits) => boolean
   extendStroke: (p: Point, limits: Limits) => void
-  stamp: (p: Point, limits: Limits) => boolean
+  addShape: (shape: string, p: Point, limits: Limits) => boolean
   addSticker: (id: string, p: Point, limits: Limits) => boolean
   /** Sets a sticker's fields; `record` keeps an undo step (drags record once, through `checkpoint`). */
   patchSticker: (index: number, patch: Partial<Sticker>, record?: boolean) => void
+  patchShape: (index: number, patch: Partial<DrawingShape>, record?: boolean) => void
   nudgeSelection: (dx: number, dy: number) => void
   turnSelection: (degrees: number) => void
   scaleSelection: (delta: number) => void
@@ -125,7 +131,7 @@ export const useComposer = create<ComposerState>((set, get) => ({
   phase: 'closed',
   tool: 'select',
   ink: DEFAULTS.ink,
-  stampShape: 'heart',
+  brush: 6,
   selection: null,
   history: [],
   erasing: false,
@@ -146,22 +152,26 @@ export const useComposer = create<ComposerState>((set, get) => ({
   cancelPlacing: () => set({ phase: 'open' }),
 
   setTool: (tool) => set((s) => ({ tool, selection: tool === 'select' || tool === 'text' ? s.selection : null })),
-  setInk: (key) =>
-    set((s) => ({ ...edited(s), ink: key, text: s.selection?.kind === 'text' ? { ...s.text, color: key } : s.text })),
+  setInk: (key) => {
+    const s = get()
+    set({ ...edited(s), ink: key, text: s.selection?.kind === 'text' ? { ...s.text, color: key } : s.text })
+    if (s.selection?.kind === 'shape') get().patchShape(s.selection.index, { color: key })
+  },
+  setBrush: (brush) => set({ brush }),
   setPaper: (paper) => set((s) => ({ ...edited(s), paper })),
   setPaperShape: (paperShape) =>
     set((s) => ({ ...edited(s), paperShape, text: { ...s.text, ...clampText(s.text, paperShape) } })),
   setFont: (font) => set((s) => ({ ...edited(s), text: { ...s.text, font, ...clampText({ ...s.text, font }, s.paperShape) } })),
-  setStampShape: (stampShape) => set({ stampShape, tool: 'stamp', selection: null }),
   setBody: (body) => set((s) => ({ ...edited(s), text: { ...s.text, body } })),
-  placeText: ([x, y]) =>
-    set((s) => ({ ...edited(s), selection: { kind: 'text' }, text: { ...s.text, ...clampText({ ...s.text, x, y }, s.paperShape) } })),
+  placeText: ([x, y], height) =>
+    set((s) => ({ ...edited(s), selection: { kind: 'text' }, text: { ...s.text, ...clampText({ ...s.text, x, y }, s.paperShape, height) } })),
   select: (selection) => set({ selection }),
 
   startStroke: (p, limits) => {
     const s = get()
     if (s.strokes.length >= limits.strokes_max || pointsUsed(s.strokes) >= limits.points_max) return false
-    set({ ...edited(s), ...recorded(s), selection: null, strokes: [...s.strokes, { points: [dab(p)], color: s.ink }] })
+    const stroke = { points: [dab(p)], color: s.ink, ...(s.brush === 6 ? {} : { size: s.brush }) }
+    set({ ...edited(s), ...recorded(s), selection: null, strokes: [...s.strokes, stroke] })
     return true
   },
   extendStroke: (p, limits) => {
@@ -171,12 +181,18 @@ export const useComposer = create<ComposerState>((set, get) => ({
     if (pixelGap(last.points[last.points.length - 1], p) < MIN_STEP) return
     set({ strokes: [...strokes.slice(0, -1), { ...last, points: [...last.points, dab(p)] }] })
   },
-  stamp: (p, limits) => {
+  addShape: (shape, p, limits) => {
     const s = get()
     // Shapes share the stroke cap on the server.
     if (s.shapes.length >= limits.strokes_max) return false
     const [x, y] = dab(p)
-    set({ ...edited(s), ...recorded(s), shapes: [...s.shapes, { shape: s.stampShape, x, y, size: STAMP_SIZE, rotation: 0, color: s.ink }] })
+    set({
+      ...edited(s),
+      ...recorded(s),
+      tool: 'select',
+      shapes: [...s.shapes, { shape, x, y, size: STAMP_SIZE, rotation: 0, color: s.ink }],
+      selection: { kind: 'shape', index: s.shapes.length },
+    })
     return true
   },
   addSticker: (id, p, limits) => {
@@ -198,37 +214,63 @@ export const useComposer = create<ComposerState>((set, get) => ({
     if (!target) return
     set({ ...(record ? recorded(s) : null), stickers: s.stickers.map((st, i) => (i === index ? moveSticker(st, patch) : st)) })
   },
+  patchShape: (index, patch, record = true) => {
+    const s = get()
+    const target = s.shapes[index]
+    if (!target) return
+    const next = { ...target, ...patch }
+    const shape = {
+      ...next,
+      x: round4(clamp(next.x, 0, 1)),
+      y: round4(clamp(next.y, 0, 1)),
+      size: round4(clamp(next.size, STAMP_SIZE * 0.4, STAMP_SIZE * 3.5)),
+      rotation: wrapDegrees(next.rotation),
+    }
+    set({ ...(record ? recorded(s) : null), shapes: s.shapes.map((item, i) => i === index ? shape : item) })
+  },
   nudgeSelection: (dx, dy) => {
-    const { selection, stickers, text, paperShape } = get()
+    const { selection, stickers, shapes, text, paperShape } = get()
     if (selection?.kind === 'sticker') {
       const s = stickers[selection.index]
       if (s) get().patchSticker(selection.index, { x: s.x + dx, y: s.y + dy })
+    } else if (selection?.kind === 'shape') {
+      const shape = shapes[selection.index]
+      if (shape) get().patchShape(selection.index, { x: shape.x + dx, y: shape.y + dy })
     } else if (selection?.kind === 'text') {
       set({ text: { ...text, ...clampText({ ...text, x: text.x + dx, y: text.y + dy }, paperShape) } })
     }
   },
   turnSelection: (degrees) => {
-    const { selection, stickers } = get()
+    const { selection, stickers, shapes } = get()
     if (selection?.kind === 'sticker' && stickers[selection.index]) {
       get().patchSticker(selection.index, { rotation: stickers[selection.index].rotation + degrees })
+    } else if (selection?.kind === 'shape' && shapes[selection.index]) {
+      get().patchShape(selection.index, { rotation: shapes[selection.index].rotation + degrees })
     }
   },
   scaleSelection: (delta) => {
-    const { selection, stickers } = get()
+    const { selection, stickers, shapes, text, paperShape } = get()
     if (selection?.kind === 'sticker' && stickers[selection.index]) {
       get().patchSticker(selection.index, { scale: stickers[selection.index].scale + delta })
+    } else if (selection?.kind === 'shape' && shapes[selection.index]) {
+      get().patchShape(selection.index, { size: shapes[selection.index].size + delta * STAMP_SIZE })
+    } else if (selection?.kind === 'text') {
+      const size = clamp(fontFor(text.font, text.size).fontSize + Math.sign(delta) * 2, 16, 48)
+      const resized = { ...text, size }
+      set({ text: { ...resized, ...clampText(resized, paperShape) } })
     }
   },
   removeSelection: () =>
     set((s) => {
       const { selection } = s
-      if (selection?.kind !== 'sticker') return {}
-      return { ...recorded(s), selection: null, stickers: s.stickers.filter((_, i) => i !== selection.index) }
+      if (selection?.kind === 'sticker') return { ...recorded(s), selection: null, stickers: s.stickers.filter((_, i) => i !== selection.index) }
+      if (selection?.kind === 'shape') return { ...recorded(s), selection: null, shapes: s.shapes.filter((_, i) => i !== selection.index) }
+      return {}
     }),
   checkpoint: () => set((s) => recorded(s)),
   erase: (p, limits) => {
     const s = get()
-    const result = erase(s, p, limits)
+    const result = erase(s, p, limits, eraserRadius(s.brush))
     if (!result) return
     // One erase pass is one undo step: the snapshot is taken at the first change of the pass.
     set({ ...edited(s), ...(s.erasing ? null : recorded(s)), ...result, erasing: true, selection: null })
@@ -249,6 +291,6 @@ export const useComposer = create<ComposerState>((set, get) => ({
     set({ error, retryIn: error.code === 'rate_limited' && error.retryAfter ? Math.ceil(error.retryAfter) : 0 }),
   tick: () =>
     set((s) => (s.retryIn <= 1 ? { retryIn: 0, error: null } : { retryIn: s.retryIn - 1 })),
-  done: () => set({ ...fresh(), phase: 'closed', history: [], selection: null, tool: 'select', error: null, retryIn: 0, pinned: true, focusTab: true }),
+  done: () => set({ ...fresh(), phase: 'open', history: [], selection: null, tool: 'select', error: null, retryIn: 0, pinned: true, focusTab: false }),
   tabFocused: () => set({ focusTab: false }),
 }))

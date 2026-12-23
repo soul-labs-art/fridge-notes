@@ -1,5 +1,8 @@
-/** Close codes after which retrying cannot help: origin not allowed, unknown fridge (README, Realtime). */
-export const STOP_CODES: ReadonlySet<number> = new Set([4403, 4404])
+/**
+ * Close codes after which retrying cannot help (README, Realtime): origin not allowed, unknown fridge, and the two this
+ * client could only cause itself (a binary frame, a frame over 1 KiB), which would only happen again.
+ */
+export const STOP_CODES: ReadonlySet<number> = new Set([4403, 4404, 1003, 1009])
 
 const BASE_DELAY_MS = 500
 const MAX_DELAY_MS = 10_000

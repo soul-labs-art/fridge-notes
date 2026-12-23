@@ -88,6 +88,16 @@ export function created(body: NoteIn, id = 'posted-1'): Route {
   return { status: 201, body: note }
 }
 
+/** The calendar the API would answer: every day of the month up to today, three notes on the 12th, one on the 15th. */
+export function calendarFor(month: string): Route {
+  const [year, mon] = month.split('-').map(Number)
+  const today = NOW.getTime()
+  const days = Array.from({ length: new Date(Date.UTC(year, mon, 0)).getUTCDate() }, (_, i) => i + 1)
+    .map((d) => ({ date: `${month}-${String(d).padStart(2, '0')}`, note_count: d === 12 ? 3 : d === 15 ? 1 : 0, visitors: d === 12 ? 5 : 0 }))
+    .filter((d) => Date.parse(`${d.date}T00:00:00Z`) <= today)
+  return { body: { days } }
+}
+
 /** Stubs fetch with canned JSON per pathname; unknown paths answer 404 note_not_found. A POST to the notes goes to `post`. */
 export function mockApi(routes: {
   fridge?: Route
@@ -96,6 +106,12 @@ export function mockApi(routes: {
   post?: (body: NoteIn) => Route | Promise<Route>
   /** Answer to POST .../notes/{id}/reports; default 202 {hidden: false}. */
   report?: (id: string) => Route | Promise<Route>
+  /** Answer to GET .../notes?at=<iso>: the fridge as it was then. Unanswered, a past view is a 404. */
+  notesAt?: (at: string) => Route | Promise<Route>
+  /** Answer to GET .../calendar?month=YYYY-MM; default: a few busy days in that month, up to today. */
+  calendar?: (month: string) => Route | Promise<Route>
+  /** Answer to GET .../visitors?at=<ISO> (null for the live total). Unanswered: 404. */
+  visitors?: (at: string | null) => Route | Promise<Route>
 }) {
   const table: Record<string, Route> = {
     '/api/catalog': routes.catalog ?? { body: CATALOG },
@@ -105,14 +121,22 @@ export function mockApi(routes: {
     },
   }
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const path = new URL(String(input), 'http://localhost').pathname
+    const url = new URL(String(input), 'http://localhost')
+    const path = url.pathname
+    const get = init?.method === undefined
     const posting = init?.method === 'POST' && path === '/api/fridges/global/notes'
     const report = init?.method === 'POST' ? /^\/api\/fridges\/global\/notes\/([^/]+)\/reports$/.exec(path) : null
     const route = report
       ? await (routes.report ?? (() => ({ status: 202, body: { hidden: false } })))(report[1])
       : posting
         ? await (routes.post ?? created)(JSON.parse(String(init.body)) as NoteIn)
-        : table[path]
+        : get && path === '/api/fridges/global/notes' && url.searchParams.has('at')
+          ? await routes.notesAt?.(url.searchParams.get('at')!)
+          : get && path === '/api/fridges/global/calendar'
+            ? await (routes.calendar ?? calendarFor)(url.searchParams.get('month') ?? '')
+            : get && path === '/api/fridges/global/visitors'
+              ? await routes.visitors?.(url.searchParams.get('at'))
+              : table[path]
     if (!route) {
       return Response.json({ error: { code: 'note_not_found' } }, { status: 404 })
     }

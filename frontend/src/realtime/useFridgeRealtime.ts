@@ -31,6 +31,7 @@ export function useFridgeRealtime() {
         const message = parseMessage(data)
         if (!message) return
         if (message.type === 'presence') store.setPresence(message.count)
+        else if (message.type === 'visitors') store.setVisitors(message.date, message.count)
         else if (message.type === 'cursors') store.setCursors(message.cursors, performance.now())
         else applyNoteEvent(queryClient, message)
       },

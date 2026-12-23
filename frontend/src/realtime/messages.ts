@@ -12,7 +12,10 @@ export type ServerMessage =
   | { type: 'note.pinned'; note: Note }
   | { type: 'note.fallen'; id: string }
   | { type: 'note.hidden'; id: string }
+  | { type: 'note.likes'; id: string; like_count: number }
   | { type: 'cursors'; cursors: GhostCursor[] }
+  /** The lifetime visit count. */
+  | { type: 'visitors'; date: string; count: number }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const isUnit = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1
@@ -50,11 +53,20 @@ export function parseMessage(data: unknown): ServerMessage | null {
       return typeof value.count === 'number' && Number.isFinite(value.count) && value.count >= 0
         ? { type: 'presence', count: Math.floor(value.count) }
         : null
+    case 'visitors':
+      return typeof value.date === 'string' && typeof value.count === 'number' && Number.isInteger(value.count) && value.count >= 0
+        ? { type: 'visitors', date: value.date, count: value.count }
+        : null
     case 'note.pinned':
       return isNote(value.note) ? { type: 'note.pinned', note: value.note } : null
     case 'note.fallen':
     case 'note.hidden':
       return typeof value.id === 'string' ? { type: value.type, id: value.id } : null
+    case 'note.likes':
+      return typeof value.id === 'string' && typeof value.like_count === 'number' &&
+        Number.isSafeInteger(value.like_count) && value.like_count >= 0
+        ? { type: 'note.likes', id: value.id, like_count: value.like_count }
+        : null
     case 'cursors':
       return Array.isArray(value.cursors)
         ? {

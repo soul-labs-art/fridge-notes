@@ -1,4 +1,4 @@
-import { type CSSProperties, type AnimationEvent, memo, useRef } from 'react'
+import { type CSSProperties, type AnimationEvent, memo, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Note } from '../../api/types'
@@ -7,8 +7,10 @@ import { useReport } from '../../store/report'
 import type { Leaving } from '../../store/realtime'
 import { ageLabel, fadeOf, lifeFraction } from './ageing'
 import { DrawingLayer } from './DrawingLayer'
-import { fontFor } from './fonts'
+import { fitCanvasText, fontFor } from './fonts'
+import { CANVAS } from './drawing'
 import { noteHalfSize } from './geometry'
+import { LikeAction } from './LikeAction'
 import { type Palette, inkHex, paperHex } from './palette'
 import { paperShapeOf, safeRect } from './paperShapes'
 import { isHexcode } from './hexcode'
@@ -16,6 +18,8 @@ import { StickerImage } from './Sticker'
 import { useReveal } from './useReveal'
 import { DOOR } from './view'
 import { Flag } from 'pixelarticons/react/Flag.js'
+import { Share } from 'pixelarticons/react/Share.js'
+import { useShare } from '../share/share'
 
 const MAGNETS = ['#e0453a', '#2f6fd0', '#f4c95d', '#3a9d5d']
 
@@ -41,9 +45,13 @@ interface Props {
   leaving?: Leaving
   /** Called when that animation ends. */
   onGone?: (id: string) => void
+  /** A memory: the note offers no actions. */
+  readOnly?: boolean
+  /** Cards and placement previews paint the note without interactive controls. */
+  staticNote?: boolean
 }
 
-export const NoteView = memo(function NoteView({ note, rank, now, palette, leaving, onGone }: Props) {
+export const NoteView = memo(function NoteView({ note, rank, now, palette, leaving, onGone, readOnly, staticNote }: Props) {
   const { t } = useTranslation()
   const root = useRef<HTMLElement>(null)
   const reveal = useReveal(() => root.current)
@@ -67,13 +75,19 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
   const magnet = shape !== undefined || hash(note.id) % 2 === 0
   const [mx, my] = shape?.magnet ?? [50, 0]
   const text = note.text
-  const safeRight = 1 - safeRect(note.paper_shape)[2]
+  const [, safeTop, right, safeBottom] = safeRect(note.paper_shape)
+  const safeRight = 1 - right
+  const textBox = useRef<HTMLParagraphElement>(null)
+  useLayoutEffect(() => {
+    if (!shape || !text || !textBox.current) return
+    fitCanvasText(textBox.current, fontFor(text.font, text.size).fontSize, (safeBottom - safeTop) * CANVAS.h, 9)
+  }, [shape, text, safeTop, safeBottom])
 
   const style: Vars = {
     left: pct(note.x),
     top: pct(note.y),
     '--r': `${num(note.rotation)}deg`,
-    '--z': rank + 2,
+    '--z': shape ? `calc(${rank + 2} + var(--shaped-layer, 0))` : rank + 2,
     '--age': life.toFixed(2),
     '--fade': fadeOf(life).toFixed(2),
     '--paper': paperHex(palette, note.paper),
@@ -98,8 +112,9 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
       ref={root}
       className={`note ${shape ? 'note--shaped' : 'note--square'}${leaving ? ` note--${leaving}` : ''}`}
       style={style}
-      tabIndex={leaving ? -1 : 0}
+      tabIndex={staticNote ? undefined : leaving ? -1 : 0}
       aria-label={name}
+      data-revealed={(!staticNote && reveal.revealed) || undefined}
       {...reveal.handlers}
       onFocus={(event) => {
         reveal.handlers.onFocus()
@@ -117,10 +132,11 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
             <DrawingLayer className="note__draw" strokes={note.drawing.strokes} shapes={note.drawing.shapes} palette={palette} />
             {text && text.body && (
               <p
+                ref={textBox}
                 className="note__text"
                 style={
                   {
-                    ...fontFor(text.font),
+                    ...fontFor(text.font, text.size),
                     left: pct(text.x),
                     top: pct(text.y),
                     right: pct(safeRight),
@@ -159,17 +175,30 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
       <div className="note__foot">
         <time dateTime={note.created_at}>{t(`age.${age.unit}`, { n: age.n })}</time>
       </div>
-      {reveal.revealed && !leaving && (
+      {reveal.revealed && !leaving && !staticNote && (
         <div className="note__actions">
-          <button
-            type="button"
-            className="note__act"
-            aria-label={reported ? t('report.reported') : t('report.open')}
-            disabled={reported}
-            onClick={(event) => useReport.getState().ask(note.id, root.current ?? event.currentTarget)}
-          >
-            <Flag width={16} height={16} aria-hidden="true" focusable={false} />
-          </button>
+          <LikeAction note={note} readOnly={readOnly} />
+          <div className="note__end-actions">
+            <button
+              type="button"
+              className="note__act"
+              aria-label={t('share.note')}
+              onClick={() => useShare.getState().open({ note: note.id }, root.current)}
+            >
+              <Share width={14} height={12} aria-hidden="true" focusable={false} />
+            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                className="note__act"
+                aria-label={reported ? t('report.reported') : t('report.open')}
+                disabled={reported}
+                onClick={(event) => useReport.getState().ask(note.id, root.current ?? event.currentTarget)}
+              >
+                <Flag width={16} height={16} aria-hidden="true" focusable={false} />
+              </button>
+            )}
+          </div>
         </div>
       )}
     </article>

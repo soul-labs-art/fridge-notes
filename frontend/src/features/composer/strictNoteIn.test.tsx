@@ -32,7 +32,7 @@ function violations(note: NoteIn, c: Catalog): string[] {
   unit(note.y, 'y')
   num(note.rotation, -c.limits.rotation_max, c.limits.rotation_max, 'rotation')
   if (note.text !== null) {
-    keys(note.text, ['body', 'x', 'y', 'color', 'font'], 'text')
+    keys(note.text, ['body', 'x', 'y', 'color', 'font', ...(note.text.size === undefined ? [] : ['size'])], 'text')
     const { body } = note.text
     if (body.length < 1 || body.length > c.limits.text_max) bad.push(`text.body length ${body.length}`)
     if (body.trim() === '') bad.push('text.body blank')
@@ -41,13 +41,15 @@ function violations(note: NoteIn, c: Catalog): string[] {
     unit(note.text.y, 'text.y')
     member(note.text.color, inks, 'text.color')
     member(note.text.font, c.fonts, 'text.font')
+    if (note.text.size !== undefined) num(note.text.size, 16, 48, 'text.size')
   }
   keys(note.drawing, ['strokes', 'shapes'], 'drawing')
   if (note.drawing.strokes.length > c.limits.strokes_max) bad.push('too many strokes')
   if (note.drawing.shapes.length > c.limits.strokes_max) bad.push('too many shapes')
   if (pointsUsed(note.drawing.strokes) > c.limits.points_max) bad.push('too many points')
   for (const s of note.drawing.strokes) {
-    keys(s, ['points', 'color'], 'stroke')
+    keys(s, ['points', 'color', ...(s.size === undefined ? [] : ['size'])], 'stroke')
+    if (s.size !== undefined && ![3, 6, 10].includes(s.size)) bad.push('stroke.size')
     member(s.color, inks, 'stroke.color')
     if (s.points.length < 1) bad.push('empty stroke')
     for (const p of s.points) {
@@ -99,7 +101,7 @@ function rng(seed: number) {
   }
 }
 
-const TOOLS: Tool[] = ['select', 'pen', 'eraser', 'text', 'stamp']
+const TOOLS: Tool[] = ['select', 'pen', 'eraser', 'text']
 const WORDS = ['hola', 'nevera', '  ', '\n', 'ñandú', '😀', 'té', '\u0000', '<b>', '   ', 'a'.repeat(40)]
 
 describe('every note the composer can build satisfies the API schema', () => {
@@ -117,7 +119,6 @@ describe('every note the composer can build satisfies the API schema', () => {
         () => store().setPaper(r.pick(CATALOG.papers).key),
         () => store().setPaperShape(r.pick(CATALOG.paper_shapes)),
         () => store().setFont(r.pick(CATALOG.fonts)),
-        () => store().setStampShape(r.pick(CATALOG.shapes)),
         // The textarea stops at text_max letters; the store takes what the textarea lets through.
         () => store().setBody(Array.from({ length: r.int(30) }, () => r.pick(WORDS)).join(' ').slice(0, limits.text_max)),
         () => store().placeText(point()),
@@ -125,7 +126,7 @@ describe('every note the composer can build satisfies the API schema', () => {
           if (!store().startStroke(point(), limits)) return
           for (let i = r.int(60); i > 0; i--) store().extendStroke(point(), limits)
         },
-        () => store().stamp(point(), limits),
+        () => store().addShape(r.pick(CATALOG.shapes), point(), limits),
         () => store().addSticker(r.pick(CATALOG.stickers), point(), limits),
         () => store().select({ kind: 'sticker', index: r.int(14) - 1 }),
         () => store().nudgeSelection(r.between(-0.6, 0.6), r.between(-0.6, 0.6)),
@@ -166,7 +167,7 @@ describe('every note the composer can build satisfies the API schema', () => {
         const s = useComposer.getState()
         const roll = r.int(6)
         if (roll === 0 && s.startStroke([r.next(), r.next()], tight)) for (let i = 0; i < 12; i++) useComposer.getState().extendStroke([r.next(), r.next()], tight)
-        else if (roll === 1) s.stamp([r.next(), r.next()], tight)
+        else if (roll === 1) s.addShape('heart', [r.next(), r.next()], tight)
         else if (roll === 2) s.addSticker(r.pick(CATALOG.stickers), [r.next(), r.next()], tight)
         else if (roll === 3) {
           s.erase([r.next(), r.next()], tight)
@@ -311,7 +312,7 @@ describe('hostile keys from the server', () => {
 })
 
 describe('a pinned note stays the fridge\'s (S8)', () => {
-  it('offers nothing to change: no inputs, no links, no draggable parts, and only the report action when revealed', async () => {
+  it('offers reactions, sharing and reporting without making the note editable', async () => {
     mockApi({ notes: { body: notesBody([makeNote('a', HOURS, { stickers: [{ id: '1F34E', x: 0.5, y: 0.5, rotation: 0, scale: 1 }] })]) } })
     render(<App />)
     const note = await screen.findByRole('article', { name: 'body a' })
@@ -321,7 +322,9 @@ describe('a pinned note stays the fridge\'s (S8)', () => {
     fireEvent.mouseEnter(note)
     const found = Array.from(note.querySelectorAll(interactive))
 
-    expect(found.map((e) => e.getAttribute('aria-label'))).toEqual(['Report this note'])
+    expect(found.map((e) => e.getAttribute('aria-label'))).toEqual([
+      'Like note, 0 likes', 'Share this note', 'Report this note',
+    ])
     expect(note.querySelector('.note__actions')).toBeTruthy()
   })
 })

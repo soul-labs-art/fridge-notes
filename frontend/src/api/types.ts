@@ -10,6 +10,7 @@ export type ErrorCode =
 export interface Stroke {
   points: [number, number][]
   color: string
+  size?: 3 | 6 | 10
 }
 
 export interface DrawingShape {
@@ -36,6 +37,7 @@ export interface NoteText {
   y: number
   color: string
   font: string
+  size?: number
 }
 
 /** Door and in-note positions are normalised 0-1; rotation is in degrees. */
@@ -71,6 +73,23 @@ export interface NoteIn {
 export interface NotesResponse {
   at: string
   notes: Note[]
+}
+
+export interface CalendarDay {
+  /** UTC date, YYYY-MM-DD. */
+  date: string
+  note_count: number
+  visitors: number
+}
+
+export interface Calendar {
+  days: CalendarDay[]
+}
+
+/** Accumulated visits, with the UTC date of the requested view. */
+export interface Visitors {
+  date: string
+  count: number
 }
 
 export interface Fridge {

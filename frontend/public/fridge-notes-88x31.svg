@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="88" height="31" viewBox="0 0 88 31">
+  <rect width="88" height="31" fill="#261f34"/>
+  <path fill="#f6deea" d="M1 1h86v29H1z"/>
+  <path fill="#fff8e6" d="M6 4h15v22H6z"/>
+  <path fill="#3c2c46" d="M6 12h15v1H6zm2-5h2v3H8zm0 8h2v5H8z"/>
+  <path fill="#82cfc2" d="M13 16h5v5h-5z"/>
+  <text x="25" y="14" fill="#261f34" font-family="monospace" font-size="9" font-weight="bold">fridge</text>
+  <text x="25" y="24" fill="#261f34" font-family="monospace" font-size="9" font-weight="bold">notes</text>
+  <path fill="#ae365f" d="M70 8h3v3h3V8h3v6h-3v3h-3v-3h-3z"/>
+</svg>

@@ -29,7 +29,7 @@ describe('shell', () => {
 
     expect(screen.getByRole('region', { name: /Heladera completa/ })).toBeTruthy()
     expect(screen.getByText('Hecho con amor desde un banco del internet')).toBeTruthy()
-    expect(screen.getByRole('img', { name: 'Visitantes de hoy: —' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Visitas totales: —' })).toBeTruthy()
     expect(screen.getByText('— personas en la cocina')).toBeTruthy()
     const tab = screen.getByRole('button', { name: 'Nota nueva' })
     expect(tab.hasAttribute('disabled')).toBe(false)

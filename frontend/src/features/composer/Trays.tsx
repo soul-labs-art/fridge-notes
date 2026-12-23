@@ -1,99 +1,97 @@
 import { type PointerEvent, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import type { Catalog } from '../../api/types'
 import { useComposer } from '../../store/composer'
 import { shapePath } from '../fridge/drawing'
 import { overCanvas } from './canvas'
+import type { Point } from './draft'
 
-/** Presses closer than this to where they started are clicks; further, a drag. */
 const DRAG_PX = 6
 
-export function ShapeTray({ shapes, close }: { shapes: string[]; close: () => void }) {
-  const { t } = useTranslation()
-  const armed = useComposer((s) => s.tool === 'stamp' && s.stampShape)
+type Item = { kind: 'shape' | 'sticker'; id: string; name: string }
+type Ghost = { item: Item; x: number; y: number }
+
+function Artwork({ item }: { item: Item }) {
+  if (item.kind === 'sticker') return <img src={`/stickers/${item.id}.svg`} alt="" draggable={false} />
   return (
-    <div className="tray tray--shapes">
-      {shapes.map((shape) => {
-        const name = t(`shapes.${shape}`, { defaultValue: shape })
-        return (
-          <button
-            key={shape}
-            type="button"
-            className="tray__item"
-            aria-label={name}
-            aria-pressed={armed === shape}
-            onClick={() => {
-              useComposer.getState().setStampShape(shape)
-              close()
-            }}
-          >
-            <svg viewBox="-1.1 -1.1 2.2 2.2" aria-hidden="true" focusable="false">
-              <path d={shapePath(shape) ?? ''} fill="none" stroke="currentColor" strokeWidth="0.12" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        )
-      })}
-    </div>
+    <svg viewBox="-1.1 -1.1 2.2 2.2" aria-hidden="true" focusable="false">
+      <path d={shapePath(item.id) ?? ''} fill="none" stroke="currentColor" strokeWidth="0.12" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }
 
-/** OpenMoji stickers: press and drag one onto the note, or click / press Enter to drop it in the middle. */
+export function ShapeTray({ catalog, close }: { catalog: Catalog; close: () => void }) {
+  const { t } = useTranslation()
+  return <Tray items={catalog.shapes.map((id) => ({ kind: 'shape', id, name: t(`shapes.${id}`, { defaultValue: id }) }))} catalog={catalog} close={close} />
+}
+
 export function StickerTray({ catalog, close }: { catalog: Catalog; close: () => void }) {
   const { t } = useTranslation()
-  const { limits } = catalog
-  const full = useComposer((s) => s.stickers.length >= limits.stickers_max)
-  const press = useRef<{ x: number; y: number; handled: boolean } | null>(null)
-  const [ghost, setGhost] = useState<{ id: string; x: number; y: number } | null>(null)
+  return <Tray items={catalog.stickers.map((id) => ({
+    kind: 'sticker', id, name: t(`stickers.${id}`, { defaultValue: t('sticker.fallback', { code: id }) }),
+  }))} catalog={catalog} close={close} />
+}
 
-  const onPointerDown = (event: PointerEvent<HTMLButtonElement>, id: string) => {
+function Tray({ items, catalog, close }: { items: Item[]; catalog: Catalog; close: () => void }) {
+  const kind = items[0]?.kind
+  const full = useComposer((s) => kind === 'shape' ? s.shapes.length >= catalog.limits.strokes_max : s.stickers.length >= catalog.limits.stickers_max)
+  const press = useRef<{ handled: boolean } | null>(null)
+  const [ghost, setGhost] = useState<Ghost | null>(null)
+
+  const add = (item: Item, point: Point) => {
+    const state = useComposer.getState()
+    const inserted = item.kind === 'shape'
+      ? state.addShape(item.id, point, catalog.limits)
+      : state.addSticker(item.id, point, catalog.limits)
+    if (inserted) close()
+  }
+
+  const onPointerDown = (event: PointerEvent<HTMLButtonElement>, item: Item) => {
     if (event.button > 0 || full) return
-    const origin = { x: event.clientX, y: event.clientY, handled: false }
+    const origin = { x: event.clientX, y: event.clientY, pointer: event.pointerId, handled: false }
     press.current = origin
-    const moved = (e: globalThis.PointerEvent) => Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > DRAG_PX
-    const move = (e: globalThis.PointerEvent) => moved(e) && setGhost({ id, x: e.clientX, y: e.clientY })
+    const isDrag = (e: globalThis.PointerEvent) => Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > DRAG_PX
+    const move = (e: globalThis.PointerEvent) => {
+      if (e.pointerId === origin.pointer && (origin.handled || isDrag(e))) {
+        origin.handled = true
+        setGhost({ item, x: e.clientX, y: e.clientY })
+      }
+    }
     const end = (e: globalThis.PointerEvent) => {
+      if (e.pointerId !== origin.pointer) return
       document.removeEventListener('pointermove', move)
       document.removeEventListener('pointerup', end)
       document.removeEventListener('pointercancel', end)
       setGhost(null)
-      const drop = e.type === 'pointerup' ? overCanvas(e.clientX, e.clientY) : null
-      if (drop) {
-        origin.handled = useComposer.getState().addSticker(id, drop, limits)
-        close()
-      } else if (moved(e)) {
-        origin.handled = true // a drag that missed the note: not a click either
-      }
+      origin.handled ||= isDrag(e)
+      const point = e.type === 'pointerup' && origin.handled ? overCanvas(e.clientX, e.clientY) : null
+      if (point) add(item, point)
     }
     document.addEventListener('pointermove', move)
     document.addEventListener('pointerup', end)
     document.addEventListener('pointercancel', end)
   }
 
-  const onClick = (id: string) => {
-    const handled = press.current?.handled
-    press.current = null
-    if (handled || full) return
-    useComposer.getState().addSticker(id, [0.5, 0.5], limits)
-    close()
-  }
-
   return (
-    <div className="tray tray--stickers">
-      {catalog.stickers.map((id) => (
-        <button
-          key={id}
-          type="button"
-          className="tray__item"
-          aria-label={t(`stickers.${id}`, { defaultValue: t('sticker.fallback', { code: id }) })}
-          aria-disabled={full}
-          onPointerDown={(event) => onPointerDown(event, id)}
-          onClick={() => onClick(id)}
+    <div className={`tray tray--${kind === 'shape' ? 'shapes' : 'stickers'}`}>
+      {items.map((item) => (
+        <button key={item.id} type="button" className="tray__item" aria-label={item.name} aria-disabled={full}
+          onPointerDown={(event) => onPointerDown(event, item)}
+          onClick={(event) => {
+            const handled = press.current?.handled && event.detail !== 0
+            press.current = null
+            if (!handled && !full) add(item, [0.5, 0.5])
+          }}
         >
-          <img src={`/stickers/${id}.svg`} alt="" draggable={false} />
+          <Artwork item={item} />
         </button>
       ))}
-      {ghost && <img className="tray__ghost" src={`/stickers/${ghost.id}.svg`} alt="" aria-hidden="true" style={{ left: ghost.x, top: ghost.y }} />}
+      {ghost && createPortal(
+        <span className="tray__ghost" aria-hidden="true" style={{ left: ghost.x, top: ghost.y }}><Artwork item={ghost.item} /></span>,
+        document.body,
+      )}
     </div>
   )
 }

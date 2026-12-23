@@ -74,11 +74,14 @@
 .note__actions {
   position: absolute;
   right: 4px;
+  left: 4px;
   bottom: 0;
   z-index: 5;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   height: 24px;
+  pointer-events: none;
 }
 
 .note--shaped .note__actions {
@@ -86,6 +89,10 @@
   bottom: auto;
   right: 6px;
   margin-top: 8px;
+}
+
+.note__end-actions {
+  display: flex;
 }
 
 .note__act {
@@ -100,6 +107,7 @@
   border-radius: 0;
   box-shadow: none;
   color: #5a4a30;
+  pointer-events: auto;
 }
 
 .note__act:hover:not(:disabled) {
@@ -112,9 +120,41 @@
   cursor: default;
 }
 
-/* The age sits at the bottom left; the actions own the bottom right (L29). */
 .note__foot {
-  justify-content: flex-start;
+  justify-content: center;
+}
+
+.note__like,
+.note__like-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 600 11px/1 var(--font-mono);
+}
+
+.note__like-button {
+  width: auto;
+  padding: 0 4px;
+  color: #8f1d3e;
+}
+
+.note__like-button {
+  background: transparent;
+  color: #2b2216;
+}
+
+.note__like-button[aria-pressed='true'] svg {
+  fill: #c0262d;
+}
+
+.note__like-error {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: max-content;
+  max-width: 100%;
+  padding: 4px;
+  background: var(--paper);
 }
 
 /* ---- the report confirm ---- */

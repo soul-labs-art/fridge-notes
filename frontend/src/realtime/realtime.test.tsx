@@ -225,7 +225,7 @@ describe('live notes', () => {
     expect(document.querySelectorAll('.note--fall, .note--fade')).toHaveLength(0)
   })
 
-  it('reads the notes again when an event arrives while they are still loading', async () => {
+  it('applies an event that arrives while the notes are still loading', async () => {
     let server: Note[] = []
     let release: () => void = () => {}
     const gate = new Promise<void>((resolve) => (release = resolve))

@@ -54,6 +54,13 @@ function pickFrom(picker: string, item: string) {
   fireEvent.click(screen.getByRole('button', { name: item }))
 }
 
+function dragShape(name: string, x: number, y: number) {
+  fireEvent.click(screen.getByRole('button', { name: 'Shapes' }))
+  fireEvent.pointerDown(screen.getByRole('button', { name }), { pointerId: 4, button: 0, clientX: 500, clientY: 500 })
+  fireEvent.pointerMove(document, { pointerId: 4, ...at(x, y) })
+  fireEvent.pointerUp(document, { pointerId: 4, ...at(x, y) })
+}
+
 const startOf = () => ({
   x: parseFloat(overlay().style.left) / 100,
   y: parseFloat(overlay().style.top) / 100,
@@ -179,7 +186,6 @@ describe('building the note', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Red ink' }))
     stroke([[0.75, 0.75], [0.8, 0.8]])
     pickFrom('Shapes', 'Star')
-    tap(0.5, 0.5)
     pickFrom('Stickers', 'Red apple')
     fireEvent.click(screen.getByRole('button', { name: 'Move right' }))
     fireEvent.click(screen.getByRole('button', { name: 'Move down' }))
@@ -310,6 +316,22 @@ describe('building the note', () => {
     expect(body.text!.y).toBeGreaterThanOrEqual(0.365)
     expect(body.text!.y).toBeLessThanOrEqual(0.635)
   })
+
+  it('drags and resizes the text using its own handle and palette controls', async () => {
+    const fetchMock = mockApi({})
+    render(<App />)
+    await openComposer()
+    type('texto arrastrado')
+    const grip = screen.getByRole('button', { name: 'Move the text' })
+    fireEvent.pointerDown(grip, { pointerId: 5, button: 0, ...at(0.05, 0.05) })
+    fireEvent.pointerMove(grip, { pointerId: 5, ...at(0.25, 0.35) })
+    fireEvent.pointerUp(grip, { pointerId: 5, ...at(0.25, 0.35) })
+    fireEvent.click(screen.getByRole('button', { name: 'Larger' }))
+    const body = await pinWithEnter(fetchMock)
+    expect(body.text).toMatchObject({ body: 'texto arrastrado', size: 30 })
+    expect(body.text!.x).toBeGreaterThan(0.2)
+    expect(body.text!.y).toBeGreaterThan(0.3)
+  })
 })
 
 describe('limits from the catalog', () => {
@@ -371,9 +393,8 @@ describe('eraser and undo', () => {
     await openComposer()
     tool('Draw')
     stroke(line)
-    pickFrom('Shapes', 'Heart')
-    tap(0.2, 0.2)
-    tap(0.8, 0.8)
+    dragShape('Heart', 0.2, 0.2)
+    dragShape('Heart', 0.8, 0.8)
 
     tool('Erase')
     fireEvent.pointerDown(canvas(), { pointerId: 1, button: 0, ...at(0.5, 0.5) })
@@ -411,8 +432,7 @@ describe('eraser and undo', () => {
 
     tool('Draw')
     stroke(line)
-    pickFrom('Shapes', 'Star')
-    tap(0.2, 0.2)
+    dragShape('Star', 0.2, 0.2)
     tool('Erase')
     fireEvent.pointerDown(canvas(), { pointerId: 1, button: 0, ...at(0.4, 0.5) })
     fireEvent.pointerMove(canvas(), { pointerId: 1, ...at(0.5, 0.5) })
@@ -570,7 +590,7 @@ async function openComposerIfClosed() {
 }
 
 describe('after the server answers', () => {
-  it('puts the note on the fridge from the response, collapses and resets the composer', async () => {
+  it('puts the note on the fridge and clears the open composer', async () => {
     const fetchMock = mockApi({})
     render(<App />)
     await screen.findByText(/The fridge is empty/)
@@ -583,12 +603,11 @@ describe('after the server answers', () => {
     const note = await screen.findByRole('article', { name: 'recién pegada' })
     expect(note.style.getPropertyValue('--paper')).toBe('#d5f5df')
     expect(screen.queryByRole('group', { name: 'Note to pin' })).toBeNull()
-    expect(screen.queryByRole('complementary', { name: 'New note' })).toBeNull()
+    expect(screen.getByRole('complementary', { name: 'New note' })).toBeTruthy()
     expect(screen.getByText('Your note is on the fridge.')).toBeTruthy()
     const notesReads = fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith('/notes') && !init?.method)
     expect(notesReads).toHaveLength(1)
 
-    await openComposer()
     expect(textBox().value).toBe('')
     expect(pinButton().disabled).toBe(true)
     expect((screen.getByRole('radio', { name: 'Yellow paper' }) as HTMLInputElement).checked).toBe(true)

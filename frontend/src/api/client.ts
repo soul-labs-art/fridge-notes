@@ -1,4 +1,4 @@
-import type { Catalog, Fridge, Note, NoteIn, NotesResponse } from './types'
+import type { Calendar, Catalog, Fridge, Note, NoteIn, NotesResponse, Visitors } from './types'
 
 /** Codes the server documents, plus the two the client itself can produce. */
 export class ApiError extends Error {
@@ -55,16 +55,15 @@ async function get<T>(path: string): Promise<T> {
   return (await response.json()) as T
 }
 
-/** POST with a JSON body, or with none (reports take no body). */
-async function post<T>(path: string, body?: unknown): Promise<T> {
+async function write<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   let response: Response
   try {
     response = await fetch(
       path,
       body === undefined
-        ? { method: 'POST', headers: { Accept: 'application/json' } }
+        ? { method, headers: { Accept: 'application/json' } }
         : {
-            method: 'POST',
+            method,
             headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
           },
@@ -78,14 +77,34 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
 
 export const getFridge = (slug: string) => get<Fridge>(`/api/fridges/${encodeURIComponent(slug)}`)
 
-export const getNotes = (slug: string) =>
-  get<NotesResponse>(`/api/fridges/${encodeURIComponent(slug)}/notes`)
+/** The fridge now, or as it was at `at` (an ISO instant with a zone) when given. */
+export const getNotes = (slug: string, at?: string) =>
+  get<NotesResponse>(`/api/fridges/${encodeURIComponent(slug)}/notes${at ? `?at=${encodeURIComponent(at)}` : ''}`)
+
+/** The days of a month (YYYY-MM) up to today, with their note and visitor counts. */
+export const getCalendar = (slug: string, month: string) =>
+  get<Calendar>(`/api/fridges/${encodeURIComponent(slug)}/calendar?month=${encodeURIComponent(month)}`)
+
+/** The lifetime visit count, optionally through an exact UTC instant. */
+export const getVisitors = (slug: string, at?: string) =>
+  get<Visitors>(`/api/fridges/${encodeURIComponent(slug)}/visitors${at ? `?at=${encodeURIComponent(at)}` : ''}`)
 
 export const getCatalog = () => get<Catalog>('/api/catalog')
 
+export const getShareInstant = () => get<{ at: string }>('/api/fridges/global/share/instant')
+
+export const getShareView = (slug: string, query: URLSearchParams) =>
+  get<NotesResponse>(`/api/fridges/${encodeURIComponent(slug)}/share/view?${query}`)
+
 export const postNote = (slug: string, note: NoteIn) =>
-  post<Note>(`/api/fridges/${encodeURIComponent(slug)}/notes`, note)
+  write<Note>('POST', `/api/fridges/${encodeURIComponent(slug)}/notes`, note)
 
 /** `hidden` is true when this report brought the note to the threshold and took it off the fridge. */
 export const postReport = (slug: string, noteId: string) =>
-  post<{ hidden: boolean }>(`/api/fridges/${encodeURIComponent(slug)}/notes/${encodeURIComponent(noteId)}/reports`)
+  write<{ hidden: boolean }>('POST', `/api/fridges/${encodeURIComponent(slug)}/notes/${encodeURIComponent(noteId)}/reports`)
+
+export const setNoteLike = (slug: string, noteId: string, liked: boolean) =>
+  write<Pick<Note, 'like_count' | 'liked'>>(
+    liked ? 'PUT' : 'DELETE',
+    `/api/fridges/${encodeURIComponent(slug)}/notes/${encodeURIComponent(noteId)}/like`,
+  )

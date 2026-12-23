@@ -1,16 +1,17 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Move } from 'pixelarticons/react/Move.js'
 
-import type { Catalog, Sticker } from '../../api/types'
+import type { Catalog, DrawingShape, Sticker } from '../../api/types'
 import { useComposer } from '../../store/composer'
 import { DrawingLayer } from '../fridge/DrawingLayer'
 import { CANVAS } from '../fridge/drawing'
-import { fontFor } from '../fridge/fonts'
+import { fitCanvasText, fontFor } from '../fridge/fonts'
 import { buildPalette, inkHex, paperHex } from '../fridge/palette'
 import { PAPER_SHAPES, safeRect } from '../fridge/paperShapes'
 import { StickerImage } from '../fridge/Sticker'
 import { CANVAS_ID, capture, onCanvas } from './canvas'
-import { ERASER_RADIUS, NUDGE, type Point, SCALE_STEP, TURN, clamp, pixelGap } from './draft'
+import { eraserRadius, NUDGE, type Point, SCALE_STEP, STAMP_SIZE, TURN, clamp, pixelGap } from './draft'
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 
@@ -25,6 +26,7 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
   const { limits } = catalog
   const palette = useMemo(() => buildPalette(catalog), [catalog])
   const tool = useComposer((s) => s.tool)
+  const radius = useComposer((s) => eraserRadius(s.brush))
   const paper = useComposer((s) => s.paper)
   const paperShape = useComposer((s) => s.paperShape)
   const strokes = useComposer((s) => s.strokes)
@@ -36,12 +38,13 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
   const [ring, setRing] = useState<Point | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const shape = Object.hasOwn(PAPER_SHAPES, paperShape) ? PAPER_SHAPES[paperShape] : undefined
-  const selectedIndex = selection?.kind === 'sticker' ? selection.index : -1
-  const selected = stickers[selectedIndex]
+  const selectedShape = selection?.kind === 'shape' ? shapes[selection.index] : undefined
+  const selectedSticker = selection?.kind === 'sticker' ? stickers[selection.index] : undefined
+  const selectedObject = selectedShape ?? selectedSticker
 
   const eraseTo = (to: Point) => {
     const from = lastErase.current
-    const steps = Math.max(1, Math.ceil(pixelGap(from, to) / (ERASER_RADIUS / 2)))
+    const steps = Math.max(1, Math.ceil(pixelGap(from, to) / (radius / 2)))
     for (let i = 1; i <= steps; i++) {
       const p: Point = [from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps]
       useComposer.getState().erase(p, limits)
@@ -72,9 +75,6 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
         gesture.current = 'text'
         state.placeText(p)
         break
-      case 'stamp':
-        state.stamp(p, limits)
-        break
       default:
         state.select(null)
     }
@@ -95,14 +95,6 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
     gesture.current = null
   }
 
-  // Keyboard users stamp the armed shape in the middle of the note, then move on with the stickers' own controls.
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.target === event.currentTarget && event.key === 'Enter' && tool === 'stamp') {
-      event.preventDefault()
-      useComposer.getState().stamp([0.5, 0.5], limits)
-    }
-  }
-
   const style: Vars = { '--paper': paperHex(palette, paper) }
 
   return (
@@ -119,7 +111,6 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
       onPointerLeave={() => setRing(null)}
-      onKeyDown={onKeyDown}
     >
       <div className={shape ? 'cv__shadow cv__shadow--shaped' : 'cv__shadow'}>
         <div
@@ -129,17 +120,20 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
         >
           <DrawingLayer className="cv__draw" strokes={strokes} shapes={shapes} palette={palette} />
           <TextBlock catalog={catalog} palette={palette} />
+          {shapes.map((item, index) => (
+            <CanvasObject key={index} index={index} item={item} selected={selection?.kind === 'shape' && index === selection.index} />
+          ))}
           {stickers.map((sticker, index) => (
-            <StickerItem key={index} index={index} sticker={sticker} selected={index === selectedIndex} />
+            <CanvasObject key={index} index={index} item={sticker} selected={selection?.kind === 'sticker' && index === selection.index} />
           ))}
         </div>
       </div>
-      {selected && <ScaleHandle index={selectedIndex} sticker={selected} />}
+      {selectedObject && selection && selection.kind !== 'text' && <ScaleHandle index={selection.index} item={selectedObject} />}
       {ring && tool === 'eraser' && (
         <i
           className="cv__ring"
           aria-hidden="true"
-          style={{ left: pct(ring[0]), top: pct(ring[1]), width: ERASER_RADIUS * 2, height: ERASER_RADIUS * 2 }}
+          style={{ left: pct(ring[0]), top: pct(ring[1]), width: radius * 2, height: radius * 2 }}
         />
       )}
     </div>
@@ -150,35 +144,71 @@ function TextBlock({ catalog, palette }: { catalog: Catalog; palette: ReturnType
   const { t } = useTranslation()
   const text = useComposer((s) => s.text)
   const paperShape = useComposer((s) => s.paperShape)
+  const canMove = useComposer((s) => s.tool === 'select' || s.tool === 'text')
+  const isSelected = useComposer((s) => s.selection?.kind === 'text')
   const ref = useRef<HTMLTextAreaElement>(null)
-  const previous = useRef(text.body)
-  const [, , right, bottom] = safeRect(paperShape)
+  const drag = useRef<{ pointer: number; point: Point; x: number; y: number } | null>(null)
+  const [, top, right, bottom] = safeRect(paperShape)
+  const size = fontFor(text.font, text.size).fontSize
 
-  // The box grows with the text. The font size is fixed by the catalog font, so text that no longer fits inside the
-  // silhouette is refused (the previous text comes back) instead of being clipped.
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    el.style.height = 'auto'
-    const room = (bottom - text.y) * CANVAS.h
-    if (el.scrollHeight > room + 1 && text.body.length > previous.current.length) {
-      useComposer.getState().setBody(previous.current)
-      return
+    const height = fitCanvasText(el, size, (bottom - top) * CANVAS.h, paperShape === 'square' ? size : 9)
+    const highestBottom = Math.max(top, bottom - height / CANVAS.h)
+    if (text.y > highestBottom + 0.0001) {
+      useComposer.getState().placeText([text.x, highestBottom], height)
     }
-    el.style.height = `${el.scrollHeight}px`
-    previous.current = text.body
-  }, [text.body, text.y, text.font, bottom])
+  }, [text.body, text.x, text.y, text.font, size, top, bottom, paperShape])
 
   const style: Vars = {
     left: pct(text.x),
     top: pct(text.y),
     right: pct(1 - right),
     '--ink': inkHex(palette, text.color),
-    ...fontFor(text.font),
+    ...fontFor(text.font, text.size),
   }
 
   return (
-    <div className="cv__text" style={style}>
+    <div className={`cv__text${isSelected ? ' cv__text--selected' : ''}`} style={style}>
+      {canMove && (
+        <button
+          type="button"
+          className="cv__text-handle"
+          aria-label={t('composer.moveText')}
+          onFocus={() => useComposer.getState().select({ kind: 'text' })}
+          onPointerDown={(event) => {
+            if (event.button > 0) return
+            const point = onCanvas(event.clientX, event.clientY)
+            if (!point) return
+            event.stopPropagation()
+            event.currentTarget.focus()
+            capture(event.currentTarget, event.pointerId)
+            drag.current = { pointer: event.pointerId, point, x: text.x, y: text.y }
+          }}
+          onPointerMove={(event) => {
+            const start = drag.current
+            if (!start || start.pointer !== event.pointerId) return
+            const point = onCanvas(event.clientX, event.clientY)
+            if (point) useComposer.getState().placeText([
+              start.x + point[0] - start.point[0], start.y + point[1] - start.point[1],
+            ], ref.current?.scrollHeight)
+          }}
+          onLostPointerCapture={() => { drag.current = null }}
+          onPointerUp={() => { drag.current = null }}
+          onPointerCancel={() => { drag.current = null }}
+          onKeyDown={(event) => {
+            const offsets: Record<string, Point> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+            if (!Object.hasOwn(offsets, event.key)) return
+            event.preventDefault()
+            const [x, y] = offsets[event.key]
+            const step = event.shiftKey ? 16 : 4
+            useComposer.getState().placeText([text.x + x * step / CANVAS.w, text.y + y * step / CANVAS.h])
+          }}
+        >
+          <Move width={14} height={14} aria-hidden="true" focusable={false} />
+        </button>
+      )}
       <textarea
         ref={ref}
         rows={1}
@@ -193,18 +223,23 @@ function TextBlock({ catalog, palette }: { catalog: Catalog; palette: ReturnType
   )
 }
 
-function StickerItem({ index, sticker, selected }: { index: number; sticker: Sticker; selected: boolean }) {
+type NoteObject = Sticker | DrawingShape
+
+function CanvasObject({ index, item, selected }: { index: number; item: NoteObject; selected: boolean }) {
+  const { t } = useTranslation()
   const imgId = useId()
-  const drag = useRef<{ from: Point; start: Sticker; moved: boolean } | null>(null)
+  const drag = useRef<{ from: Point; start: Point; moved: boolean } | null>(null)
+  const isSticker = 'id' in item
+  const selection = { kind: isSticker ? 'sticker' : 'shape', index } as const
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button > 0) return
     event.stopPropagation()
     const from = onCanvas(event.clientX, event.clientY)
-    useComposer.getState().select({ kind: 'sticker', index })
+    useComposer.getState().select(selection)
     event.currentTarget.focus()
     capture(event.currentTarget, event.pointerId)
-    drag.current = from && { from, start: sticker, moved: false }
+    drag.current = from && { from, start: [item.x, item.y], moved: false }
   }
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -216,7 +251,9 @@ function StickerItem({ index, sticker, selected }: { index: number; sticker: Sti
       d.moved = true
       state.checkpoint()
     }
-    state.patchSticker(index, { x: d.start.x + p[0] - d.from[0], y: d.start.y + p[1] - d.from[1] }, false)
+    const patch = { x: d.start[0] + p[0] - d.from[0], y: d.start[1] + p[1] - d.from[1] }
+    if (isSticker) state.patchSticker(index, patch, false)
+    else state.patchShape(index, patch, false)
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -224,12 +261,12 @@ function StickerItem({ index, sticker, selected }: { index: number; sticker: Sti
     const state = useComposer.getState()
     const step = event.shiftKey ? NUDGE.large : NUDGE.small
     const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
-    state.select({ kind: 'sticker', index })
-    if (Object.hasOwn(moves, event.key)) state.patchSticker(index, { x: sticker.x + moves[event.key][0], y: sticker.y + moves[event.key][1] })
-    else if (event.key === '[') state.patchSticker(index, { rotation: sticker.rotation - TURN })
-    else if (event.key === ']') state.patchSticker(index, { rotation: sticker.rotation + TURN })
-    else if (event.key === '+' || event.key === '=') state.patchSticker(index, { scale: sticker.scale + SCALE_STEP })
-    else if (event.key === '-' || event.key === '_') state.patchSticker(index, { scale: sticker.scale - SCALE_STEP })
+    state.select(selection)
+    if (Object.hasOwn(moves, event.key)) state.nudgeSelection(...moves[event.key])
+    else if (event.key === '[') state.turnSelection(-TURN)
+    else if (event.key === ']') state.turnSelection(TURN)
+    else if (event.key === '+' || event.key === '=') state.scaleSelection(SCALE_STEP)
+    else if (event.key === '-' || event.key === '_') state.scaleSelection(-SCALE_STEP)
     else if (event.key === 'Delete' || event.key === 'Backspace') {
       state.removeSelection()
       document.getElementById(CANVAS_ID)?.focus()
@@ -238,38 +275,44 @@ function StickerItem({ index, sticker, selected }: { index: number; sticker: Sti
   }
 
   const style: Vars = {
-    left: pct(sticker.x),
-    top: pct(sticker.y),
-    transform: `translate(-50%, -50%) rotate(${sticker.rotation}deg) scale(${sticker.scale})`,
+    left: pct(item.x),
+    top: pct(item.y),
+    width: isSticker ? STICKER_PX : item.size * CANVAS.w,
+    height: isSticker ? STICKER_PX : item.size * CANVAS.w,
+    transform: `translate(-50%, -50%) rotate(${item.rotation}deg) scale(${isSticker ? item.scale : 1})`,
   }
 
   return (
     <div
       className={selected ? 'obj obj--selected' : 'obj'}
       role="group"
-      aria-labelledby={imgId}
+      aria-labelledby={isSticker ? imgId : undefined}
+      aria-label={isSticker ? undefined : t(`shapes.${item.shape}`, { defaultValue: item.shape })}
       tabIndex={0}
-      data-sticker={sticker.id}
+      data-sticker={isSticker ? item.id : undefined}
       style={style}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={() => (drag.current = null)}
       onPointerCancel={() => (drag.current = null)}
       onKeyDown={onKeyDown}
-      onFocus={() => useComposer.getState().select({ kind: 'sticker', index })}
+      onFocus={() => useComposer.getState().select(selection)}
     >
-      <StickerImage id={sticker.id} imgId={imgId} />
+      {isSticker && <StickerImage id={item.id} imgId={imgId} />}
     </div>
   )
 }
 
-/** Drag the corner of the selected sticker to turn and resize it around its centre. */
-function ScaleHandle({ index, sticker }: { index: number; sticker: Sticker }) {
+/** Drag the corner of the selected object to turn and resize it around its centre. */
+function ScaleHandle({ index, item }: { index: number; item: NoteObject }) {
   const drag = useRef<{ centre: Point; d0: number; a0: number; scale: number; rotation: number; moved: boolean } | null>(null)
-  const angle = ((sticker.rotation + 45) * Math.PI) / 180
-  const reach = (STICKER_PX / 2) * sticker.scale * Math.SQRT2
-  const left = clamp(sticker.x * CANVAS.w + Math.cos(angle) * reach, 12, CANVAS.w - 12)
-  const top = clamp(sticker.y * CANVAS.h + Math.sin(angle) * reach, 12, CANVAS.h - 12)
+  const isSticker = 'id' in item
+  const scale = isSticker ? item.scale : item.size / STAMP_SIZE
+  const angle = ((item.rotation + 45) * Math.PI) / 180
+  const size = isSticker ? STICKER_PX : STAMP_SIZE * CANVAS.w
+  const reach = size / 2 * scale * Math.SQRT2
+  const left = clamp(item.x * CANVAS.w + Math.cos(angle) * reach, 12, CANVAS.w - 12)
+  const top = clamp(item.y * CANVAS.h + Math.sin(angle) * reach, 12, CANVAS.h - 12)
 
   const toPx = (event: PointerEvent): Point | null => {
     const p = onCanvas(event.clientX, event.clientY)
@@ -283,10 +326,10 @@ function ScaleHandle({ index, sticker }: { index: number; sticker: Sticker }) {
     event.preventDefault()
     const p = toPx(event)
     if (!p) return
-    const centre: Point = [sticker.x * CANVAS.w, sticker.y * CANVAS.h]
+    const centre: Point = [item.x * CANVAS.w, item.y * CANVAS.h]
     const { d, a } = polar(p, centre)
     capture(event.currentTarget, event.pointerId)
-    drag.current = { centre, d0: Math.max(d, 8), a0: a, scale: sticker.scale, rotation: sticker.rotation, moved: false }
+    drag.current = { centre, d0: Math.max(d, 8), a0: a, scale, rotation: item.rotation, moved: false }
   }
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -299,7 +342,10 @@ function ScaleHandle({ index, sticker }: { index: number; sticker: Sticker }) {
       state.checkpoint()
     }
     const { d, a } = polar(p, g.centre)
-    state.patchSticker(index, { scale: (g.scale * d) / g.d0, rotation: g.rotation + a - g.a0 }, false)
+    const scaled = (g.scale * d) / g.d0
+    const rotation = g.rotation + a - g.a0
+    if (isSticker) state.patchSticker(index, { scale: scaled, rotation }, false)
+    else state.patchShape(index, { size: scaled * STAMP_SIZE, rotation }, false)
   }
 
   return (
