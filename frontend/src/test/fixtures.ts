@@ -1,16 +1,18 @@
 import { vi } from 'vitest'
 
-import type { Catalog, Fridge, Note, NoteIn, NotesResponse } from '../api/types'
+import type { Catalog, Fridge, Note, NoteIn, NoteText, NotesResponse } from '../api/types'
 
 export const NOW = new Date('2026-12-22T12:00:00Z')
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 
-type NoteOverrides = Partial<Omit<Note, 'text'>> & { text?: Note['text'] }
+/** `text` is shorthand for a note with one box (null: none); `texts` sets the boxes themselves. */
+type NoteOverrides = Partial<Note> & { text?: Omit<NoteText, 'rotation'> & { rotation?: number } | null }
 
 /** A note that lived `ageMs` already, with the default 7 day lifespan. */
 export function makeNote(id: string, ageMs: number, overrides: NoteOverrides = {}): Note {
   const created = NOW.getTime() - ageMs
+  const { text = { body: `body ${id}`, x: 0.1, y: 0.1, color: 'black', font: 'caveat' }, ...rest } = overrides
   return {
     id,
     z: 1,
@@ -19,14 +21,14 @@ export function makeNote(id: string, ageMs: number, overrides: NoteOverrides = {
     x: 0.5,
     y: 0.5,
     rotation: 0,
-    text: { body: `body ${id}`, x: 0.1, y: 0.1, color: 'black', font: 'caveat' },
+    texts: text ? [{ rotation: 0, ...text }] : [],
     drawing: { strokes: [], shapes: [] },
     stickers: [],
     created_at: new Date(created).toISOString(),
     expires_at: new Date(created + 7 * DAY).toISOString(),
     like_count: 0,
     liked: false,
-    ...overrides,
+    ...rest,
   }
 }
 

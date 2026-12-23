@@ -27,7 +27,7 @@ from tests.test_reports_api import reports_of, seed_report
 DAY = timedelta(days=1)
 PERIOD = 30 * DAY
 CONTENT = (
-    "id, fridge_id, text, paper, paper_shape, x, y, rotation, drawing, stickers, status, "
+    "id, fridge_id, texts, paper, paper_shape, x, y, rotation, drawing, stickers, status, "
     "report_count, created_at, expires_at, fell_at, z"
 )
 

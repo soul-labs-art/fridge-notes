@@ -16,7 +16,8 @@ export interface Layers {
 export interface Draft extends Layers {
   paper: string
   paperShape: string
-  text: NoteText
+  /** The text boxes, in order. Boxes with nothing in them are not sent. */
+  texts: NoteText[]
 }
 
 /** The note on the fridge door: where it hangs and how it is tilted. */
@@ -29,6 +30,22 @@ export interface Door {
 export const DEFAULTS = { paper: 'yellow', paperShape: 'square', ink: 'black', font: 'caveat' } as const
 
 export const EMPTY_LAYERS: Layers = { strokes: [], shapes: [], stickers: [] }
+
+/** A note holds at most this many text boxes (the API's limit). */
+export const TEXTS_MAX = 6
+
+/** A new, empty text box. */
+export const blankText = (color: string, font: string, x = 0.06, y = 0.08): NoteText => ({ body: '', x, y, rotation: 0, color, font })
+
+/** Nothing to read: empty, spaces, or only characters that draw nothing (zero-width, control). The API refuses these. */
+export const isBlank = (body: string) => /^[\p{Z}\p{C}\s]*$/u.test(body)
+
+/** Characters used by all the boxes together: they share the note's text_max. */
+export const totalChars = (texts: readonly NoteText[]) => texts.reduce((n, t) => n + t.body.length, 0)
+
+/** What box `index` may still hold given the other boxes. */
+export const roomFor = (texts: readonly NoteText[], index: number, limits: Pick<Limits, 'text_max'>) =>
+  Math.max(0, limits.text_max - (totalChars(texts) - (texts[index]?.body.length ?? 0)))
 
 export const eraserRadius = (brush: number) => brush * 2 + 2
 /** Canvas px between two sampled points of a stroke: keeps the point budget for long lines. */
@@ -58,7 +75,7 @@ export function pointsUsed(strokes: readonly Stroke[]): number {
 }
 
 export function hasContent(draft: Draft): boolean {
-  return draft.text.body.trim() !== '' || draft.strokes.length + draft.shapes.length + draft.stickers.length > 0
+  return draft.texts.some((t) => !isBlank(t.body)) || draft.strokes.length + draft.shapes.length + draft.stickers.length > 0
 }
 
 /** Text keeps inside the silhouette's safe box, with room for at least a line and a few letters. */
@@ -161,14 +178,18 @@ const round = (points: Stroke['points']) => points.map(([x, y]) => [round4(x), r
 /** The exact body the API accepts: catalog keys, normalised numbers, no extra keys. */
 export function buildNoteIn(draft: Draft, door: Door): NoteIn {
   // The API refuses U+0000 in a body; a textarea can be made to hold one.
-  const body = draft.text.body.replaceAll('\u0000', '').trim()
+  const texts = draft.texts
+    .map((text) => ({ ...text, body: text.body.replaceAll('\u0000', '').trim() }))
+    .filter((text) => !isBlank(text.body))
+    .slice(0, TEXTS_MAX)
+    .map((text) => ({ ...text, x: round4(text.x), y: round4(text.y), rotation: wrapDegrees(text.rotation) }))
   return {
     paper: draft.paper,
     paper_shape: draft.paperShape,
     x: round4(door.x),
     y: round4(door.y),
     rotation: round2(door.rotation),
-    text: body ? { ...draft.text, body, x: round4(draft.text.x), y: round4(draft.text.y) } : null,
+    texts,
     drawing: {
       strokes: draft.strokes.map((s) => ({ ...s, points: round(s.points) })),
       shapes: draft.shapes.map((s) => ({

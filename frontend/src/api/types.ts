@@ -31,10 +31,12 @@ export interface Sticker {
   scale: number
 }
 
+/** One text box of a note: it hangs from its top-left corner (x, y) and turns about it, rotation in degrees (-180..180). */
 export interface NoteText {
   body: string
   x: number
   y: number
+  rotation: number
   color: string
   font: string
   size?: number
@@ -49,7 +51,8 @@ export interface Note {
   x: number
   y: number
   rotation: number
-  text: NoteText | null
+  /** Up to 6 boxes, 280 characters in all; empty when the note is only a drawing or stickers. */
+  texts: NoteText[]
   drawing: { strokes: Stroke[]; shapes: DrawingShape[] }
   stickers: Sticker[]
   created_at: string
@@ -65,7 +68,7 @@ export interface NoteIn {
   x: number
   y: number
   rotation: number
-  text: NoteText | null
+  texts: NoteText[]
   drawing: { strokes: Stroke[]; shapes: DrawingShape[] }
   stickers: Sticker[]
 }

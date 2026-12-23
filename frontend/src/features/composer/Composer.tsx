@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode } from 'react'
+import { type CSSProperties, type ReactNode, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown } from 'pixelarticons/react/ArrowDown.js'
 import { ArrowLeft } from 'pixelarticons/react/ArrowLeft.js'
@@ -26,7 +26,7 @@ import { fontFor } from '../fridge/fonts'
 import { buildPalette } from '../fridge/palette'
 import { PAPER_SHAPES } from '../fridge/paperShapes'
 import { CanvasEditor } from './CanvasEditor'
-import { NUDGE, SCALE_STEP, TURN, hasContent } from './draft'
+import { NUDGE, SCALE_STEP, TEXTS_MAX, TURN, hasContent, totalChars } from './draft'
 import { PickerPopup } from './PickerPopup'
 import { SubmitError } from './SubmitError'
 import { ShapeTray, StickerTray } from './Trays'
@@ -37,7 +37,36 @@ const ICON = { width: 16, height: 16, 'aria-hidden': true, focusable: false } as
 /** The collapsible note composer (L24, L25): a Win98 window on the right, opened by the "New note" tab. */
 export function Composer() {
   const phase = useComposer((s) => s.phase)
+  useCollapseOutside(phase === 'open')
   return phase === 'closed' ? null : <ComposerWindow placing={phase === 'placing'} />
+}
+
+/** What is part of the open panel: the panel and everything it opens, tooltips, and any dialog above the page. */
+const PART_OF_PANEL = '.cmp, .tip, dialog[open]'
+
+/**
+ * While the panel is open (not while the note is being placed): a press outside it puts it away to its tab, a click on
+ * the fridge, say, and so does Escape. The draft stays either way (S26). A press does not take the keyboard to the tab;
+ * Escape does, because that is where a keyboard user comes from. A list or tooltip that is open takes the first Escape.
+ */
+function useCollapseOutside(active: boolean) {
+  useEffect(() => {
+    if (!active) return
+    const inside = (target: EventTarget | null) => target instanceof Element && target.closest(PART_OF_PANEL) !== null
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button === 0 && !inside(event.target)) useComposer.getState().collapse()
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      const inDialog = event.target instanceof Element && event.target.closest('dialog[open]') !== null
+      if (event.key === 'Escape' && !event.defaultPrevented && !inDialog) useComposer.getState().close()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [active])
 }
 
 function ComposerWindow({ placing }: { placing: boolean }) {
@@ -139,10 +168,31 @@ function IconButton({ label, icon, pressed, disabled, onClick }: IconButtonProps
   )
 }
 
+/** A new text box, and the keyboard in it. */
+function addTextBox() {
+  if (!useComposer.getState().addText()) return
+  // After React has drawn the new box.
+  setTimeout(() => {
+    const boxes = document.querySelectorAll<HTMLTextAreaElement>('#note-canvas textarea')
+    boxes[boxes.length - 1]?.focus()
+  })
+}
+
+/** The text tool's "A" with a plus: add another box. */
+function TextBoxPlus() {
+  return (
+    <span className="tool__stack" aria-hidden="true">
+      <TextStartA {...ICON} />
+      <Plus width={9} height={9} aria-hidden="true" focusable={false} className="tool__plus" />
+    </span>
+  )
+}
+
 function Tools() {
   const { t } = useTranslation()
   const tool = useComposer((s) => s.tool)
   const canUndo = useComposer((s) => s.history.length > 0)
+  const canAdd = useComposer((s) => s.texts.length < TEXTS_MAX)
   const TOOLS: { tool: Tool; label: string; icon: ReactNode }[] = [
     { tool: 'select', label: t('composer.tool.select'), icon: <Move {...ICON} /> },
     { tool: 'pen', label: t('composer.tool.draw'), icon: <Pencil {...ICON} /> },
@@ -162,6 +212,7 @@ function Tools() {
       ))}
       <span className="grp__gap" aria-hidden="true" />
       <IconButton label={t('composer.undo')} icon={<Undo {...ICON} />} disabled={!canUndo} onClick={() => useComposer.getState().undo()} />
+      <IconButton label={t('composer.addText')} icon={<TextBoxPlus />} disabled={!canAdd} onClick={addTextBox} />
     </div>
   )
 }
@@ -170,7 +221,7 @@ function Tools() {
 function SelectionBar() {
   const { t } = useTranslation()
   const selection = useComposer((s) => s.selection)
-  const object = selection !== null && selection.kind !== 'text'
+  const object = selection !== null
   const state = useComposer.getState
   const nudge = (dx: number, dy: number) => () => state().nudgeSelection(dx * NUDGE.small, dy * NUDGE.small)
   return (
@@ -238,7 +289,7 @@ const outline = (clip: string) => clip.slice(clip.indexOf('(') + 1, -1).replaceA
 
 function Selects({ catalog }: { catalog: Catalog }) {
   const { t } = useTranslation()
-  const font = useComposer((s) => s.text.font)
+  const font = useComposer((s) => s.font)
   const paperShape = useComposer((s) => s.paperShape)
   const palette = buildPalette(catalog)
   const paper = useComposer((s) => palette.papers[s.paper] ?? '#ffffff')
@@ -286,7 +337,7 @@ function Selects({ catalog }: { catalog: Catalog }) {
 
 function Counts({ limits }: { limits: Catalog['limits'] }) {
   const { t } = useTranslation()
-  const body = useComposer((s) => s.text.body)
+  const used = useComposer((s) => totalChars(s.texts))
   const strokes = useComposer((s) => s.strokes.length)
   const stickers = useComposer((s) => s.stickers.length)
   return (
@@ -304,7 +355,7 @@ function Counts({ limits }: { limits: Catalog['limits'] }) {
       <div className="cmp__letters">
         <Pencil {...ICON} />
         <dt className="vh">{t('composer.counts.letters')}</dt>
-        <dd>{limits.text_max - body.length}</dd>
+        <dd>{limits.text_max - used}</dd>
       </div>
     </dl>
   )

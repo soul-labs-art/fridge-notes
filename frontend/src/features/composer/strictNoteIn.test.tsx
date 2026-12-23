@@ -25,24 +25,30 @@ function violations(note: NoteIn, c: Catalog): string[] {
   }
   const inks = c.inks.map((i) => i.key)
 
-  keys(note, ['paper', 'paper_shape', 'x', 'y', 'rotation', 'text', 'drawing', 'stickers'], 'note')
+  keys(note, ['paper', 'paper_shape', 'x', 'y', 'rotation', 'texts', 'drawing', 'stickers'], 'note')
   member(note.paper, c.papers.map((p) => p.key), 'paper')
   member(note.paper_shape, c.paper_shapes, 'paper_shape')
   unit(note.x, 'x')
   unit(note.y, 'y')
   num(note.rotation, -c.limits.rotation_max, c.limits.rotation_max, 'rotation')
-  if (note.text !== null) {
-    keys(note.text, ['body', 'x', 'y', 'color', 'font', ...(note.text.size === undefined ? [] : ['size'])], 'text')
-    const { body } = note.text
-    if (body.length < 1 || body.length > c.limits.text_max) bad.push(`text.body length ${body.length}`)
-    if (body.trim() === '') bad.push('text.body blank')
-    if (body.includes('\u0000')) bad.push('text.body NUL')
-    unit(note.text.x, 'text.x')
-    unit(note.text.y, 'text.y')
-    member(note.text.color, inks, 'text.color')
-    member(note.text.font, c.fonts, 'text.font')
-    if (note.text.size !== undefined) num(note.text.size, 16, 48, 'text.size')
-  }
+  if (note.texts.length > 6) bad.push(`${note.texts.length} text boxes`)
+  let characters = 0
+  note.texts.forEach((text, i) => {
+    const where = `texts[${i}]`
+    keys(text, ['body', 'x', 'y', 'rotation', 'color', 'font', ...(text.size === undefined ? [] : ['size'])], where)
+    const { body } = text
+    characters += body.length
+    if (body.length < 1 || body.length > c.limits.text_max) bad.push(`${where}.body length ${body.length}`)
+    if (/^[\p{Z}\p{C}\s]*$/u.test(body)) bad.push(`${where}.body blank or invisible`)
+    if (body.includes('\u0000')) bad.push(`${where}.body NUL`)
+    unit(text.x, `${where}.x`)
+    unit(text.y, `${where}.y`)
+    num(text.rotation, -180, 180, `${where}.rotation`)
+    member(text.color, inks, `${where}.color`)
+    member(text.font, c.fonts, `${where}.font`)
+    if (text.size !== undefined) num(text.size, 16, 48, `${where}.size`)
+  })
+  if (characters > c.limits.text_max) bad.push(`${characters} characters in all`)
   keys(note.drawing, ['strokes', 'shapes'], 'drawing')
   if (note.drawing.strokes.length > c.limits.strokes_max) bad.push('too many strokes')
   if (note.drawing.shapes.length > c.limits.strokes_max) bad.push('too many shapes')
@@ -120,8 +126,13 @@ describe('every note the composer can build satisfies the API schema', () => {
         () => store().setPaperShape(r.pick(CATALOG.paper_shapes)),
         () => store().setFont(r.pick(CATALOG.fonts)),
         // The textarea stops at text_max letters; the store takes what the textarea lets through.
-        () => store().setBody(Array.from({ length: r.int(30) }, () => r.pick(WORDS)).join(' ').slice(0, limits.text_max)),
-        () => store().placeText(point()),
+        () => store().setBody(r.int(8) - 1, Array.from({ length: r.int(30) }, () => r.pick(WORDS)).join(' ').slice(0, limits.text_max), limits),
+        () => store().placeText(r.int(8) - 1, point()),
+        () => store().addText(r.int(3) === 0 ? point() : undefined),
+        () => store().writeAt(point()),
+        () => store().select({ kind: 'text', index: r.int(8) - 1 }),
+        () => store().rotateText(r.int(8) - 1, r.between(-1000, 1000)),
+        () => store().removeText(r.int(8) - 1),
         () => {
           if (!store().startStroke(point(), limits)) return
           for (let i = r.int(60); i > 0; i--) store().extendStroke(point(), limits)
@@ -152,7 +163,7 @@ describe('every note the composer can build satisfies the API schema', () => {
           const state = store()
           const note = buildNoteIn(state, state.door)
           expect(violations(note, CATALOG), `round ${round}, step ${step}`).toEqual([])
-          if (!hasContent(state)) expect(note.text).toBeNull()
+          if (!hasContent(state)) expect(note.texts).toEqual([])
         }
       }
     }
@@ -173,7 +184,10 @@ describe('every note the composer can build satisfies the API schema', () => {
           s.erase([r.next(), r.next()], tight)
           useComposer.getState().endErase()
         } else if (roll === 4) s.undo()
-        else s.setBody('x'.repeat(r.int(40)).slice(0, tight.text_max))
+        else {
+          if (r.int(3) === 0) s.addText()
+          s.setBody(r.int(s.texts.length), 'x'.repeat(r.int(40)), tight)
+        }
       }
       const state = useComposer.getState()
       const note = buildNoteIn(state, state.door)

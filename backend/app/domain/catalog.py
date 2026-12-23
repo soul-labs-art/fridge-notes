@@ -11,7 +11,9 @@ class Swatch:
     color: str
 
 
-TEXT_MAX = 280
+TEXT_MAX = 280  # per box, and for all the boxes of a note together
+TEXTS_MAX = 6
+TEXT_ROTATION_MAX = 180
 STROKES_MAX = 64
 POINTS_MAX = 2000
 STICKERS_MAX = 12

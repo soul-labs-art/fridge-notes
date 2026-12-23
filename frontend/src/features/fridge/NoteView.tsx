@@ -1,7 +1,7 @@
 import { type CSSProperties, type AnimationEvent, memo, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { Note } from '../../api/types'
+import type { Note, NoteText as NoteTextBox } from '../../api/types'
 import { useFridgeView } from '../../store/fridgeView'
 import { useReport } from '../../store/report'
 import type { Leaving } from '../../store/realtime'
@@ -33,6 +33,33 @@ function hash(id: string): number {
   let h = 0
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return h
+}
+
+/** One text box of a note: it hangs from its corner and turns about it (S23). On a shape it shrinks to fit the silhouette. */
+function NoteText({ text, palette, fit, right }: { text: NoteTextBox; palette: Palette; fit: number; right: string }) {
+  const box = useRef<HTMLParagraphElement>(null)
+  useLayoutEffect(() => {
+    if (fit && box.current) fitCanvasText(box.current, fontFor(text.font, text.size).fontSize, fit, 9)
+  }, [fit, text])
+  return (
+    <p
+      ref={box}
+      className="note__text"
+      style={
+        {
+          ...fontFor(text.font, text.size),
+          left: pct(text.x),
+          top: pct(text.y),
+          right,
+          transform: `rotate(${num(text.rotation ?? 0)}deg)`,
+          transformOrigin: '0 0',
+          '--ink': inkHex(palette, text.color),
+        } as Vars
+      }
+    >
+      {text.body}
+    </p>
+  )
 }
 
 /**
@@ -75,7 +102,8 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
   const age = ageLabel(note, now)
   const hasDrawing = note.drawing.strokes.length > 0 || note.drawing.shapes.length > 0
   const hasStickers = note.stickers.length > 0
-  const body = note.text?.body.trim()
+  // Every box counts: the note is named after all of them, in order.
+  const body = note.texts.map((box) => box.body.trim()).filter(Boolean).join(' ')
   const name =
     body ||
     (hasDrawing && hasStickers
@@ -88,14 +116,8 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
 
   const magnet = shape !== undefined || hash(note.id) % 2 === 0
   const [mx, my] = shape?.magnet ?? [50, 0]
-  const text = note.text
   const [, safeTop, right, safeBottom] = safeRect(note.paper_shape)
   const safeRight = 1 - right
-  const textBox = useRef<HTMLParagraphElement>(null)
-  useLayoutEffect(() => {
-    if (!shape || !text || !textBox.current) return
-    fitCanvasText(textBox.current, fontFor(text.font, text.size).fontSize, (safeBottom - safeTop) * CANVAS.h, 9)
-  }, [shape, text, safeTop, safeBottom])
 
   const style: Vars = {
     left: pct(note.x),
@@ -147,22 +169,10 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
         >
           <div className="note__canvas" aria-hidden="true">
             <DrawingLayer className="note__draw" strokes={note.drawing.strokes} shapes={note.drawing.shapes} palette={palette} />
-            {text && text.body && (
-              <p
-                ref={textBox}
-                className="note__text"
-                style={
-                  {
-                    ...fontFor(text.font, text.size),
-                    left: pct(text.x),
-                    top: pct(text.y),
-                    right: pct(safeRight),
-                    '--ink': inkHex(palette, text.color),
-                  } as Vars
-                }
-              >
-                {text.body}
-              </p>
+            {note.texts.map((text, i) =>
+              text.body.trim() ? (
+                <NoteText key={i} text={text} palette={palette} fit={shape ? (safeBottom - safeTop) * CANVAS.h : 0} right={pct(safeRight)} />
+              ) : null,
             )}
             {note.stickers.filter((s) => isHexcode(s.id)).map((s, i) => (
               <span

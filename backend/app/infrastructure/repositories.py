@@ -37,7 +37,7 @@ def _to_note(row: NoteRow) -> Note:
     return Note(
         id=row.id,
         fridge_id=row.fridge_id,
-        text=row.text,
+        texts=row.texts,
         paper=row.paper,
         paper_shape=row.paper_shape,
         x=row.x,
@@ -96,7 +96,7 @@ class SqlAlchemyNoteRepository:
         row = NoteRow(
             id=note.id,
             fridge_id=note.fridge_id,
-            text=note.text,
+            texts=note.texts,
             paper=note.paper,
             paper_shape=note.paper_shape,
             x=note.x,

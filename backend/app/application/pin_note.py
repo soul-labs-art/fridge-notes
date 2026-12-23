@@ -23,7 +23,7 @@ class PinNoteCommand:
     x: float
     y: float
     rotation: float
-    text: NoteText | None
+    texts: list[NoteText]
     drawing: Drawing
     stickers: list[StickerPlacement]
     client_ip: str = field(repr=False)
@@ -43,7 +43,7 @@ class PinNote:
         self._text_filter = text_filter
 
     async def execute(self, command: PinNoteCommand) -> Note:
-        if command.text is not None and not self._text_filter.allows(command.text["body"]):
+        if not all(self._text_filter.allows(box["body"]) for box in command.texts):
             raise TextRejectedError
         author_hash = self._identity.hash(command.client_ip)
         async with self._uow_factory() as uow:
@@ -63,7 +63,7 @@ class PinNote:
                 Note(
                     id=uuid4(),
                     fridge_id=fridge.id,
-                    text=command.text,
+                    texts=command.texts,
                     paper=command.paper,
                     paper_shape=command.paper_shape,
                     x=command.x,

@@ -149,7 +149,7 @@ describe('events and notes read at the same time', () => {
   it.each(['event first', 'own response first'])('keeps one copy of the visitor\'s own pin (%s)', async (order) => {
     mockApi({ post: (body) => created(body, 'mine') })
     const qc = client([])
-    useComposer.setState({ phase: 'placing', text: { body: 'mía', x: 0.1, y: 0.1, color: 'black', font: 'caveat' } })
+    useComposer.setState({ phase: 'placing', texts: [{ body: 'mía', x: 0.1, y: 0.1, rotation: 0, color: 'black', font: 'caveat' }] })
     const event = { type: 'note.pinned' as const, note: makeNote('mine', 0) }
 
     if (order === 'event first') {

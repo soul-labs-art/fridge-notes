@@ -15,7 +15,7 @@ PAYLOAD_TOO_LARGE = {"error": {"code": "payload_too_large"}}
 
 
 def text_in(body: str) -> dict[str, Any]:
-    return {"body": body, "x": 0.25, "y": 0.5, "color": "red", "font": "caveat"}
+    return {"body": body, "x": 0.25, "y": 0.5, "rotation": 0.0, "color": "red", "font": "caveat"}
 
 
 @pytest.mark.parametrize(
@@ -57,11 +57,11 @@ async def test_nul_or_blank_text_is_invalid_note_and_stores_nothing(
     fridge = await make_fridge()
 
     response = await client.post(
-        f"/api/fridges/{fridge.slug}/notes", json=note_in(text=text_in(body))
+        f"/api/fridges/{fridge.slug}/notes", json=note_in(texts=[text_in(body)])
     )
 
     assert response.status_code == 422
-    assert response.json() == {"error": {"code": "invalid_note", "field": "text.body"}}
+    assert response.json() == {"error": {"code": "invalid_note", "field": "texts[0].body"}}
     assert await count_notes(engine, fridge) == 0
     assert (await client.get(f"/api/fridges/{fridge.slug}")).json()["visible_count"] == 0
     await events.settle()
@@ -74,11 +74,11 @@ async def test_text_with_inner_or_surrounding_whitespace_is_still_accepted(
     fridge = await make_fridge()
 
     response = await client.post(
-        f"/api/fridges/{fridge.slug}/notes", json=note_in(text=text_in("  hola \n mundo "))
+        f"/api/fridges/{fridge.slug}/notes", json=note_in(texts=[text_in("  hola \n mundo ")])
     )
 
     assert response.status_code == 201
-    assert response.json()["text"]["body"] == "  hola \n mundo "
+    assert response.json()["texts"][0]["body"] == "  hola \n mundo "
 
 
 @pytest.mark.parametrize(
@@ -91,11 +91,11 @@ async def test_text_that_shows_something_is_accepted_even_with_invisible_charact
     fridge = await make_fridge()
 
     response = await client.post(
-        f"/api/fridges/{fridge.slug}/notes", json=note_in(text=text_in(body))
+        f"/api/fridges/{fridge.slug}/notes", json=note_in(texts=[text_in(body)])
     )
 
     assert response.status_code == 201
-    assert response.json()["text"]["body"] == body
+    assert response.json()["texts"][0]["body"] == body
 
 
 BAD_SLUGS = {

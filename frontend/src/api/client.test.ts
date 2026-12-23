@@ -89,7 +89,7 @@ describe('api client', () => {
   })
 
   it('posts a note as JSON to the fridge and returns the created note', async () => {
-    const note = { paper: 'yellow', paper_shape: 'square', x: 0.5, y: 0.5, rotation: 0, text: null, drawing: { strokes: [], shapes: [] }, stickers: [] }
+    const note = { paper: 'yellow', paper_shape: 'square', x: 0.5, y: 0.5, rotation: 0, texts: [], drawing: { strokes: [], shapes: [] }, stickers: [] }
     const fetchMock = stubFetch(Response.json({ ...note, id: 'n1' }, { status: 201 }))
 
     const created = await postNote('global', note satisfies NoteIn)
@@ -103,7 +103,7 @@ describe('api client', () => {
   })
 
   it('maps a 413 without an error envelope to payload_too_large, and a failed post to network', async () => {
-    const note: NoteIn = { paper: 'yellow', paper_shape: 'square', x: 0, y: 0, rotation: 0, text: null, drawing: { strokes: [], shapes: [] }, stickers: [] }
+    const note: NoteIn = { paper: 'yellow', paper_shape: 'square', x: 0, y: 0, rotation: 0, texts: [], drawing: { strokes: [], shapes: [] }, stickers: [] }
     stubFetch(new Response('<html>413 Request Entity Too Large</html>', { status: 413 }))
     expect(await postNote('global', note).catch((e: unknown) => e)).toMatchObject({ code: 'payload_too_large', status: 413 })
 

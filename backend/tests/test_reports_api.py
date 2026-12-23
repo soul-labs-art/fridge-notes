@@ -74,7 +74,7 @@ async def test_a_report_is_accepted_and_changes_nothing_else(
     fridge = await make_fridge()
     note_id = await pinned_id(client, fridge)
     content = (
-        "text, paper, paper_shape, x, y, rotation, drawing, stickers, z, created_at, expires_at"
+        "texts, paper, paper_shape, x, y, rotation, drawing, stickers, z, created_at, expires_at"
     )
     async with engine.connect() as conn:
         before = (

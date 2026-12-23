@@ -101,11 +101,11 @@ async def test_a_text_of_invisible_characters_only_is_422_on_text_body(
     fridge = await make_fridge()
 
     response = await client.post(
-        f"/api/fridges/{fridge.slug}/notes", json=note_in(text=text_in(body))
+        f"/api/fridges/{fridge.slug}/notes", json=note_in(texts=[text_in(body)])
     )
 
     assert response.status_code == 422
-    assert response.json() == {"error": {"code": "invalid_note", "field": "text.body"}}
+    assert response.json() == {"error": {"code": "invalid_note", "field": "texts[0].body"}}
 
 
 CONTROL_CHARACTERS = {

@@ -550,6 +550,21 @@
   margin: 0;
 }
 
+/* "Add a text box": the text tool's A with a small plus. */
+.tool__stack {
+  position: relative;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+}
+
+.tool__plus {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  background: var(--w98-face);
+}
+
 .cmp__letters {
   margin-left: auto;
 }
@@ -720,6 +735,29 @@
   opacity: 0;
 }
 
+/* The rotate knob of the selected box: it sits beside the move handle and turns the box about its top-left corner. */
+.cv__text-rotate {
+  position: absolute;
+  left: 14px;
+  top: -14px;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  background: #fff;
+  color: var(--c-focus);
+  border: 2px solid var(--c-focus);
+  border-radius: 50%;
+  box-shadow: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.cv__text-rotate:active {
+  cursor: grabbing;
+}
+
 .cv__text:hover .cv__text-handle,
 .cv__text--selected .cv__text-handle,
 .cv__text:focus-within .cv__text-handle {
@@ -801,6 +839,44 @@
 
 .placement--shaped {
   height: calc(368px * var(--sc));
+}
+
+/* The knob over the note while placing it: drag round the note to turn it (S24), kept at its screen size. */
+.placement__rotate {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  background: #fff;
+  color: var(--c-focus);
+  border: 2px solid var(--c-focus);
+  border-radius: 50%;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 30%);
+  cursor: grab;
+  touch-action: none;
+  transform: translate(-50%, calc(-100% - 12px * var(--inv))) scale(var(--inv));
+  transform-origin: 50% 100%;
+}
+
+.placement__rotate::after {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  background: var(--c-focus);
+  content: '';
+}
+
+.placement__rotate:active {
+  cursor: grabbing;
 }
 
 .placement:active {

@@ -131,7 +131,7 @@ describe('live notes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pin it on the fridge' }))
     fireEvent.keyDown(screen.getByRole('group', { name: 'Note to pin' }), { key: 'Enter' })
 
-    receive(socket, { type: 'note.pinned', note: { ...makeNote('mine', 0), text: { body: 'carrera', x: 0.1, y: 0.1, color: 'black', font: 'caveat' } } })
+    receive(socket, { type: 'note.pinned', note: makeNote('mine', 0, { text: { body: 'carrera', x: 0.1, y: 0.1, color: 'black', font: 'caveat' } }) })
     await screen.findByRole('article', { name: 'carrera' })
     await act(async () => release())
 

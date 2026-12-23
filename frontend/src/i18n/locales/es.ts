@@ -97,6 +97,10 @@ const es = {
     canvas: 'Lienzo de la nota',
     text: 'Texto de la nota',
     moveText: 'Mover el texto',
+    moveTextTip: 'Arrastra para mover el texto. Las flechas lo mueven, [ ] lo giran, Supr lo quita.',
+    rotateText: 'Girar el texto',
+    addText: 'Añadir un cuadro de texto',
+    textOf: 'Texto de la nota {{n}} de {{count}}',
     placeholder: 'Escribe…',
     sample: 'Hola',
     tools: 'Herramientas',
@@ -146,6 +150,7 @@ const es = {
     cancel: 'Cancelar',
     confirmTip: 'Pegar la nota aquí',
     cancelTip: 'Volver al editor (Esc)',
+    rotate: 'Girar la nota',
     hint: 'Arrastra la nota y toca ✓. Teclado: flechas mueven, [ ] giran, Enter pega, Esc vuelve.',
   },
   inks: {

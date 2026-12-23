@@ -1,6 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Move } from 'pixelarticons/react/Move.js'
+import { Reload } from 'pixelarticons/react/Reload.js'
 
 import type { Catalog, DrawingShape, Sticker } from '../../api/types'
 import { useComposer } from '../../store/composer'
@@ -11,7 +12,7 @@ import { buildPalette, inkHex, paperHex } from '../fridge/palette'
 import { PAPER_SHAPES, safeRect } from '../fridge/paperShapes'
 import { StickerImage } from '../fridge/Sticker'
 import { CANVAS_ID, capture, onCanvas } from './canvas'
-import { eraserRadius, NUDGE, type Point, SCALE_STEP, STAMP_SIZE, TURN, clamp, pixelGap } from './draft'
+import { eraserRadius, NUDGE, type Point, SCALE_STEP, STAMP_SIZE, TURN, clamp, pixelGap, roomFor } from './draft'
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 
@@ -34,6 +35,8 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
   const stickers = useComposer((s) => s.stickers)
   const selection = useComposer((s) => s.selection)
   const gesture = useRef<'pen' | 'eraser' | 'text' | null>(null)
+  /** The text box the text tool is placing. */
+  const writing = useRef(0)
   const lastErase = useRef<Point>([0, 0])
   const [ring, setRing] = useState<Point | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -70,11 +73,13 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
         lastErase.current = p
         state.erase(p, limits)
         break
-      case 'text':
+      case 'text': {
         event.preventDefault()
-        gesture.current = 'text'
-        state.placeText(p)
+        const index = state.writeAt(p)
+        gesture.current = index === null ? null : 'text'
+        writing.current = index ?? 0
         break
+      }
       default:
         state.select(null)
     }
@@ -86,12 +91,12 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
     if (tool === 'eraser') setRing(p)
     if (gesture.current === 'pen') useComposer.getState().extendStroke(p, limits)
     else if (gesture.current === 'eraser') eraseTo(p)
-    else if (gesture.current === 'text') useComposer.getState().placeText(p)
+    else if (gesture.current === 'text') useComposer.getState().placeText(writing.current, p)
   }
 
   const onPointerEnd = () => {
     if (gesture.current === 'eraser') useComposer.getState().endErase()
-    if (gesture.current === 'text') root.current?.querySelector('textarea')?.focus()
+    if (gesture.current === 'text') root.current?.querySelectorAll('textarea')[writing.current]?.focus()
     gesture.current = null
   }
 
@@ -119,7 +124,7 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
           style={shape ? { clipPath: shape.clip } : undefined}
         >
           <DrawingLayer className="cv__draw" strokes={strokes} shapes={shapes} palette={palette} />
-          <TextBlock catalog={catalog} palette={palette} />
+          <TextBlocks catalog={catalog} palette={palette} />
           {shapes.map((item, index) => (
             <CanvasObject key={index} index={index} item={item} selected={selection?.kind === 'shape' && index === selection.index} />
           ))}
@@ -140,34 +145,55 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
   )
 }
 
-function TextBlock({ catalog, palette }: { catalog: Catalog; palette: ReturnType<typeof buildPalette> }) {
+function TextBlocks({ catalog, palette }: { catalog: Catalog; palette: ReturnType<typeof buildPalette> }) {
+  const count = useComposer((s) => s.texts.length)
+  return Array.from({ length: count }, (_, index) => (
+    <TextBlock key={index} index={index} count={count} catalog={catalog} palette={palette} />
+  ))
+}
+
+/** Canvas px an arrow moves a box from its handle (Shift: more). The textarea keeps every key for typing. */
+const TEXT_STEP = { small: 4, large: 16 }
+/** Degrees a press of an arrow turns the box from its rotate handle. */
+const HANDLE_TURN = 5
+
+function TextBlock({ index, count, catalog, palette }: { index: number; count: number; catalog: Catalog; palette: ReturnType<typeof buildPalette> }) {
   const { t } = useTranslation()
-  const text = useComposer((s) => s.text)
+  const text = useComposer((s) => s.texts[index])
+  const room = useComposer((s) => roomFor(s.texts, index, catalog.limits))
   const paperShape = useComposer((s) => s.paperShape)
   const canMove = useComposer((s) => s.tool === 'select' || s.tool === 'text')
-  const isSelected = useComposer((s) => s.selection?.kind === 'text')
+  const isSelected = useComposer((s) => s.selection?.kind === 'text' && s.selection.index === index)
   const ref = useRef<HTMLTextAreaElement>(null)
   const drag = useRef<{ pointer: number; point: Point; x: number; y: number } | null>(null)
+  const turn = useRef<{ pointer: number; from: number; rotation: number } | null>(null)
   const [, top, right, bottom] = safeRect(paperShape)
-  const size = fontFor(text.font, text.size).fontSize
+  const size = text ? fontFor(text.font, text.size).fontSize : 0
+  const font = text?.font
+  const { x, y, body } = text ?? { x: 0, y: 0, body: '' }
 
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     const height = fitCanvasText(el, size, (bottom - top) * CANVAS.h, paperShape === 'square' ? size : 9)
     const highestBottom = Math.max(top, bottom - height / CANVAS.h)
-    if (text.y > highestBottom + 0.0001) {
-      useComposer.getState().placeText([text.x, highestBottom], height)
-    }
-  }, [text.body, text.x, text.y, text.font, size, top, bottom, paperShape])
+    if (y > highestBottom + 0.0001) useComposer.getState().moveText(index, [x, highestBottom], height)
+  }, [index, body, x, y, font, size, top, bottom, paperShape])
+
+  if (!text) return null
 
   const style: Vars = {
     left: pct(text.x),
     top: pct(text.y),
     right: pct(1 - right),
+    transform: `rotate(${text.rotation}deg)`,
+    transformOrigin: '0 0',
     '--ink': inkHex(palette, text.color),
     ...fontFor(text.font, text.size),
   }
+  const select = () => useComposer.getState().select({ kind: 'text', index })
+  /** The angle of the pointer about the box's corner, in degrees (canvas px, so the page's scale does not matter). */
+  const angleOf = (point: Point) => (Math.atan2((point[1] - text.y) * CANVAS.h, (point[0] - text.x) * CANVAS.w) * 180) / Math.PI
 
   return (
     <div className={`cv__text${isSelected ? ' cv__text--selected' : ''}`} style={style}>
@@ -176,8 +202,8 @@ function TextBlock({ catalog, palette }: { catalog: Catalog; palette: ReturnType
           type="button"
           className="cv__text-handle"
           aria-label={t('composer.moveText')}
-          data-tip={t('composer.moveText')}
-          onFocus={() => useComposer.getState().select({ kind: 'text' })}
+          data-tip={t('composer.moveTextTip')}
+          onFocus={select}
           onPointerDown={(event) => {
             if (event.button > 0) return
             const point = onCanvas(event.clientX, event.clientY)
@@ -191,7 +217,7 @@ function TextBlock({ catalog, palette }: { catalog: Catalog; palette: ReturnType
             const start = drag.current
             if (!start || start.pointer !== event.pointerId) return
             const point = onCanvas(event.clientX, event.clientY)
-            if (point) useComposer.getState().placeText([
+            if (point) useComposer.getState().placeText(index, [
               start.x + point[0] - start.point[0], start.y + point[1] - start.point[1],
             ], ref.current?.scrollHeight)
           }}
@@ -199,26 +225,68 @@ function TextBlock({ catalog, palette }: { catalog: Catalog; palette: ReturnType
           onPointerUp={() => { drag.current = null }}
           onPointerCancel={() => { drag.current = null }}
           onKeyDown={(event) => {
+            if (event.ctrlKey || event.metaKey || event.altKey) return
+            const state = useComposer.getState()
             const offsets: Record<string, Point> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
-            if (!Object.hasOwn(offsets, event.key)) return
+            if (Object.hasOwn(offsets, event.key)) {
+              const [dx, dy] = offsets[event.key]
+              const step = event.shiftKey ? TEXT_STEP.large : TEXT_STEP.small
+              state.moveText(index, [text.x + dx * step / CANVAS.w, text.y + dy * step / CANVAS.h])
+            } else if (event.key === '[') state.rotateText(index, text.rotation - TURN)
+            else if (event.key === ']') state.rotateText(index, text.rotation + TURN)
+            else if (event.key === 'Delete' || event.key === 'Backspace') {
+              state.removeText(index)
+              document.getElementById(CANVAS_ID)?.focus()
+            } else return
             event.preventDefault()
-            const [x, y] = offsets[event.key]
-            const step = event.shiftKey ? 16 : 4
-            useComposer.getState().placeText([text.x + x * step / CANVAS.w, text.y + y * step / CANVAS.h])
           }}
         >
           <Move width={14} height={14} aria-hidden="true" focusable={false} />
         </button>
       )}
+      {canMove && isSelected && (
+        <button
+          type="button"
+          className="cv__text-rotate"
+          aria-label={t('composer.rotateText')}
+          data-tip={t('composer.rotateText')}
+          onPointerDown={(event) => {
+            if (event.button > 0) return
+            const point = onCanvas(event.clientX, event.clientY)
+            if (!point) return
+            event.stopPropagation()
+            event.currentTarget.focus()
+            capture(event.currentTarget, event.pointerId)
+            turn.current = { pointer: event.pointerId, from: angleOf(point), rotation: text.rotation }
+          }}
+          onPointerMove={(event) => {
+            const start = turn.current
+            if (!start || start.pointer !== event.pointerId) return
+            const point = onCanvas(event.clientX, event.clientY)
+            if (point) useComposer.getState().rotateText(index, start.rotation + angleOf(point) - start.from)
+          }}
+          onLostPointerCapture={() => { turn.current = null }}
+          onPointerUp={() => { turn.current = null }}
+          onPointerCancel={() => { turn.current = null }}
+          onKeyDown={(event) => {
+            const by = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -HANDLE_TURN : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? HANDLE_TURN : 0
+            if (!by) return
+            event.preventDefault()
+            useComposer.getState().rotateText(index, text.rotation + by)
+          }}
+        >
+          <Reload width={14} height={14} aria-hidden="true" focusable={false} />
+        </button>
+      )}
       <textarea
         ref={ref}
         rows={1}
-        aria-label={t('composer.text')}
+        aria-label={count === 1 ? t('composer.text') : t('composer.textOf', { n: index + 1, count })}
         placeholder={t('composer.placeholder')}
-        maxLength={catalog.limits.text_max}
+        maxLength={room}
         value={text.body}
-        onChange={(event) => useComposer.getState().setBody(event.target.value)}
-        onFocus={() => useComposer.getState().select({ kind: 'text' })}
+        onChange={(event) => useComposer.getState().setBody(index, event.target.value, catalog.limits)}
+        onFocus={select}
       />
     </div>
   )

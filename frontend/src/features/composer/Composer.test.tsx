@@ -211,7 +211,7 @@ describe('building the note', () => {
       x: body.x,
       y: body.y,
       rotation: 6,
-      text: { body: 'Hola nevera', x: 0.3, y: 0.4, color: 'blue', font: 'gaegu' },
+      texts: [{ body: 'Hola nevera', x: 0.3, y: 0.4, rotation: 0, color: 'blue', font: 'gaegu' }],
       drawing: {
         strokes: [
           { points: [[0.1, 0.1], [0.25, 0.25], [0.5, 0.5]], color: 'blue' },
@@ -226,7 +226,7 @@ describe('building the note', () => {
     expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json')
   })
 
-  it('posts a drawing-only note with text null', async () => {
+  it('posts a drawing-only note with no text boxes', async () => {
     const fetchMock = mockApi({})
     render(<App />)
     await openComposer()
@@ -235,7 +235,7 @@ describe('building the note', () => {
 
     const body = await pinWithEnter(fetchMock)
 
-    expect(body.text).toBeNull()
+    expect(body.texts).toEqual([])
     expect(body.paper).toBe('yellow')
     expect(body.paper_shape).toBe('square')
     expect(body.drawing.strokes).toHaveLength(1)
@@ -249,7 +249,7 @@ describe('building the note', () => {
     tool('Draw')
     stroke([[0.2, 0.2], [0.4, 0.4]])
     const first = await pinWithEnter(fetchMock)
-    expect(first.text?.body).toBe('hola')
+    expect(first.texts.map((t) => t.body)).toEqual(['hola'])
   })
 
   it('moves, rotates, scales and removes a sticker with the keyboard on the sticker', async () => {
@@ -311,10 +311,10 @@ describe('building the note', () => {
     const body = await pinWithEnter(fetchMock)
 
     // The star's text-safe box is x 0.255-0.745, y 0.365-0.635.
-    expect(body.text!.x).toBeGreaterThanOrEqual(0.255)
-    expect(body.text!.x).toBeLessThanOrEqual(0.745)
-    expect(body.text!.y).toBeGreaterThanOrEqual(0.365)
-    expect(body.text!.y).toBeLessThanOrEqual(0.635)
+    expect(body.texts[0].x).toBeGreaterThanOrEqual(0.255)
+    expect(body.texts[0].x).toBeLessThanOrEqual(0.745)
+    expect(body.texts[0].y).toBeGreaterThanOrEqual(0.365)
+    expect(body.texts[0].y).toBeLessThanOrEqual(0.635)
   })
 
   it('drags and resizes the text using its own handle and palette controls', async () => {
@@ -328,9 +328,10 @@ describe('building the note', () => {
     fireEvent.pointerUp(grip, { pointerId: 5, ...at(0.25, 0.35) })
     fireEvent.click(screen.getByRole('button', { name: 'Larger' }))
     const body = await pinWithEnter(fetchMock)
-    expect(body.text).toMatchObject({ body: 'texto arrastrado', size: 30 })
-    expect(body.text!.x).toBeGreaterThan(0.2)
-    expect(body.text!.y).toBeGreaterThan(0.3)
+    expect(body.texts).toHaveLength(1)
+    expect(body.texts[0]).toMatchObject({ body: 'texto arrastrado', size: 30 })
+    expect(body.texts[0].x).toBeGreaterThan(0.2)
+    expect(body.texts[0].y).toBeGreaterThan(0.3)
   })
 })
 

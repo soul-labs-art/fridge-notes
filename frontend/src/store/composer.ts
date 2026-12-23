@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 import type { ApiError } from '../api/client'
-import type { DrawingShape, Sticker } from '../api/types'
+import type { DrawingShape, NoteText, Sticker } from '../api/types'
 import {
   DEFAULTS,
   type Door,
@@ -12,6 +12,8 @@ import {
   MIN_STEP,
   type Point,
   STAMP_SIZE,
+  TEXTS_MAX,
+  blankText,
   clamp,
   clampText,
   erase,
@@ -19,6 +21,8 @@ import {
   moveSticker,
   pixelGap,
   pointsUsed,
+  isBlank,
+  roomFor,
   round4,
   wrapDegrees,
 } from '../features/composer/draft'
@@ -31,7 +35,7 @@ import { useFridgeView } from './fridgeView'
 export type Tool = 'select' | 'pen' | 'eraser' | 'text'
 export const BRUSH_SIZES = [3, 6, 10] as const
 type Brush = typeof BRUSH_SIZES[number]
-export type Selection = { kind: 'text' } | { kind: 'sticker' | 'shape'; index: number } | null
+export type Selection = { kind: 'text' | 'sticker' | 'shape'; index: number } | null
 type Phase = 'closed' | 'open' | 'placing'
 
 const HISTORY_MAX = 100
@@ -40,6 +44,8 @@ interface ComposerState extends Draft {
   phase: Phase
   tool: Tool
   ink: string
+  /** The handwriting for new boxes, and the one the picker shows. */
+  font: string
   brush: Brush
   selection: Selection
   /** Layer snapshots before each action; the layers are immutable, so a snapshot is just references. */
@@ -56,6 +62,8 @@ interface ComposerState extends Draft {
 
   open: () => void
   close: () => void
+  /** Puts the panel away after a press outside it: the draft stays, and the keyboard is not sent anywhere. */
+  collapse: () => void
   startPlacing: () => void
   cancelPlacing: () => void
 
@@ -65,8 +73,19 @@ interface ComposerState extends Draft {
   setPaper: (key: string) => void
   setPaperShape: (key: string) => void
   setFont: (key: string) => void
-  setBody: (body: string) => void
-  placeText: (p: Point, height?: number) => void
+  /** Sets what box `index` says, cut to what is left of the note's characters. */
+  setBody: (index: number, body: string, limits: Pick<Limits, 'text_max'>) => void
+  /** Adds an empty box (at `p`, or below the last one) and selects it. False at the limit of six. */
+  addText: (p?: Point) => boolean
+  /** The text tool at `p`: an empty box goes there, else a new one is added. Returns the box, or null when full. */
+  writeAt: (p: Point) => number | null
+  /** Moves box `index` and selects it. */
+  placeText: (index: number, p: Point, height?: number) => void
+  /** Moves box `index` without touching the selection (the box keeping itself inside the paper). */
+  moveText: (index: number, p: Point, height?: number) => void
+  /** Turns box `index` to an angle (degrees), about its corner. */
+  rotateText: (index: number, degrees: number) => void
+  removeText: (index: number) => void
   select: (selection: Selection) => void
 
   startStroke: (p: Point, limits: Limits) => boolean
@@ -88,6 +107,8 @@ interface ComposerState extends Draft {
   moveDoor: (x: number, y: number) => void
   nudgeDoor: (dx: number, dy: number) => void
   turnDoor: (degrees: number, max: number) => void
+  /** Sets the note's tilt on the door to an angle, kept within ±max. */
+  setDoorRotation: (degrees: number, max: number) => void
 
   setSubmitting: (submitting: boolean) => void
   fail: (error: ApiError) => void
@@ -100,7 +121,7 @@ interface ComposerState extends Draft {
 const fresh = (): Draft => ({
   paper: DEFAULTS.paper,
   paperShape: DEFAULTS.paperShape,
-  text: { body: '', x: 0.06, y: 0.08, color: DEFAULTS.ink, font: DEFAULTS.font },
+  texts: [blankText(DEFAULTS.ink, DEFAULTS.font)],
   ...EMPTY_LAYERS,
 })
 
@@ -131,6 +152,7 @@ export const useComposer = create<ComposerState>((set, get) => ({
   phase: 'closed',
   tool: 'select',
   ink: DEFAULTS.ink,
+  font: DEFAULTS.font,
   brush: 6,
   selection: null,
   history: [],
@@ -144,6 +166,7 @@ export const useComposer = create<ComposerState>((set, get) => ({
 
   open: () => set({ phase: 'open', pinned: false }),
   close: () => set({ phase: 'closed', focusTab: true }),
+  collapse: () => set({ phase: 'closed', focusTab: false }),
   startPlacing: () => {
     const { paperShape, door } = get()
     const centre = viewCentre()
@@ -154,18 +177,77 @@ export const useComposer = create<ComposerState>((set, get) => ({
   setTool: (tool) => set((s) => ({ tool, selection: tool === 'select' || tool === 'text' ? s.selection : null })),
   setInk: (key) => {
     const s = get()
-    set({ ...edited(s), ink: key, text: s.selection?.kind === 'text' ? { ...s.text, color: key } : s.text })
+    const text = s.selection?.kind === 'text' ? s.selection.index : -1
+    set({ ...edited(s), ink: key, texts: s.texts.map((t, i) => (i === text ? { ...t, color: key } : t)) })
     if (s.selection?.kind === 'shape') get().patchShape(s.selection.index, { color: key })
   },
   setBrush: (brush) => set({ brush }),
   setPaper: (paper) => set((s) => ({ ...edited(s), paper })),
   setPaperShape: (paperShape) =>
-    set((s) => ({ ...edited(s), paperShape, text: { ...s.text, ...clampText(s.text, paperShape) } })),
-  setFont: (font) => set((s) => ({ ...edited(s), text: { ...s.text, font, ...clampText({ ...s.text, font }, s.paperShape) } })),
-  setBody: (body) => set((s) => ({ ...edited(s), text: { ...s.text, body } })),
-  placeText: ([x, y], height) =>
-    set((s) => ({ ...edited(s), selection: { kind: 'text' }, text: { ...s.text, ...clampText({ ...s.text, x, y }, s.paperShape, height) } })),
-  select: (selection) => set({ selection }),
+    set((s) => ({ ...edited(s), paperShape, texts: s.texts.map((t) => ({ ...t, ...clampText(t, paperShape) })) })),
+  setFont: (font) =>
+    set((s) => {
+      // The selected box takes it; with none selected, so do the boxes that are still empty.
+      const takes = (t: NoteText, i: number) => (s.selection?.kind === 'text' ? i === s.selection.index : isBlank(t.body))
+      return {
+        ...edited(s),
+        font,
+        texts: s.texts.map((t, i) => (takes(t, i) ? { ...t, font, ...clampText({ ...t, font }, s.paperShape) } : t)),
+      }
+    }),
+  setBody: (index, body, limits) =>
+    set((s) => {
+      if (!s.texts[index]) return {}
+      return { ...edited(s), texts: s.texts.map((t, i) => (i === index ? { ...t, body: body.slice(0, roomFor(s.texts, index, limits)) } : t)) }
+    }),
+  addText: (p) => {
+    const s = get()
+    if (s.texts.length >= TEXTS_MAX) return false
+    const last = s.texts.at(-1)
+    const [x, y] = p ?? [last ? last.x : 0.06, last ? last.y + 0.16 : 0.08]
+    const box = blankText(s.ink, s.font, x, y)
+    set({
+      ...edited(s),
+      // A pen or eraser would not let the box be reached: the new box is for typing.
+      tool: s.tool === 'pen' || s.tool === 'eraser' ? 'select' : s.tool,
+      texts: [...s.texts, { ...box, ...clampText(box, s.paperShape) }],
+      selection: { kind: 'text', index: s.texts.length },
+    })
+    return true
+  },
+  writeAt: (p) => {
+    const s = get()
+    const selected = s.selection?.kind === 'text' && isBlank(s.texts[s.selection.index]?.body ?? 'x') ? s.selection.index : -1
+    const empty = selected >= 0 ? selected : s.texts.findIndex((t) => isBlank(t.body))
+    if (empty >= 0) {
+      get().placeText(empty, p)
+      return empty
+    }
+    return get().addText(p) ? get().texts.length - 1 : null
+  },
+  moveText: (index, [x, y], height) =>
+    set((s) => ({
+      ...edited(s),
+      texts: s.texts.map((t, i) => (i === index ? { ...t, ...clampText({ ...t, x, y }, s.paperShape, height) } : t)),
+    })),
+  placeText: (index, p, height) => {
+    get().moveText(index, p, height)
+    set({ selection: { kind: 'text', index } })
+  },
+  rotateText: (index, degrees) =>
+    set((s) => ({ ...edited(s), texts: s.texts.map((t, i) => (i === index ? { ...t, rotation: wrapDegrees(degrees) } : t)) })),
+  removeText: (index) =>
+    set((s) => ({ ...edited(s), selection: null, texts: s.texts.filter((_, i) => i !== index) })),
+  select: (selection) =>
+    set((s) => {
+      if (selection?.kind !== 'text') return { selection }
+      const box = s.texts[selection.index]
+      if (!box) return { selection: null }
+      // An empty box takes the ink and handwriting in use; a written one shows its own in the pickers.
+      return isBlank(box.body)
+        ? { selection, texts: s.texts.map((t, i) => (i === selection.index ? { ...t, color: s.ink, font: s.font } : t)) }
+        : { selection, ink: box.color, font: box.font }
+    }),
 
   startStroke: (p, limits) => {
     const s = get()
@@ -229,7 +311,7 @@ export const useComposer = create<ComposerState>((set, get) => ({
     set({ ...(record ? recorded(s) : null), shapes: s.shapes.map((item, i) => i === index ? shape : item) })
   },
   nudgeSelection: (dx, dy) => {
-    const { selection, stickers, shapes, text, paperShape } = get()
+    const { selection, stickers, shapes, texts } = get()
     if (selection?.kind === 'sticker') {
       const s = stickers[selection.index]
       if (s) get().patchSticker(selection.index, { x: s.x + dx, y: s.y + dy })
@@ -237,27 +319,31 @@ export const useComposer = create<ComposerState>((set, get) => ({
       const shape = shapes[selection.index]
       if (shape) get().patchShape(selection.index, { x: shape.x + dx, y: shape.y + dy })
     } else if (selection?.kind === 'text') {
-      set({ text: { ...text, ...clampText({ ...text, x: text.x + dx, y: text.y + dy }, paperShape) } })
+      const text = texts[selection.index]
+      if (text) get().moveText(selection.index, [text.x + dx, text.y + dy])
     }
   },
   turnSelection: (degrees) => {
-    const { selection, stickers, shapes } = get()
+    const { selection, stickers, shapes, texts } = get()
     if (selection?.kind === 'sticker' && stickers[selection.index]) {
       get().patchSticker(selection.index, { rotation: stickers[selection.index].rotation + degrees })
     } else if (selection?.kind === 'shape' && shapes[selection.index]) {
       get().patchShape(selection.index, { rotation: shapes[selection.index].rotation + degrees })
+    } else if (selection?.kind === 'text' && texts[selection.index]) {
+      get().rotateText(selection.index, texts[selection.index].rotation + degrees)
     }
   },
   scaleSelection: (delta) => {
-    const { selection, stickers, shapes, text, paperShape } = get()
+    const { selection, stickers, shapes, texts, paperShape } = get()
     if (selection?.kind === 'sticker' && stickers[selection.index]) {
       get().patchSticker(selection.index, { scale: stickers[selection.index].scale + delta })
     } else if (selection?.kind === 'shape' && shapes[selection.index]) {
       get().patchShape(selection.index, { size: shapes[selection.index].size + delta * STAMP_SIZE })
-    } else if (selection?.kind === 'text') {
+    } else if (selection?.kind === 'text' && texts[selection.index]) {
+      const text = texts[selection.index]
       const size = clamp(fontFor(text.font, text.size).fontSize + Math.sign(delta) * 2, 16, 48)
       const resized = { ...text, size }
-      set({ text: { ...resized, ...clampText(resized, paperShape) } })
+      set({ texts: texts.map((t, i) => (i === selection.index ? { ...resized, ...clampText(resized, paperShape) } : t)) })
     }
   },
   removeSelection: () =>
@@ -265,6 +351,7 @@ export const useComposer = create<ComposerState>((set, get) => ({
       const { selection } = s
       if (selection?.kind === 'sticker') return { ...recorded(s), selection: null, stickers: s.stickers.filter((_, i) => i !== selection.index) }
       if (selection?.kind === 'shape') return { ...recorded(s), selection: null, shapes: s.shapes.filter((_, i) => i !== selection.index) }
+      if (selection?.kind === 'text') return { ...edited(s), selection: null, texts: s.texts.filter((_, i) => i !== selection.index) }
       return {}
     }),
   checkpoint: () => set((s) => recorded(s)),
@@ -285,6 +372,7 @@ export const useComposer = create<ComposerState>((set, get) => ({
   moveDoor: (x, y) => set((s) => ({ door: { ...s.door, ...onDoor(x, y, isShaped(s.paperShape)) } })),
   nudgeDoor: (dx, dy) => get().moveDoor(get().door.x + dx, get().door.y + dy),
   turnDoor: (degrees, max) => set((s) => ({ door: { ...s.door, rotation: clamp(s.door.rotation + degrees, -max, max) } })),
+  setDoorRotation: (degrees, max) => set((s) => ({ door: { ...s.door, rotation: clamp(degrees, -max, max) } })),
 
   setSubmitting: (submitting) => set({ submitting }),
   fail: (error) =>

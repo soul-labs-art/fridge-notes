@@ -24,6 +24,7 @@ class NoteText(TypedDict):
     body: str
     x: float
     y: float
+    rotation: float
     color: str
     font: str
     size: NotRequired[int]
@@ -104,7 +105,7 @@ class Fridge:
 class Note:
     id: UUID
     fridge_id: UUID
-    text: NoteText | None
+    texts: list[NoteText]
     paper: str
     paper_shape: PaperShape
     x: float

@@ -118,8 +118,8 @@ def test_a_rejected_pin_announces_nothing(workers: Workers, new_fridge: NewFridg
 
         accepted = a.post(url, json=note_in(), headers=headers)
         limited = a.post(url, json=note_in(), headers=headers)
-        filtered = pin(a, fridge.slug, text=text_in("puta"))
-        with_nul = pin(a, fridge.slug, text=text_in("a\x00b"))
+        filtered = pin(a, fridge.slug, texts=[text_in("puta")])
+        with_nul = pin(a, fridge.slug, texts=[text_in("a\x00b")])
         empty = a.post(url, json={}, headers={"X-Forwarded-For": new_visitor_ip()})
 
         assert [r.status_code for r in (accepted, limited, filtered, with_nul, empty)] == [
@@ -197,7 +197,7 @@ def test_a_note_far_over_the_notify_limit_still_arrives_complete(
     fridge = new_fridge()
     a, b = workers(), workers()
     big = note_in(
-        text=text_in("a" * 280),
+        texts=[text_in("a" * 280)],
         drawing={"strokes": [stroke(500) for _ in range(4)], "shapes": []},
         stickers=[sticker(id="1F34E", x=i / 16) for i in range(12)],
     )

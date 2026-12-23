@@ -48,7 +48,7 @@ class NoteRow(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     fridge_id: Mapped[UUID] = mapped_column(ForeignKey("fridges.id"))
-    text: Mapped[NoteText | None] = mapped_column(JSONB(none_as_null=True))
+    texts: Mapped[list[NoteText]] = mapped_column(JSONB)
     paper: Mapped[str] = mapped_column(Text)
     paper_shape: Mapped[PaperShape] = mapped_column(
         Enum(

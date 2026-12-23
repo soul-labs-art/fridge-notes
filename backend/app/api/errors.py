@@ -37,7 +37,7 @@ def rate_limited_response(retry_after: int) -> JSONResponse:
 
 def _field_path(error: dict[str, Any]) -> str | None:
     if error["type"] == "empty_note":
-        return "text"
+        return "texts"
     if error["type"] == "json_invalid":
         return None
     path = ""

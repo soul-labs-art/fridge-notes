@@ -74,12 +74,23 @@ class TextIn(StrictModel):
     ]
     x: Unit
     y: Unit
+    rotation: Annotated[
+        float,
+        Field(ge=-catalog.TEXT_ROTATION_MAX, le=catalog.TEXT_ROTATION_MAX, allow_inf_nan=False),
+    ]
     color: Ink
     font: Font
     size: Annotated[int, Field(ge=16, le=48)] | None = None
 
     def to_text(self) -> NoteText:
-        text = NoteText(body=self.body, x=self.x, y=self.y, color=self.color, font=self.font)
+        text = NoteText(
+            body=self.body,
+            x=self.x,
+            y=self.y,
+            rotation=self.rotation,
+            color=self.color,
+            font=self.font,
+        )
         if self.size is not None:
             text["size"] = self.size
         return text
@@ -142,14 +153,21 @@ class NoteIn(StrictModel):
         float,
         Field(ge=-catalog.ROTATION_MAX, le=catalog.ROTATION_MAX, allow_inf_nan=False),
     ]
-    text: TextIn | None
+    texts: Annotated[list[TextIn], Field(max_length=catalog.TEXTS_MAX)]
     drawing: DrawingIn
     stickers: Annotated[list[StickerIn], Field(max_length=catalog.STICKERS_MAX)]
+
+    @field_validator("texts")
+    @classmethod
+    def _limit_total(cls, texts: list[TextIn]) -> list[TextIn]:
+        if sum(len(box.body) for box in texts) > catalog.TEXT_MAX:
+            raise ValueError("too much text")
+        return texts
 
     @model_validator(mode="after")
     def _not_empty(self) -> "NoteIn":
         if (
-            self.text is None
+            not self.texts
             and not self.drawing.strokes
             and not self.drawing.shapes
             and not self.stickers
@@ -168,7 +186,7 @@ class NoteIn(StrictModel):
             x=self.x,
             y=self.y,
             rotation=self.rotation,
-            text=None if self.text is None else self.text.to_text(),
+            texts=[box.to_text() for box in self.texts],
             drawing=Drawing(
                 strokes=[stroke.to_stroke() for stroke in self.drawing.strokes],
                 shapes=[
@@ -200,7 +218,7 @@ class NoteOut(BaseModel):
     x: float
     y: float
     rotation: float
-    text: NoteText | None
+    texts: list[NoteText]
     drawing: Drawing
     stickers: list[StickerPlacement]
     created_at: datetime
@@ -220,7 +238,7 @@ class NoteOut(BaseModel):
             x=note.x,
             y=note.y,
             rotation=note.rotation,
-            text=note.text,
+            texts=note.texts,
             drawing=note.drawing,
             stickers=note.stickers,
             created_at=note.created_at,

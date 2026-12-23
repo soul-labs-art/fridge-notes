@@ -58,6 +58,7 @@ function PlacedNote({ rank, now, palette }: Props) {
   const viewportHeight = useFridgeView((s) => s.viewport.h)
   const handle = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; from: { x: number; y: number } } | null>(null)
+  const turning = useRef<{ pointer: number; from: number; rotation: number } | null>(null)
   const { door, submitting, retryIn } = draft
   const shaped = Object.hasOwn(PAPER_SHAPES, draft.paperShape)
   const half = noteHalfSize(shaped)
@@ -98,6 +99,33 @@ function PlacedNote({ rank, now, palette }: Props) {
         d.from.x + toLocal(event.clientX - d.x) / scale / DOOR.w,
         d.from.y + toLocal(event.clientY - d.y) / scale / DOOR.h,
       )
+  }
+
+  /**
+   * Where the pointer is round the note's centre, in degrees. The centre and the pointer are both screen pixels, so
+   * the page's scale cancels out: only the direction matters.
+   */
+  const angleOf = (event: PointerEvent) => {
+    const box = handle.current?.getBoundingClientRect()
+    if (!box) return 0
+    return (Math.atan2(event.clientY - (box.top + box.bottom) / 2, event.clientX - (box.left + box.right) / 2) * 180) / Math.PI
+  }
+
+  const onTurnDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button > 0) return
+    // The fridge underneath pans on a press, and the note drags on one: this press only turns.
+    event.stopPropagation()
+    event.currentTarget.focus()
+    capture(event.currentTarget, event.pointerId)
+    turning.current = { pointer: event.pointerId, from: angleOf(event), rotation: door.rotation }
+  }
+
+  const onTurnMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const t = turning.current
+    if (!t || t.pointer !== event.pointerId) return
+    // The sweep since the press, taken the short way round.
+    const swept = ((angleOf(event) - t.from + 540) % 360) - 180
+    useComposer.getState().setDoorRotation(t.rotation + swept, rotationMax)
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -141,6 +169,25 @@ function PlacedNote({ rank, now, palette }: Props) {
         onPointerCancel={() => (drag.current = null)}
         onKeyDown={onKeyDown}
       >
+        <button
+          type="button"
+          className="placement__rotate"
+          aria-label={t('place.rotate')}
+          data-tip={t('place.rotate')}
+          onPointerDown={onTurnDown}
+          onPointerMove={onTurnMove}
+          onPointerUp={() => (turning.current = null)}
+          onPointerCancel={() => (turning.current = null)}
+          onLostPointerCapture={() => (turning.current = null)}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+            event.preventDefault()
+            event.stopPropagation()
+            turnNote(event.key === 'ArrowLeft' ? -DOOR_TURN : DOOR_TURN, rotationMax)
+          }}
+        >
+          <Reload {...ICON} />
+        </button>
         <div className={`placement__bubble${above ? ' placement__bubble--above' : ''}`}>
           <button type="button" className="chunk placement__ok" data-tip={t('place.confirmTip')} disabled={submitting || retryIn > 0} onClick={() => void pinNote(queryClient)}>
             {t('place.confirm')}

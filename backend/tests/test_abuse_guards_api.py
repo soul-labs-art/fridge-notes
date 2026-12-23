@@ -301,9 +301,16 @@ async def test_filtered_text_is_text_rejected_and_stores_nothing(
     body: str,
 ) -> None:
     fridge = await make_fridge()
-    payload = {"body": body, "x": 0.25, "y": 0.5, "color": "red", "font": "caveat"}
+    payload = {
+        "body": body,
+        "x": 0.25,
+        "y": 0.5,
+        "rotation": 0.0,
+        "color": "red",
+        "font": "caveat",
+    }
 
-    response = await pin(client, fridge, IP_A, text=payload)
+    response = await pin(client, fridge, IP_A, texts=[payload])
 
     assert response.status_code == 422
     assert response.json() == {"error": {"code": "text_rejected"}}
@@ -334,10 +341,17 @@ async def test_clean_text_with_similar_substrings_is_accepted(
     client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, body: str
 ) -> None:
     fridge = await make_fridge()
-    payload = {"body": body, "x": 0.25, "y": 0.5, "color": "red", "font": "caveat"}
+    payload = {
+        "body": body,
+        "x": 0.25,
+        "y": 0.5,
+        "rotation": 0.0,
+        "color": "red",
+        "font": "caveat",
+    }
 
-    response = await pin(client, fridge, text=payload)
+    response = await pin(client, fridge, texts=[payload])
 
     assert response.status_code == 201
-    assert response.json()["text"]["body"] == body
+    assert response.json()["texts"][0]["body"] == body
     assert await count_notes(engine, fridge) == 1

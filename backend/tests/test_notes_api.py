@@ -19,7 +19,7 @@ NOTE_KEYS = {
     "x",
     "y",
     "rotation",
-    "text",
+    "texts",
     "drawing",
     "stickers",
     "created_at",
@@ -37,7 +37,16 @@ def note_in(**overrides: Any) -> dict[str, Any]:
         "x": 0.25,
         "y": 0.5,
         "rotation": -6.0,
-        "text": {"body": "Hi!", "x": 0.25, "y": 0.5, "color": "red", "font": "caveat"},
+        "texts": [
+            {
+                "body": "Hi!",
+                "x": 0.25,
+                "y": 0.5,
+                "rotation": 0.0,
+                "color": "red",
+                "font": "caveat",
+            }
+        ],
         "drawing": {
             "strokes": [{"points": [[0.25, 0.5], [0.5, 0.75]], "color": "blue"}],
             "shapes": [
@@ -57,6 +66,18 @@ def note_in(**overrides: Any) -> dict[str, Any]:
     return body
 
 
+def box(body: str = "Hi!", **overrides: Any) -> dict[str, Any]:
+    """A valid text box (exactly representable floats, no size)."""
+    return {
+        "body": body,
+        "x": 0.25,
+        "y": 0.5,
+        "rotation": 0.0,
+        "color": "red",
+        "font": "caveat",
+    } | overrides
+
+
 def sticker(**overrides: Any) -> dict[str, Any]:
     return {"id": "1F34E", "x": 0.5, "y": 0.5, "rotation": 0.0, "scale": 1.0} | overrides
 
@@ -67,12 +88,12 @@ async def test_keeps_text_and_brush_sizes_when_a_note_is_pinned(
     fridge = await make_fridge()
     path = f"/api/fridges/{fridge.slug}/notes"
     draft = note_in()
-    draft["text"]["size"] = 32
+    draft["texts"][0]["size"] = 32
     draft["drawing"]["strokes"][0]["size"] = 10
     response = await client.post(path, json=draft)
     assert response.status_code == 201
     note = (await client.get(path)).json()["notes"][0]
-    assert note["text"]["size"] == 32
+    assert note["texts"][0]["size"] == 32
     assert note["drawing"]["strokes"][0]["size"] == 10
 
 
@@ -108,10 +129,10 @@ async def insert_note(
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                "INSERT INTO notes (id, fridge_id, text, paper, paper_shape, x, y, rotation, "
+                "INSERT INTO notes (id, fridge_id, texts, paper, paper_shape, x, y, rotation, "
                 "drawing, stickers, author_hash, status, report_count, created_at, expires_at, "
                 "fell_at) "
-                "VALUES (:id, :fridge_id, NULL, 'yellow', 'square', 0.5, 0.5, 0, "
+                "VALUES (:id, :fridge_id, CAST('[]' AS jsonb), 'yellow', 'square', 0.5, 0.5, 0, "
                 "CAST('{\"strokes\":[],\"shapes\":[]}' AS jsonb), CAST('[]' AS jsonb), "
                 ":author_hash, CAST(:status AS note_status), 0, :created_at, :expires_at, :fell_at)"
             ),
@@ -238,27 +259,27 @@ async def test_pin_note_stores_text_as_plain_text(
 ) -> None:
     fridge = await make_fridge()
     body = "<script>alert(1)</script> & <b>bold</b>"
-    payload = note_in(text={"body": body, "x": 0, "y": 1, "color": "black", "font": "gaegu"})
+    payload = note_in(texts=[box(body, x=0, y=1, color="black", font="gaegu")])
 
     response = await client.post(f"/api/fridges/{fridge.slug}/notes", json=payload)
 
     assert response.status_code == 201
-    assert response.json()["text"]["body"] == body
+    assert response.json()["texts"][0]["body"] == body
 
 
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"text": {"body": "a" * 280, "x": 0, "y": 0, "color": "black", "font": "caveat"}},
+        {"texts": [box("a" * 280, x=0, y=0)]},
         {"stickers": [sticker() for _ in range(12)]},
         {"drawing": {"strokes": [stroke() for _ in range(64)], "shapes": []}},
         {"drawing": {"strokes": [stroke(1000), stroke(1000)], "shapes": []}},
         {"x": 0, "y": 1, "rotation": 12},
         {"x": 1, "y": 0, "rotation": -12},
-        {"text": None, "drawing": empty_drawing(), "stickers": [sticker()]},
-        {"text": None, "drawing": {"strokes": [stroke()], "shapes": []}, "stickers": []},
+        {"texts": [], "drawing": empty_drawing(), "stickers": [sticker()]},
+        {"texts": [], "drawing": {"strokes": [stroke()], "shapes": []}, "stickers": []},
         {
-            "text": None,
+            "texts": [],
             "drawing": {
                 "strokes": [],
                 "shapes": [
@@ -313,13 +334,13 @@ def mutated(path: list[str | int], value: Any) -> dict[str, Any]:
 INVALID_CASES: list[tuple[str, dict[str, Any], str]] = [
     (
         "text-281",
-        note_in(text={"body": "a" * 281, "x": 0, "y": 0, "color": "black", "font": "caveat"}),
-        "text.body",
+        note_in(texts=[box("a" * 281, x=0, y=0)]),
+        "texts[0].body",
     ),
-    ("text-empty", mutated(["text", "body"], ""), "text.body"),
-    ("text-x", mutated(["text", "x"], 1.01), "text.x"),
-    ("text-color", mutated(["text", "color"], "magenta"), "text.color"),
-    ("text-font", mutated(["text", "font"], "comic-sans"), "text.font"),
+    ("text-empty", mutated(["texts", 0, "body"], ""), "texts[0].body"),
+    ("text-x", mutated(["texts", 0, "x"], 1.01), "texts[0].x"),
+    ("text-color", mutated(["texts", 0, "color"], "magenta"), "texts[0].color"),
+    ("text-font", mutated(["texts", 0, "font"], "comic-sans"), "texts[0].font"),
     ("stickers-13", note_in(stickers=[sticker() for _ in range(13)]), "stickers"),
     ("sticker-id", mutated(["stickers", 0, "id"], "1F4A9"), "stickers[0].id"),
     ("sticker-x", mutated(["stickers", 0, "x"], -0.01), "stickers[0].x"),
@@ -360,12 +381,12 @@ INVALID_CASES: list[tuple[str, dict[str, Any], str]] = [
     ("shape-y", mutated(["drawing", "shapes", 0, "y"], 2), "drawing.shapes[0].y"),
     (
         "empty-note",
-        note_in(text=None, drawing=empty_drawing(), stickers=[]),
-        "text",
+        note_in(texts=[], drawing=empty_drawing(), stickers=[]),
+        "texts",
     ),
     ("missing-paper", {k: v for k, v in note_in().items() if k != "paper"}, "paper"),
     ("unknown-key", note_in(author_hash="abc"), "author_hash"),
-    ("unknown-text-key", mutated(["text", "html"], "<b>"), "text.html"),
+    ("unknown-text-key", mutated(["texts", 0, "html"], "<b>"), "texts[0].html"),
     (
         "unknown-stroke-key",
         mutated(["drawing", "strokes", 0, "width"], 3),
@@ -379,7 +400,7 @@ INVALID_CASES: list[tuple[str, dict[str, Any], str]] = [
     ("unknown-drawing-key", mutated(["drawing", "layers"], []), "drawing.layers"),
     ("unknown-sticker-key", mutated(["stickers", 0, "label"], "x"), "stickers[0].label"),
     ("numeric-string-x", mutated(["x"], "0.5"), "x"),
-    ("numeric-string-text-y", mutated(["text", "y"], "0.5"), "text.y"),
+    ("numeric-string-text-y", mutated(["texts", 0, "y"], "0.5"), "texts[0].y"),
     (
         "numeric-string-point",
         mutated(["drawing", "strokes", 0, "points", 0, 0], "0.5"),

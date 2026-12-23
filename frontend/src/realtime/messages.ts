@@ -33,6 +33,7 @@ function isNote(v: unknown): v is Note {
     typeof v.created_at === 'string' &&
     typeof v.expires_at === 'string' &&
     Array.isArray(v.stickers) &&
+    Array.isArray(v.texts) &&
     isRecord(drawing) &&
     Array.isArray(drawing.strokes) &&
     Array.isArray(drawing.shapes)

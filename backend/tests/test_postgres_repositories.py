@@ -66,7 +66,16 @@ async def test_note_payload_and_lifecycle_roundtrip(session: AsyncSession) -> No
     note = Note(
         id=uuid4(),
         fridge_id=fridge.id,
-        text={"body": "Hi!", "x": 0.25, "y": 0.5, "color": "red", "font": "caveat"},
+        texts=[
+            {
+                "body": "Hi!",
+                "x": 0.25,
+                "y": 0.5,
+                "rotation": 0.0,
+                "color": "red",
+                "font": "caveat",
+            }
+        ],
         paper="yellow",
         paper_shape=PaperShape.FLOWER,
         x=0.5,
@@ -99,7 +108,7 @@ async def test_note_payload_and_lifecycle_roundtrip(session: AsyncSession) -> No
     retained = replace(
         note,
         id=uuid4(),
-        text=None,
+        texts=[],
         author_hash=None,
         status=NoteStatus.FALLEN,
         fell_at=created_at + timedelta(days=2),

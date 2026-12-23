@@ -101,6 +101,10 @@ const en: Messages = {
     canvas: 'Note canvas',
     text: 'Note text',
     moveText: 'Move the text',
+    moveTextTip: 'Drag to move the text. Arrows move it, [ ] turn it, Delete removes it.',
+    rotateText: 'Rotate the text',
+    addText: 'Add a text box',
+    textOf: 'Note text {{n}} of {{count}}',
     placeholder: 'Write…',
     sample: 'Hello',
     tools: 'Tools',
@@ -150,6 +154,7 @@ const en: Messages = {
     cancel: 'Cancel',
     confirmTip: 'Pin the note here',
     cancelTip: 'Back to the editor (Esc)',
+    rotate: 'Rotate the note',
     hint: 'Drag the note and tap ✓. Keys: arrows move, [ ] rotate, Enter pins, Esc goes back.',
   },
   inks: {
