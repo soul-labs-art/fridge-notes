@@ -1,0 +1,6 @@
+services:
+  api:
+    environment:
+      # Only for Playwright in a disposable Compose project. Each browser supplies the
+      # synthetic address of a visitor. Vite adds the address of this test client.
+      TRUSTED_PROXY_HOPS: "2"
