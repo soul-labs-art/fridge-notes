@@ -1,5 +1,7 @@
 /** Pure geometry of the zoomable fridge view; the store applies it, the tests drive it through the UI. */
 
+import { toLocal } from '../../ui/scale'
+
 /** The collage world: the fridge photo plus its margins and floor. Door notes live inside DOOR. */
 export const WORLD = { w: 1090, h: 1580 } as const
 export const DOOR = { x: 50, y: 12, w: 990, h: 1530 } as const
@@ -86,4 +88,31 @@ export function reveal(view: View, viewport: Viewport, rect: Rect, margin = REVE
 /** How much a hovered or focused note grows so it is readable at low zoom. */
 export function hoverScale(zoom: number): number {
   return clamp(0.85 / zoom, 1.12, 2.2)
+}
+
+/** The memory banner is a paper cut-out this wide, taped near the top-left of the door (S27). */
+export const BANNER = { w: 340, edge: 8, inset: 0.08, over: 4 } as const
+
+/**
+ * Where the memory banner goes on screen: just inside the door's upper-left corner, so its tape sits on the door's
+ * top rim. It keeps its own size at any zoom and stays within the viewport when the door is panned away.
+ */
+export function bannerSpot(view: View, viewport: Viewport): { left: number; top: number; width: number } {
+  const width = Math.max(0, Math.min(BANNER.w, viewport.w - 2 * BANNER.edge))
+  return {
+    width,
+    left: clamp(view.tx + (DOOR.x + DOOR.w * BANNER.inset) * view.zoom, BANNER.edge, Math.max(BANNER.edge, viewport.w - width - BANNER.edge)),
+    top: Math.max(BANNER.edge, view.ty + DOOR.y * view.zoom + BANNER.over),
+  }
+}
+
+/**
+ * The pointer's place on the door as a fraction of it (0-1, not clamped), from a view and the screen box of the element
+ * that shows it. The pointer is in screen pixels, the view in page pixels (see toLocal).
+ */
+export function pointerToDoor(view: View, box: { left: number; top: number }, clientX: number, clientY: number) {
+  return {
+    x: ((toLocal(clientX - box.left) - view.tx) / view.zoom - DOOR.x) / DOOR.w,
+    y: ((toLocal(clientY - box.top) - view.ty) / view.zoom - DOOR.y) / DOOR.h,
+  }
 }

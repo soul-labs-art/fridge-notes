@@ -5,7 +5,7 @@ import type { Note } from '../../api/types'
 import { useFridgeView } from '../../store/fridgeView'
 import { useReport } from '../../store/report'
 import type { Leaving } from '../../store/realtime'
-import { ageLabel, fadeOf, lifeFraction } from './ageing'
+import { ageLabel, fadeOf, lifeFraction, peelOf, sagOf } from './ageing'
 import { DrawingLayer } from './DrawingLayer'
 import { fitCanvasText, fontFor } from './fonts'
 import { CANVAS } from './drawing'
@@ -33,6 +33,20 @@ function hash(id: string): number {
   let h = 0
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return h
+}
+
+/**
+ * How this note lets go: it turns off to its own side, drifts a little and drops past the bottom of the door (every
+ * note, wherever it hangs, leaves the door). Fixed by its id, so nothing about it is known before it falls.
+ */
+function fallVars(id: string, y: number): Vars {
+  const h = hash(id)
+  const side = h % 3 === 0 ? -1 : 1
+  return {
+    '--drop': `${Math.round((1 - y) * DOOR.h + 360)}px`,
+    '--spin': `${side * (18 + (h >> 3) % 17)}deg`,
+    '--drift': `${side * (16 + (h >> 5) % 41)}px`,
+  }
 }
 
 interface Props {
@@ -90,6 +104,9 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
     '--z': shape ? `calc(${rank + 2} + var(--shaped-layer, 0))` : rank + 2,
     '--age': life.toFixed(2),
     '--fade': fadeOf(life).toFixed(2),
+    '--peel': peelOf(life).toFixed(2),
+    '--sag': `${((hash(note.id) % 2 ? 1 : -1) * sagOf(life)).toFixed(2)}deg`,
+    ...(leaving === 'fall' ? fallVars(note.id, note.y) : {}),
     '--paper': paperHex(palette, note.paper),
     '--mx': `${mx}%`,
     '--my': `${my}%`,
@@ -183,6 +200,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
               type="button"
               className="note__act"
               aria-label={t('share.note')}
+              data-tip={t('share.note')}
               onClick={() => useShare.getState().open({ note: note.id }, root.current)}
             >
               <Share width={14} height={12} aria-hidden="true" focusable={false} />
@@ -192,6 +210,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
                 type="button"
                 className="note__act"
                 aria-label={reported ? t('report.reported') : t('report.open')}
+                data-tip={reported ? t('report.reported') : t('report.open')}
                 disabled={reported}
                 onClick={(event) => useReport.getState().ask(note.id, root.current ?? event.currentTarget)}
               >

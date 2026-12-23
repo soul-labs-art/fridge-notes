@@ -12,6 +12,7 @@ import { PinStatus } from '../composer/PinStatus'
 import { PlacementBar } from '../composer/Placement'
 import { RateLimitTimer } from '../composer/SubmitError'
 import { useFridgeRealtime } from '../../realtime/useFridgeRealtime'
+import { desktopQuery } from '../../ui/scale'
 import { useComposer } from '../../store/composer'
 import { useReport } from '../../store/report'
 import { useTimeTravel } from '../../store/timeTravel'
@@ -31,7 +32,7 @@ export function FridgePage() {
   const memory = useTimeTravel((s) => s.at !== null)
   const editor = useComposer((s) => s.phase !== 'closed')
   useEffect(() => {
-    if (!useTimeTravel.getState().at && window.matchMedia('(min-width: 1240px) and (min-height: 800px)').matches) {
+    if (!useTimeTravel.getState().at && window.matchMedia(desktopQuery).matches) {
       useComposer.getState().open()
     }
   }, [])

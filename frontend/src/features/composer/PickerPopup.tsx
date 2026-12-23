@@ -37,6 +37,7 @@ export function PickerPopup({ label, icon, aside, children }: Props) {
         ref={button}
         type="button"
         className="chunk pk__button"
+        data-tip={label}
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? `${id}-tray` : undefined}

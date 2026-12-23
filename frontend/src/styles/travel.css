@@ -21,7 +21,7 @@
   right: 14px;
   bottom: 62px;
   z-index: 9;
-  width: min(470px, calc(100vw - 28px));
+  width: min(470px, calc(100 * var(--vw) - 28px));
 }
 
 .dtp__window {
@@ -289,7 +289,7 @@
   justify-content: flex-end;
 }
 
-@media (max-width: 700px) {
+@media (max-width: calc(700px * 0.9)) {
   .dtp__main {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -301,22 +301,20 @@
 
 /* ---- the memory banner ---- */
 
+/* Placed by TimeBanner (left, top, width): taped just inside the door's upper-left corner, under the date window. */
 .membar {
   position: absolute;
-  top: 100px;
-  left: 50%;
   z-index: 6;
   display: grid;
   gap: 6px;
   justify-items: start;
-  width: min(340px, calc(100vw - 24px));
   padding: 12px 14px 10px;
   background: var(--c-paper);
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.3),
     3px 5px 0 rgba(0, 0, 0, 0.35);
   color: var(--c-ink-deep);
-  transform: translateX(-50%) rotate(-1.2deg);
+  transform: rotate(-1.2deg);
 }
 
 .membar::before,
@@ -398,7 +396,7 @@
   box-shadow: 0 0 0 2px #fff;
 }
 
-@media (max-width: 900px) {
+@media (max-width: calc(900px * 0.9)) {
   .mm {
     left: auto;
     right: 14px;

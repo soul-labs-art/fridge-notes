@@ -68,7 +68,7 @@ function Confirm() {
             <div className="title-bar-text">
               <h2 id="report-title">{t('report.title')}</h2>
             </div>
-            <button type="button" className="tbb" aria-label={t('report.close')} onClick={close}>
+            <button type="button" className="tbb" aria-label={t('report.close')} data-tip={t('report.close')} onClick={close}>
               <svg viewBox="0 0 12 12" width="12" height="12" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
                 <path d="M2 2h2v2H2zM4 4h2v2H4zM6 6h2v2H6zM8 8h2v2H8zM8 2h2v2H8zM6 4h2v2H6zM4 6h2v2H4zM2 8h2v2H2z" />
               </svg>

@@ -57,6 +57,7 @@ function ComposerWindow({ placing }: { placing: boolean }) {
             type="button"
             className="tbb"
             aria-label={t('composer.minimize')}
+            data-tip={t('composer.minimize')}
             onClick={() => useComposer.getState().close()}
           >
             <i aria-hidden="true" />
@@ -132,7 +133,7 @@ interface IconButtonProps {
 
 function IconButton({ label, icon, pressed, disabled, onClick }: IconButtonProps) {
   return (
-    <button type="button" className="tool" aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+    <button type="button" className="tool" aria-label={label} data-tip={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
       {icon}
     </button>
   )
@@ -192,13 +193,16 @@ function Swatches({ catalog, kind }: { catalog: Catalog; kind: 'ink' | 'paper' }
   const { t } = useTranslation()
   const ink = useComposer((s) => s.ink)
   const paper = useComposer((s) => s.paper)
-  const swatch = (name: 'ink' | 'paper', key: string, color: string, checked: boolean, choose: () => void) => (
-    <label key={key} className="sw" style={{ '--c': color } as CSSProperties}>
-      <input type="radio" name={name} value={key} checked={checked} onChange={choose} />
-      <i aria-hidden="true" />
-      <span className="vh">{t(`${name}s.${key}`, { defaultValue: key })}</span>
-    </label>
-  )
+  const swatch = (name: 'ink' | 'paper', key: string, color: string, checked: boolean, choose: () => void) => {
+    const label = t(`${name}s.${key}`, { defaultValue: key })
+    return (
+      <label key={key} className="sw" data-tip={label} style={{ '--c': color } as CSSProperties}>
+        <input type="radio" name={name} value={key} checked={checked} onChange={choose} />
+        <i aria-hidden="true" />
+        <span className="vh">{label}</span>
+      </label>
+    )
+  }
   return (
     <fieldset className="grp">
       <legend className="vh">{t(`composer.${kind}`)}</legend>
@@ -216,7 +220,7 @@ function Brushes() {
     <fieldset className="grp cmp__brushes">
       <legend className="vh">{t('composer.brush')}</legend>
       {BRUSH_SIZES.map((size, index) => (
-        <label className="sw cmp__brush" key={size} style={{ '--brush-dot': `${[5, 9, 14][index]}px` } as CSSProperties}>
+        <label className="sw cmp__brush" key={size} data-tip={t(`composer.brushSizes.${size}`)} style={{ '--brush-dot': `${[5, 9, 14][index]}px` } as CSSProperties}>
           <input type="radio" name="brush" checked={size === selected} onChange={() => useComposer.getState().setBrush(size)} />
           <i aria-hidden="true" />
           <span className="vh">{t(`composer.brushSizes.${size}`)}</span>

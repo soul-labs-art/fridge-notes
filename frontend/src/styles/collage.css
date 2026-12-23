@@ -11,7 +11,7 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  background: var(--c-wood) url(/collage/kitchen.jpg) right 38% / max(100vw, 224.93vh) auto no-repeat;
+  background: var(--c-wood) url(/collage/kitchen.jpg) right 38% / max(calc(100 * var(--vw)), calc(224.93 * var(--vh))) auto no-repeat;
   filter: blur(2px) saturate(0.9) brightness(0.88);
   transform: scale(1.05);
 }
@@ -20,7 +20,7 @@
   display: none;
 }
 
-@media (min-width: 1240px) and (min-height: 800px) {
+@media (min-width: calc(1240px * 0.9)) and (min-height: calc(800px * 0.9)) {
   .stage--editor .fv {
     right: 604px;
   }
@@ -332,12 +332,14 @@
 
 .note {
   --fade-now: var(--fade);
+  /* Its own tilt plus the droop of its loosening tape or magnet (ageing.ts). */
+  --tilt: calc(var(--r) + var(--sag, 0deg));
   --foot: 24px;
   position: absolute;
   z-index: var(--z);
   width: calc(360px * var(--sc));
   height: calc(368px * var(--sc) + var(--foot));
-  transform: translate(-50%, -50%) rotate(var(--r));
+  transform: translate(-50%, -50%) rotate(var(--tilt));
   color: var(--c-ink);
   cursor: default;
 }
@@ -353,7 +355,7 @@
 }
 
 .note:is(:hover, :focus-visible, [data-revealed]) {
-  transform: translate(-50%, -50%) rotate(var(--r)) scale(var(--hs, 1.2));
+  transform: translate(-50%, -50%) rotate(var(--tilt)) scale(var(--hs, 1.2));
 }
 
 .note:focus-visible {
@@ -504,6 +506,8 @@
   box-shadow:
     0 3px 4px rgba(0, 0, 0, 0.4),
     inset 0 -4px 5px rgba(0, 0, 0, 0.25);
+  /* The magnet dulls with the note's age. */
+  filter: saturate(calc(1 - var(--age) * 0.5)) brightness(calc(1 - var(--age) * 0.15));
 }
 
 .note--shaped .note__magnet {
@@ -527,13 +531,13 @@
   transform: rotate(-42deg);
 }
 
-/* With age the right strip peels off. */
+/* With age the right strip peels off, slowly at first (--peel). */
 .note__tape--b {
   right: -16px;
   top: -3px;
   transform-origin: 0 50%;
-  transform: rotate(calc(42deg - var(--age) * 95deg)) scaleX(calc(1 - var(--age) * 0.3));
-  opacity: calc(1 - var(--age) * 0.4);
+  transform: rotate(calc(42deg - var(--peel) * 95deg)) scaleX(calc(1 - var(--peel) * 0.3));
+  opacity: calc(1 - var(--peel) * 0.4);
 }
 
 /* ---- loading, empty and error slips ---- */

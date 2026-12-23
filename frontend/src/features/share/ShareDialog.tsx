@@ -94,7 +94,7 @@ function ShareOptions({ target }: { target: ShareTarget }) {
       <i className="share-dialog__tape share-dialog__tape--right" aria-hidden="true" />
       <div className="title-bar">
         <h2 id="share-title" className="title-bar-text">{t('share.trigger')}</h2>
-        <button type="button" className="tbb" aria-label={t('share.close')} onClick={close}>×</button>
+        <button type="button" className="tbb" aria-label={t('share.close')} data-tip={t('share.close')} onClick={close}>×</button>
       </div>
       <div className="window-body share-dialog__body">
         <figure className="share-dialog__preview">

@@ -66,6 +66,7 @@ export function Minimap() {
       className="mm"
       role="group"
       aria-label={t('minimap.label')}
+      data-tip={t('minimap.label')}
       onPointerDown={onPointerDown}
       onPointerMove={(event) => dragging.current && goTo(event)}
       onPointerUp={() => (dragging.current = false)}

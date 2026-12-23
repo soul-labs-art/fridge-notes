@@ -1,4 +1,6 @@
-// Pixel-art icons ported from design/fridge-notes/05-collage.html (rect lists merged into paths).
+// Pixel-art collage pieces ported from design/fridge-notes/05-collage.html (rect lists merged into paths), plus the
+// warm-coloured pixelarticons pencil. Every other icon in the app is a pixelarticons component.
+import { Pencil } from 'pixelarticons/react/Pencil.js'
 import type { SVGProps } from 'react'
 
 type IconProps = Omit<SVGProps<SVGSVGElement>, 'viewBox' | 'children'>
@@ -21,13 +23,23 @@ export function BenchIcon(props: IconProps) {
   )
 }
 
+/** The cells of the pencil's body (a 12 x 12 grid of 2px cells), by colour: eraser end, body, wood near the point. */
+const cells = (list: [number, number][]) => list.map(([x, y]) => `M${x * 2} ${y * 2}h2v2h-2z`).join('')
+const PENCIL_ERASER = cells([[7, 2], [6, 3], [8, 3], [7, 4], [9, 4], [8, 5]])
+const PENCIL_BODY = cells([[5, 4], [6, 4], [4, 5], [5, 5], [7, 5], [3, 6], [4, 6], [6, 6], [7, 6], [5, 7], [6, 7], [5, 8]])
+const PENCIL_WOOD = cells([[2, 7], [3, 7], [3, 8], [4, 8], [4, 9]])
+
+/**
+ * The pixelarticons `pencil` (MIT), drawn as it ships; the cells the outline leaves open are filled in the warm paper
+ * palette (eraser, body, wood) so the shape reads as a pencil at small sizes (S28).
+ */
 export function PencilIcon(props: IconProps) {
   return (
-    <svg viewBox="0 0 11 11" shapeRendering="crispEdges" aria-hidden="true" focusable="false" {...props}>
-      <path d="M8 0h1v1h-1zM7 1h1v1h-1zM10 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM5 3h1v1h-1zM8 3h1v1h-1zM4 4h1v1h-1zM7 4h1v1h-1zM3 5h1v1h-1zM6 5h1v1h-1zM2 6h1v1h-1zM5 6h1v1h-1zM0 7h2v1h-2zM4 7h1v1h-1zM0 8h1v1h-1zM3 8h1v1h-1zM0 9h3v1h-3zM1 10h1v1h-1z" fill="#2b1d00" />
-      <path d="M9 0h2v1h-2zM8 1h2v1h-2z" fill="#ff7f9f" />
-      <path d="M7 2h2v1h-2zM6 3h2v1h-2zM5 4h2v1h-2zM4 5h2v1h-2zM3 6h2v1h-2z" fill="#ffd23f" />
-      <path d="M2 7h2v1h-2zM1 8h2v1h-2z" fill="#f0d3a6" />
+    <svg viewBox="0 0 24 24" shapeRendering="crispEdges" aria-hidden="true" focusable="false" {...props}>
+      <path d={PENCIL_ERASER} fill="#ff7f9f" />
+      <path d={PENCIL_BODY} fill="#ffd23f" />
+      <path d={PENCIL_WOOD} fill="#f0d3a6" />
+      <Pencil x={0} y={0} width={24} height={24} fill="#2b1d00" />
     </svg>
   )
 }

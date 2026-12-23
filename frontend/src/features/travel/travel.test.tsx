@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import App from '../../App'
 import { DAYS, HOURS, makeNote, mockApi, notesBody } from '../../test/fixtures'
 import { MockSocket, lastSocket } from '../../test/mockSocket'
+import { DOOR, fitView } from '../fridge/view'
 
 type Options = Parameters<typeof mockApi>[0]
 
@@ -431,5 +432,58 @@ describe('lifetime visits (S18)', () => {
     act(() => lastSocket().receive({ type: 'visitors', date: '2026-12-22', count: 1234567 }))
 
     expect(screen.getByRole('img', { name: 'Total visits: 1234567' }).textContent).toBe('1234567')
+  })
+})
+
+describe('the memory banner is taped on the fridge door (S27)', () => {
+  const banner = () => screen.getByRole('region', { name: 'Read-only memory' })
+  const place = () => ({
+    left: parseFloat(banner().style.left),
+    top: parseFloat(banner().style.top),
+    width: parseFloat(banner().style.width),
+  })
+  // The fridge fits the 1000x800 box jsdom gives it: this is where its door is on screen.
+  const door = () => {
+    const { zoom, tx, ty } = fitView({ w: 1000, h: 800 })
+    return { left: tx + DOOR.x * zoom, top: ty + DOOR.y * zoom, right: tx + (DOOR.x + DOOR.w) * zoom }
+  }
+
+  it('hangs inside the door, at its top, over its upper edge', async () => {
+    await boot()
+    await travelTo12th()
+
+    const { left, top, width } = place()
+    expect(left).toBeGreaterThanOrEqual(door().left)
+    expect(left + width).toBeLessThanOrEqual(door().right)
+    expect(top).toBeGreaterThanOrEqual(door().top)
+    expect(top).toBeLessThanOrEqual(door().top + 24)
+    expect(within(banner()).getByText('memory · read only')).toBeTruthy()
+    expect(within(banner()).getByText('Viewing December 12')).toBeTruthy()
+  })
+
+  it('keeps its size and stays on screen at every zoom', async () => {
+    await boot()
+    await travelTo12th()
+    const before = place()
+
+    for (let i = 0; i < 5; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    fireEvent.keyDown(screen.getByRole('region', { name: /Whole fridge/ }), { key: 'ArrowDown', shiftKey: true })
+    const after = place()
+
+    expect(after.width).toBe(before.width)
+    expect(after.left).toBeGreaterThanOrEqual(0)
+    expect(after.left + after.width).toBeLessThanOrEqual(1000)
+    expect(after.top).toBeGreaterThanOrEqual(0)
+    expect(after.top).toBeLessThan(800)
+  })
+
+  it('goes back to today with its button', async () => {
+    await boot()
+    await travelTo12th()
+
+    fireEvent.click(backToday())
+
+    expect(screen.queryByRole('region', { name: 'Read-only memory' })).toBeNull()
+    expect(await screen.findByRole('article', { name: 'body now' })).toBeTruthy()
   })
 })

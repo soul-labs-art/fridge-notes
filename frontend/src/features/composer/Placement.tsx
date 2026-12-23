@@ -17,6 +17,7 @@ import { noteHalfSize } from '../fridge/geometry'
 import type { Palette } from '../fridge/palette'
 import { PAPER_SHAPES } from '../fridge/paperShapes'
 import { DOOR } from '../fridge/view'
+import { toLocal } from '../../ui/scale'
 import { capture } from './canvas'
 import { DOOR_NUDGE, DOOR_TURN, buildNoteIn } from './draft'
 import { backToComposer, nudgeNote, pinNote, turnNote } from './pinning'
@@ -93,7 +94,10 @@ function PlacedNote({ rank, now, palette }: Props) {
     const scale = useFridgeView.getState().zoom
     useComposer
       .getState()
-      .moveDoor(d.from.x + (event.clientX - d.x) / scale / DOOR.w, d.from.y + (event.clientY - d.y) / scale / DOOR.h)
+      .moveDoor(
+        d.from.x + toLocal(event.clientX - d.x) / scale / DOOR.w,
+        d.from.y + toLocal(event.clientY - d.y) / scale / DOOR.h,
+      )
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -138,7 +142,7 @@ function PlacedNote({ rank, now, palette }: Props) {
         onKeyDown={onKeyDown}
       >
         <div className={`placement__bubble${above ? ' placement__bubble--above' : ''}`}>
-          <button type="button" className="chunk placement__ok" disabled={submitting || retryIn > 0} onClick={() => void pinNote(queryClient)}>
+          <button type="button" className="chunk placement__ok" data-tip={t('place.confirmTip')} disabled={submitting || retryIn > 0} onClick={() => void pinNote(queryClient)}>
             {t('place.confirm')}
           </button>
         </div>
@@ -168,7 +172,7 @@ function PlacementControls() {
   }, [])
 
   const button = (label: string, icon: ReactNode, onClick: () => void) => (
-    <button type="button" className="tool" aria-label={label} onClick={onClick}>
+    <button type="button" className="tool" aria-label={label} data-tip={label} onClick={onClick}>
       {icon}
     </button>
   )
@@ -185,7 +189,7 @@ function PlacementControls() {
         {button(t('move.rotateLeft'), <Reload {...ICON} className="flip" />, () => turnNote(-DOOR_TURN, rotationMax))}
         {button(t('move.rotateRight'), <Reload {...ICON} />, () => turnNote(DOOR_TURN, rotationMax))}
         <span className="grp__gap" aria-hidden="true" />
-        <button type="button" className="tool tool--text" onClick={backToComposer}>
+        <button type="button" className="tool tool--text" data-tip={t('place.cancelTip')} onClick={backToComposer}>
           <Close {...ICON} />
           <span>{t('place.cancel')}</span>
         </button>

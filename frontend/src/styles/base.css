@@ -4,6 +4,22 @@
   box-sizing: border-box;
 }
 
+/*
+ * The default UI scale (S29, UI_SCALE in src/ui/scale.ts): the app is laid out as at 90 % browser zoom. CSS zoom does
+ * not scale vw/vh, so lengths in them go through --vw / --vh (`calc(100 * var(--vw))`), which divide by the scale.
+ * Media queries see the real window, so their sizes are written as `calc(1240px * 0.9)`.
+ */
+:root {
+  --vw: 1vw;
+  --vh: 1vh;
+}
+
+html[data-ui-scale] {
+  --vw: calc(1vw / var(--ui-scale));
+  --vh: calc(1vh / var(--ui-scale));
+  zoom: var(--ui-scale);
+}
+
 html,
 body,
 #root {

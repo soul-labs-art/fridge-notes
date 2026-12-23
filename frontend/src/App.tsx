@@ -4,11 +4,13 @@ import { I18nextProvider, useTranslation } from 'react-i18next'
 
 import { createQueryClient } from './api/queries'
 import { About } from './components/About'
+import { TooltipLayer } from './components/Tooltip'
 import { FridgePage } from './features/fridge/FridgePage'
 import { ShareCard } from './features/share/ShareCard'
 import { ShareDialog } from './features/share/ShareDialog'
 import i18n from './i18n'
 import { useTimeTravel } from './store/timeTravel'
+import { applyUiScale } from './ui/scale'
 
 /** Keeps <html lang> in step with the UI language (screen readers pick the voice from it). */
 function DocumentLanguage() {
@@ -30,10 +32,16 @@ export default function App() {
   const at = render ? params.get('at') : null
   const format = params.get('format')
   const target = note ? { note } : at ? { at } : null
+  // The app shows at its default scale (S29) before anything measures it; a share card is a picture of fixed
+  // proportions, not app UI, and keeps its own size.
+  useState(() => {
+    if (!target) applyUiScale()
+  })
   return (
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
         <DocumentLanguage />
+        <TooltipLayer />
         {location.pathname === '/about' ? <About /> : target ? (
           <ShareCard
             target={target}

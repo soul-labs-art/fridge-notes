@@ -20,6 +20,7 @@ import './styles/composer.css'
 import './styles/realtime.css'
 import './styles/travel.css'
 import './styles/share.css'
+import './styles/tooltip.css'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(

@@ -43,6 +43,7 @@ export function Taskbar() {
           type="button"
           className="share-trigger chunk"
           aria-label={t('share.fridge')}
+          data-tip={t('share.fridge')}
           aria-haspopup="dialog"
           aria-expanded={sharingFridge}
           disabled={share.isPending}
@@ -60,6 +61,7 @@ export function Taskbar() {
                 type="button"
                 lang={code}
                 aria-label={label}
+                data-tip={label}
                 aria-pressed={i18n.language === code}
                 onClick={() => void i18n.changeLanguage(code)}
               >
@@ -67,7 +69,7 @@ export function Taskbar() {
               </button>
             ))}
           </div>
-          <p className="presence" role="status">
+          <p className="presence" role="status" data-tip={t('presence.tip')}>
             <i aria-hidden="true" data-online={presence !== null} />
             {presence === null ? t('presence.none') : t('presence.count', { count: presence })}
           </p>
@@ -75,6 +77,7 @@ export function Taskbar() {
             type="button"
             id={CLOCK_BUTTON_ID}
             className="clock"
+            data-tip={t('travel.open')}
             aria-haspopup="dialog"
             aria-expanded={open}
             onClick={() => useTimeTravel.getState().setOpen(!open)}

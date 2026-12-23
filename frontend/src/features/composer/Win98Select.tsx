@@ -76,6 +76,7 @@ export function Win98Select({ label, value, options, onChange }: Props) {
       <button
         type="button"
         className="cbx__button"
+        data-tip={label}
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}

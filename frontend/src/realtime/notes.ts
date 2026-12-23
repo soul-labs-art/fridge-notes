@@ -6,7 +6,7 @@ import { useRealtime } from '../store/realtime'
 import type { ServerMessage } from './messages'
 
 /** Length of the exit animations (see `.note--fall` and `.note--fade`). */
-export const FALL_MS = 900
+export const FALL_MS = 1200
 export const FADE_MS = 500
 /** A note leaves the screen this long after its animation should have ended, even if no end event ever comes. */
 const SLACK_MS = 400

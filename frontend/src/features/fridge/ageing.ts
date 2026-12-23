@@ -12,9 +12,22 @@ export function lifeFraction(note: Note, now: number): number {
   return Math.min(1, Math.max(0, (now - created) / total))
 }
 
-/** Ink and drawing fade slowly at first and fast near the end; hovering restores them. */
+/**
+ * Ink and drawing fade a little from the first days and fast near the end, so a note that is about to expire is almost
+ * blank ("se cae, ya muy desvanecida", L34). Hovering restores them. 0 to 0.95 over the life.
+ */
 export function fadeOf(life: number): number {
-  return 0.9 * life ** 3
+  return 0.95 * (0.35 * life + 0.65 * life ** 3)
+}
+
+/** How far the tape has lifted: slowly at first, letting go near the end. 0 to 1. */
+export function peelOf(life: number): number {
+  return life ** 2
+}
+
+/** Degrees a note droops as its tape or magnet loosens (the side is the note's own). 0 to 3. */
+export function sagOf(life: number): number {
+  return 3 * life ** 2
 }
 
 export type AgeUnit = 'now' | 'minutes' | 'hours' | 'days'

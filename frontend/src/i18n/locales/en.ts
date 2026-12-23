@@ -73,6 +73,7 @@ const en: Messages = {
     bench: 'Made with love from an internet bench',
   },
   presence: {
+    tip: 'Visitors connected right now',
     none: '— people in the kitchen',
     count_one: '{{count}} person in the kitchen',
     count_other: '{{count}} people in the kitchen',
@@ -106,7 +107,7 @@ const en: Messages = {
     tool: {
       select: 'Move',
       draw: 'Draw',
-      erase: 'Erase',
+      erase: 'Eraser',
       write: 'Write',
     },
     undo: 'Undo',
@@ -147,6 +148,8 @@ const en: Messages = {
     note: 'Note to pin',
     confirm: '✓ Pin here',
     cancel: 'Cancel',
+    confirmTip: 'Pin the note here',
+    cancelTip: 'Back to the editor (Esc)',
     hint: 'Drag the note and tap ✓. Keys: arrows move, [ ] rotate, Enter pins, Esc goes back.',
   },
   inks: {

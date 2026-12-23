@@ -24,6 +24,7 @@ export function ZoomControls() {
           type="button"
           className="tool"
           aria-label={t('zoom.out')}
+          data-tip={t('zoom.out')}
           aria-disabled={zoom <= fitZoom(viewport) + 0.001}
           onClick={() => zoomBy(1 / ZOOM_STEP)}
         >
@@ -34,12 +35,13 @@ export function ZoomControls() {
           type="button"
           className="tool"
           aria-label={t('zoom.in')}
+          data-tip={t('zoom.in')}
           aria-disabled={zoom >= MAX_ZOOM - 0.001}
           onClick={() => zoomBy(ZOOM_STEP)}
         >
           <ZoomIn {...ICON} />
         </button>
-        <button type="button" className="tool tool--text" aria-label={t('zoom.fit')} onClick={fit}>
+        <button type="button" className="tool tool--text" aria-label={t('zoom.fit')} data-tip={t('zoom.fit')} onClick={fit}>
           <Expand {...ICON} />
           <span>{t('zoom.fitShort')}</span>
         </button>

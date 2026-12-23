@@ -1,6 +1,6 @@
 .about {
   max-width: 32rem;
-  margin: 4vh auto;
+  margin: calc(4 * var(--vh)) auto;
 }
 
 .about .window-body {
@@ -20,8 +20,8 @@
 }
 
 .share-dialog {
-  width: min(876px, calc(100vw - 28px));
-  max-width: calc(100vw - 28px);
+  width: min(876px, calc(100 * var(--vw) - 28px));
+  max-width: calc(100 * var(--vw) - 28px);
   padding: 3px;
   background: var(--w98-face);
   border: 0;
@@ -30,7 +30,7 @@
   color: var(--c-ink);
 }
 
-@media (min-width: 920px) and (min-height: 700px) {
+@media (min-width: calc(920px * 0.9)) and (min-height: calc(700px * 0.9)) {
   .share-dialog {
     margin: 104px auto auto;
     overflow: visible;
@@ -121,9 +121,9 @@
   font-size: 11px;
 }
 
-@media (max-width: 620px) {
+@media (max-width: calc(620px * 0.9)) {
   .share-dialog__body { grid-template-columns: 1fr; }
-  .share-dialog__preview { height: min(34vh, 260px); width: 100%; }
+  .share-dialog__preview { height: min(calc(34 * var(--vh)), 260px); width: 100%; }
 }
 
 .share-format {
@@ -165,8 +165,8 @@
   inset: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: clamp(12px, 2.4vw, 32px);
-  padding: clamp(20px, 5.5vw, 76px);
+  gap: clamp(12px, calc(2.4 * var(--vw)), 32px);
+  padding: clamp(20px, calc(5.5 * var(--vw)), 76px);
   isolation: isolate;
   overflow: hidden;
   color: #272218;
@@ -197,12 +197,12 @@
 
 .share-card__title span,
 .share-card__footer time {
-  font: 700 clamp(14px, 2.2vw, 30px) / 1.2 var(--font-mono);
+  font: 700 clamp(14px, calc(2.2 * var(--vw)), 30px) / 1.2 var(--font-mono);
 }
 
 .share-card__title h1 {
   margin: 5px 0 0;
-  font: 700 clamp(24px, 5vw, 62px) / 1.1 var(--font-mono);
+  font: 700 clamp(24px, calc(5 * var(--vw)), 62px) / 1.1 var(--font-mono);
   overflow-wrap: anywhere;
 }
 
@@ -223,7 +223,7 @@
 .share-card__footer {
   display: grid;
   gap: 8px;
-  font: clamp(14px, 2.2vw, 30px) / 1.3 var(--font-w98);
+  font: clamp(14px, calc(2.2 * var(--vw)), 30px) / 1.3 var(--font-w98);
 }
 
 .share-card__footer a {
@@ -244,7 +244,7 @@
   .share-card--wide .share-card__footer { grid-area: info; align-self: end; }
 }
 
-@media (max-width: 420px) {
+@media (max-width: calc(420px * 0.9)) {
   .start {
     padding-inline: 5px;
   }

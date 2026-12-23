@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { Catalog } from '../../api/types'
 import { useComposer } from '../../store/composer'
+import { toLocal } from '../../ui/scale'
 import { shapePath } from '../fridge/drawing'
 import { overCanvas } from './canvas'
 import type { Point } from './draft'
@@ -77,7 +78,7 @@ function Tray({ items, catalog, close }: { items: Item[]; catalog: Catalog; clos
   return (
     <div className={`tray tray--${kind === 'shape' ? 'shapes' : 'stickers'}`}>
       {items.map((item) => (
-        <button key={item.id} type="button" className="tray__item" aria-label={item.name} aria-disabled={full}
+        <button key={item.id} type="button" className="tray__item" aria-label={item.name} data-tip={item.name} aria-disabled={full}
           onPointerDown={(event) => onPointerDown(event, item)}
           onClick={(event) => {
             const handled = press.current?.handled && event.detail !== 0
@@ -89,7 +90,7 @@ function Tray({ items, catalog, close }: { items: Item[]; catalog: Catalog; clos
         </button>
       ))}
       {ghost && createPortal(
-        <span className="tray__ghost" aria-hidden="true" style={{ left: ghost.x, top: ghost.y }}><Artwork item={ghost.item} /></span>,
+        <span className="tray__ghost" aria-hidden="true" style={{ left: toLocal(ghost.x), top: toLocal(ghost.y) }}><Artwork item={ghost.item} /></span>,
         document.body,
       )}
     </div>

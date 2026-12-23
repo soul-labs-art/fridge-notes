@@ -176,6 +176,7 @@ function TextBlock({ catalog, palette }: { catalog: Catalog; palette: ReturnType
           type="button"
           className="cv__text-handle"
           aria-label={t('composer.moveText')}
+          data-tip={t('composer.moveText')}
           onFocus={() => useComposer.getState().select({ kind: 'text' })}
           onPointerDown={(event) => {
             if (event.button > 0) return

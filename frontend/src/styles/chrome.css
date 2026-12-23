@@ -77,7 +77,7 @@
   left: 24px;
   top: 118px;
   z-index: var(--z-ui);
-  width: min(380px, calc(100vw - 48px));
+  width: min(380px, calc(100 * var(--vw) - 48px));
 }
 
 .under.cut {
@@ -211,10 +211,11 @@
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
 }
 
+/* 24px: one grid cell of the pixelarticons pencil is exactly 2 pixels. */
 .cmptab__icon {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 
 /* ---- zoom group ---- */
@@ -286,7 +287,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  width: min(576px, calc(100vw - 28px));
+  width: min(576px, calc(100 * var(--vw) - 28px));
   height: 42px;
   padding: 3px 6px;
   background: var(--w98-face);
@@ -385,7 +386,7 @@
   background: #ffddc5;
 }
 
-@media (min-width: 1240px) and (min-height: 800px) {
+@media (min-width: calc(1240px * 0.9)) and (min-height: calc(800px * 0.9)) {
   .stage--editor .brandp {
     left: auto;
     right: 276px;
@@ -416,7 +417,7 @@
   }
 }
 
-@media (max-width: 620px) {
+@media (max-width: calc(620px * 0.9)) {
   .taskbar .share-trigger {
     padding: 0 5px;
   }
@@ -471,7 +472,7 @@
 
 /* ---- narrow screens: smaller plates, the visitors window docks above the zoom group ---- */
 
-@media (max-width: 900px) {
+@media (max-width: calc(900px * 0.9)) {
   .brandp {
     width: 210px;
     height: 54px;
@@ -504,7 +505,7 @@
     left: 14px;
     top: auto;
     bottom: 96px;
-    width: min(300px, calc(100vw - 40px));
+    width: min(300px, calc(100 * var(--vw) - 40px));
   }
 
   .presence {
@@ -512,7 +513,7 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: calc(600px * 0.9)) {
   .brandp {
     left: 12px;
     width: 176px;

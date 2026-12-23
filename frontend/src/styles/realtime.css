@@ -2,19 +2,45 @@
 
 /* ---- a note leaving: it falls off the fridge, or fades (hidden notes, and visitors who prefer reduced motion) ---- */
 
+/*
+ * A note letting go of its magnet or tape (S31): a small tilt and wobble as it comes loose and hangs by one corner
+ * (first 26 % of 1.2 s), then gravity: it drops --drop px past the bottom of the door, turning --spin and drifting
+ * --drift (set per note by NoteView), with a shadow that grows softer as it goes. Capacity and expiry falls are the
+ * same fall. Everything starts from --tilt, the note's own resting angle, so nothing jumps.
+ */
 @keyframes note-fall {
   0% {
     opacity: 1;
-    transform: translate(-50%, -50%) rotate(var(--r));
+    transform: translate(-50%, -50%) rotate(var(--tilt));
+    filter: drop-shadow(0 0 0 rgb(0 0 0 / 0%));
+    animation-timing-function: ease-out;
   }
 
-  14% {
-    transform: translate(-50%, calc(-50% - 8px)) rotate(calc(var(--r) - 3deg));
+  8% {
+    transform: translate(-50%, calc(-50% - 2px)) rotate(calc(var(--tilt) - 3.5deg));
+    animation-timing-function: ease-in-out;
+  }
+
+  17% {
+    transform: translate(-50%, calc(-50% - 1px)) rotate(calc(var(--tilt) + 2.5deg));
+    animation-timing-function: ease-in-out;
+  }
+
+  26% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(calc(var(--tilt) - 5deg));
+    filter: drop-shadow(0 3px 4px rgb(0 0 0 / 28%));
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
+  }
+
+  80% {
+    opacity: 1;
   }
 
   100% {
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 900px)) rotate(calc(var(--r) + 28deg));
+    transform: translate(calc(-50% + var(--drift)), calc(-50% + var(--drop))) rotate(calc(var(--tilt) + var(--spin)));
+    filter: drop-shadow(0 22px 18px rgb(0 0 0 / 16%));
   }
 }
 
@@ -25,7 +51,7 @@
 }
 
 .note--fall {
-  animation: note-fall 0.9s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+  animation: note-fall 1.2s linear forwards;
   pointer-events: none;
 }
 
@@ -170,7 +196,7 @@
 
 .rpt {
   position: relative;
-  width: min(420px, calc(100vw - 40px));
+  width: min(420px, calc(100 * var(--vw) - 40px));
 }
 
 .rpt__window {

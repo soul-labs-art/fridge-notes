@@ -13,7 +13,7 @@ export function LikeAction({ note, readOnly }: { note: Note; readOnly?: boolean 
   const { t } = useTranslation()
   const count = t('like.count', { count: note.like_count })
   return readOnly ? (
-    <span className="note__like" role="img" aria-label={count}>
+    <span className="note__like" role="img" aria-label={count} data-tip={count}>
       {icon}<span aria-hidden="true">{note.like_count}</span>
     </span>
   ) : (
@@ -35,6 +35,7 @@ function LikeButton({ note, count }: { note: Note; count: string }) {
         type="button"
         className="note__act note__like-button"
         aria-label={t('like.button', { count })}
+        data-tip={t('like.button', { count })}
         aria-pressed={note.liked}
         aria-disabled={mutation.isPending}
         onClick={() => { if (!mutation.isPending) mutation.mutate(!note.liked) }}

@@ -23,6 +23,8 @@ beforeEach(async () => {
   await i18n.changeLanguage('en')
   // No test reaches a real server: the app's live connection is a mock the test drives.
   installMockSocket()
+  // Tests run at scale 1 (jsdom claims CSS zoom support): the ones about the 90 % scale turn it on themselves.
+  vi.stubGlobal('CSS', { supports: () => false })
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { ...size, get: () => 1000 })
@@ -31,6 +33,9 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  // A test that turned the 90 % scale on leaves the document as it found it.
+  delete document.documentElement.dataset.uiScale
+  document.documentElement.style.removeProperty('--ui-scale')
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.useRealTimers()

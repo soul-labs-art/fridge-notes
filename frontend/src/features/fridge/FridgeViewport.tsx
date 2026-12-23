@@ -29,7 +29,8 @@ import { GhostCursors } from './GhostCursors'
 import { NOTE_SCALE } from './geometry'
 import { NoteView } from './NoteView'
 import { buildPalette } from './palette'
-import { DOOR, PAN_STEP, PAN_STEP_FAST, ZOOM_STEP, hoverScale } from './view'
+import { toLocal } from '../../ui/scale'
+import { DOOR, PAN_STEP, PAN_STEP_FAST, ZOOM_STEP, hoverScale, pointerToDoor } from './view'
 
 /** setTimeout cannot wait longer than this (a signed 32-bit number of milliseconds). */
 const MAX_TIMER_MS = 2 ** 31 - 1
@@ -90,7 +91,7 @@ export function FridgeViewport() {
       const box = el.getBoundingClientRect()
       const dy = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
       const rate = event.ctrlKey ? 0.012 : 0.0016
-      useFridgeView.getState().zoomBy(Math.exp(-dy * rate), event.clientX - box.left, event.clientY - box.top)
+      useFridgeView.getState().zoomBy(Math.exp(-dy * rate), toLocal(event.clientX - box.left), toLocal(event.clientY - box.top))
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
@@ -126,10 +127,7 @@ export function FridgeViewport() {
   const cursor = useMemo(() => createCursorSender((x, y) => void sendCursor(x, y)), [])
   useEffect(() => () => cursor.stop(), [cursor])
   const trackCursor = (event: PointerEvent<HTMLDivElement>) => {
-    const box = event.currentTarget.getBoundingClientRect()
-    const { zoom, tx, ty } = useFridgeView.getState()
-    const x = ((event.clientX - box.left - tx) / zoom - DOOR.x) / DOOR.w
-    const y = ((event.clientY - box.top - ty) / zoom - DOOR.y) / DOOR.h
+    const { x, y } = pointerToDoor(useFridgeView.getState(), event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY)
     if (x >= 0 && x <= 1 && y >= 0 && y <= 1) cursor.move(Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000)
     else cursor.stop()
   }
@@ -188,14 +186,14 @@ export function FridgeViewport() {
       const [a, b] = [...g.pointers.values()]
       const box = event.currentTarget.getBoundingClientRect()
       const target = (g.pinch.zoom * distance(a, b)) / g.pinch.distance
-      view.zoomBy(target / view.zoom, (a.x + b.x) / 2 - box.left, (a.y + b.y) / 2 - box.top)
+      view.zoomBy(target / view.zoom, toLocal((a.x + b.x) / 2 - box.left), toLocal((a.y + b.y) / 2 - box.top))
       g.moved = true
       return
     }
     if (!g.moved && Math.hypot(event.clientX - g.last.x, event.clientY - g.last.y) < 4) return
     g.moved = true
     ref.current?.classList.add('fv--panning')
-    view.pan(event.clientX - g.last.x, event.clientY - g.last.y)
+    view.pan(toLocal(event.clientX - g.last.x), toLocal(event.clientY - g.last.y))
     g.last = { x: event.clientX, y: event.clientY }
   }
 
@@ -209,10 +207,7 @@ export function FridgeViewport() {
     if (!wasPanning || rest || g.moved || event.type !== 'pointerup') return
     const draft = useComposer.getState()
     if (draft.phase !== 'placing' || draft.submitting) return
-    const rect = event.currentTarget.getBoundingClientRect()
-    const view = useFridgeView.getState()
-    const x = ((event.clientX - rect.left - view.tx) / view.zoom - DOOR.x) / DOOR.w
-    const y = ((event.clientY - rect.top - view.ty) / view.zoom - DOOR.y) / DOOR.h
+    const { x, y } = pointerToDoor(useFridgeView.getState(), event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY)
     if (x < 0 || x > 1 || y < 0 || y > 1) return
     draft.moveDoor(x, y)
     event.currentTarget.querySelector<HTMLElement>('.placement')?.focus({ preventScroll: true })

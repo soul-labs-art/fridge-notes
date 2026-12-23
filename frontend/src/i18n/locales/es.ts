@@ -69,6 +69,7 @@ const es = {
     bench: 'Hecho con amor desde un banco del internet',
   },
   presence: {
+    tip: 'Visitantes conectados ahora',
     none: '— personas en la cocina',
     count_one: '{{count}} persona en la cocina',
     count_other: '{{count}} personas en la cocina',
@@ -102,7 +103,7 @@ const es = {
     tool: {
       select: 'Mover',
       draw: 'Dibujar',
-      erase: 'Borrar',
+      erase: 'Borrador',
       write: 'Escribir',
     },
     undo: 'Deshacer',
@@ -143,6 +144,8 @@ const es = {
     note: 'Nota para pegar',
     confirm: '✓ Pegar aquí',
     cancel: 'Cancelar',
+    confirmTip: 'Pegar la nota aquí',
+    cancelTip: 'Volver al editor (Esc)',
     hint: 'Arrastra la nota y toca ✓. Teclado: flechas mueven, [ ] giran, Enter pega, Esc vuelve.',
   },
   inks: {
