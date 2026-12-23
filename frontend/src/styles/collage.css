@@ -1,0 +1,520 @@
+/* The collage: kitchen photo, the whole fridge cut out of its photo, notes on the door, paper cut-outs. */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.stage__bg {
+  position: absolute;
+  inset: -3%;
+  z-index: 0;
+  background: var(--c-wood) url(/collage/kitchen.jpg) 70% 38% / cover no-repeat;
+  filter: blur(2px) saturate(0.9) brightness(0.88);
+}
+
+.stage__bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 40% 45%, rgba(60, 40, 20, 0) 30%, rgba(30, 20, 10, 0.55) 100%);
+}
+
+/* ---- paper cut-outs: torn backing, tape, printed grain ---- */
+
+.cut {
+  position: absolute;
+  z-index: var(--z-ui);
+  isolation: isolate;
+}
+
+.cut__paper {
+  position: absolute;
+  inset: -13px;
+  z-index: -1;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.5));
+}
+
+.cut__paper > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--c-paper) radial-gradient(rgba(60, 50, 40, 0.22) 0.7px, transparent 0.9px) 0 0 / 3px 3px;
+  clip-path: var(--torn-edge);
+}
+
+.cut__tape {
+  position: absolute;
+  z-index: 60;
+  width: 92px;
+  height: 26px;
+  pointer-events: none;
+  background: var(--c-tape);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  clip-path: polygon(0 0, 4% 22%, 0 44%, 4% 66%, 0 88%, 3% 100%, 100% 100%, 96% 78%, 100% 56%, 96% 34%, 100% 12%, 97% 0);
+}
+
+.cut__tape--a {
+  left: -30px;
+  top: -14px;
+  transform: rotate(-34deg);
+}
+
+.cut__tape--b {
+  right: -30px;
+  top: -14px;
+  transform: rotate(34deg);
+}
+
+.cut::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(20, 20, 20, 0.1) 0.7px, transparent 0.95px);
+  background-size: 3px 3px;
+  mix-blend-mode: multiply;
+}
+
+/* ---- the zoomable fridge ---- */
+
+.fv {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-fridge);
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.fv--panning {
+  cursor: grabbing;
+}
+
+.fv:focus-visible {
+  outline: 3px solid var(--c-focus);
+  outline-offset: -6px;
+  box-shadow: inset 0 0 0 6px #fff;
+}
+
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1090px;
+  height: 1580px;
+  transform-origin: 0 0;
+}
+
+.floor {
+  position: absolute;
+  left: 0;
+  top: 1508px;
+  width: 1090px;
+  height: 60px;
+  filter: drop-shadow(0 -2px 3px rgba(0, 0, 0, 0.35));
+}
+
+.floor::before {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  clip-path: var(--floor-edge);
+  background:
+    linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.45)),
+    conic-gradient(#1c1b1a 25%, #f1eee6 0 50%, #1c1b1a 0 75%, #f1eee6 0) 0 0 / 64px 64px;
+}
+
+.fridge {
+  position: absolute;
+  left: 50px;
+  top: 12px;
+  width: 990px;
+  height: 1530px;
+}
+
+/* White cut-out edge and drop shadow around the clipped photo. */
+.fridge__body {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff)
+    drop-shadow(0 16px 22px rgba(0, 0, 0, 0.55));
+}
+
+.fridge__cut {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--fridge-cutout);
+}
+
+.fridge__top {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 990px;
+  height: 870px;
+  background: #e9e4d8 url(/collage/fridge.jpg) -93px -74.2px / 1166.7px 1014.5px no-repeat;
+}
+
+/* The photo ends at the fridge's freezer line: its last pixel row is stretched to make the tall door. */
+.fridge__bottom {
+  position: absolute;
+  left: 0;
+  top: 870px;
+  width: 990px;
+  height: 560px;
+  overflow: hidden;
+  background: #ece6d8;
+}
+
+.fridge__bottom > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 990px;
+  height: 33.7px;
+  background: url(/collage/fridge.jpg) -93px -952.4px / 1166.7px 1014.5px no-repeat;
+  transform-origin: 0 0;
+  transform: scaleY(16.6);
+}
+
+.fridge__handle {
+  position: absolute;
+  left: 77px;
+  top: 1396px;
+  width: 873px;
+  height: 22px;
+  border-radius: 0 0 16px 16px;
+  background: linear-gradient(180deg, #d5d9df, #f4f6f9 40%, #7d838c);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+}
+
+.fridge__kick {
+  position: absolute;
+  left: 0;
+  top: 1426px;
+  width: 990px;
+  height: 120px;
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff)
+    drop-shadow(0 8px 8px rgba(0, 0, 0, 0.55));
+}
+
+.fridge__seam {
+  position: absolute;
+  left: 41px;
+  top: 850px;
+  width: 908px;
+  height: 36px;
+  z-index: 1;
+  transform: rotate(-0.7deg);
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.62) 0 20px, rgba(110, 184, 184, 0.6) 20px 40px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  clip-path: polygon(0 0, 0.6% 22%, 0 44%, 0.6% 66%, 0 88%, 0.4% 100%, 100% 100%, 99.4% 78%, 100% 56%, 99.4% 34%, 100% 12%, 99.6% 0);
+}
+
+.door {
+  position: absolute;
+}
+
+/* ---- kraft scraps and washi tape over the photo's magnets ---- */
+
+.scrap {
+  position: absolute;
+  z-index: 1;
+  transform: rotate(var(--sr));
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+}
+
+.scrap__paper {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--c-kraft) url(/collage/kraft.jpg) var(--bx) var(--by) / 560px auto;
+}
+
+.scrap__stitch {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.scrap__stitch svg {
+  display: block;
+}
+
+.scrap__tape {
+  position: absolute;
+  width: 74px;
+  height: 22px;
+  background: rgba(250, 238, 184, 0.78);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transform: rotate(var(--tr));
+  clip-path: polygon(0 0, 4% 22%, 0 44%, 4% 66%, 0 88%, 3% 100%, 100% 100%, 96% 78%, 100% 56%, 96% 34%, 100% 12%, 97% 0);
+}
+
+.washi {
+  position: absolute;
+  z-index: 1;
+  left: 391px;
+  top: 279px;
+  width: 276px;
+  height: 46px;
+  transform: rotate(-2deg);
+  background: repeating-linear-gradient(-45deg, #e85d75 0 12px, #fbe7c6 12px 24px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+  clip-path: polygon(0 0, 1.5% 20%, 0 40%, 1.5% 60%, 0 80%, 1% 100%, 100% 100%, 98.5% 80%, 100% 60%, 98.5% 40%, 100% 20%, 99% 0);
+}
+
+/* ---- notes ---- */
+
+.note {
+  --fade-now: var(--fade);
+  --foot: 24px;
+  position: absolute;
+  z-index: var(--z);
+  width: calc(360px * var(--sc));
+  height: calc(368px * var(--sc) + var(--foot));
+  transform: translate(-50%, -50%) rotate(var(--r));
+  color: var(--c-ink);
+  cursor: default;
+}
+
+.note--shaped {
+  --foot: 0px;
+}
+
+/* Hover or keyboard focus raises a note over the ones covering it; stored z is untouched (L21). */
+.note:is(:hover, :focus-within) {
+  z-index: var(--zraise);
+  --fade-now: 0;
+}
+
+.note:is(:hover, :focus-visible) {
+  transform: translate(-50%, -50%) rotate(var(--r)) scale(var(--hs, 1.2));
+}
+
+.note:focus-visible {
+  outline: 3px solid var(--c-focus);
+  outline-offset: 5px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .note {
+    transition: transform var(--dur-fast);
+  }
+}
+
+.note--square {
+  background-color: color-mix(in srgb, var(--paper) calc(100% - var(--age) * 46%), var(--c-aged));
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.3),
+    0 8px 14px -6px rgba(0, 0, 0, 0.45);
+}
+
+.note__shadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(368px * var(--sc));
+}
+
+.note--shaped .note__shadow {
+  filter: drop-shadow(0 0 0.6px rgba(0, 0, 0, 0.7)) drop-shadow(0 7px 6px rgba(0, 0, 0, 0.4));
+}
+
+.note__paper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.note--shaped .note__paper {
+  background-color: color-mix(in srgb, var(--paper) calc(100% - var(--age) * 46%), var(--c-aged));
+}
+
+/* Notes are authored on a 360x368 canvas and shown scaled down on the door. */
+.note__canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 360px;
+  height: 368px;
+  transform: scale(var(--sc));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.note__draw {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: calc(1 - var(--fade-now) * 0.92);
+}
+
+.note__text {
+  position: absolute;
+  z-index: 2;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.18;
+  color: color-mix(in srgb, var(--ink) calc(100% * (1 - var(--fade-now))), transparent);
+}
+
+/* Neutral stand-in until OpenMoji is installed (T7). */
+.note__sticker {
+  position: absolute;
+  z-index: 3;
+  width: 48px;
+  height: 48px;
+  border: 2px dashed rgba(43, 34, 22, 0.5);
+  background: rgba(255, 255, 255, 0.55);
+  opacity: calc(1 - var(--age) * 0.5);
+  filter: grayscale(calc(var(--age) * 0.8)) sepia(calc(var(--age) * 0.4));
+}
+
+.note__foot {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font: 600 11px/1 var(--font-mono);
+  white-space: nowrap;
+}
+
+/* Shaped notes keep only content inside the silhouette; age goes on a kraft tag taped below it (L30). */
+.note--shaped .note__foot {
+  --tag-tilt: -1.8deg;
+  left: 50%;
+  right: auto;
+  top: 100%;
+  bottom: auto;
+  width: max-content;
+  height: auto;
+  margin-top: 11px;
+  padding: 3px 9px 3px 7px;
+  background:
+    linear-gradient(rgba(255, 248, 230, 0.6), rgba(255, 248, 230, 0.6)),
+    url(/collage/kraft.jpg) center / 150px;
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.3),
+    0 5px 6px -3px rgba(0, 0, 0, 0.45);
+  transform: translateX(-50%) rotate(var(--tag-tilt));
+  transform-origin: 50% 0;
+}
+
+.note--shaped .note__foot::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: -5px;
+  width: 28px;
+  height: 10px;
+  background: rgba(250, 236, 170, 0.88);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+  transform: rotate(-24deg);
+  clip-path: polygon(0 0, 4% 22%, 0 44%, 4% 66%, 0 88%, 3% 100%, 100% 100%, 96% 78%, 100% 56%, 96% 34%, 100% 12%, 97% 0);
+}
+
+.note__magnet {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  margin-left: -12px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(0, 0, 0, 0.6);
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.85) 0 11%, transparent 13%),
+    var(--magnet);
+  box-shadow:
+    0 3px 4px rgba(0, 0, 0, 0.4),
+    inset 0 -4px 5px rgba(0, 0, 0, 0.25);
+}
+
+.note--shaped .note__magnet {
+  top: calc(var(--my) - 12px);
+  left: var(--mx);
+}
+
+.note__tape {
+  position: absolute;
+  width: 52px;
+  height: 17px;
+  background: rgba(255, 248, 196, 0.66);
+  border-left: 2px dotted rgba(0, 0, 0, 0.12);
+  border-right: 2px dotted rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.note__tape--a {
+  left: -16px;
+  top: -3px;
+  transform: rotate(-42deg);
+}
+
+/* With age the right strip peels off. */
+.note__tape--b {
+  right: -16px;
+  top: -3px;
+  transform-origin: 0 50%;
+  transform: rotate(calc(42deg - var(--age) * 95deg)) scaleX(calc(1 - var(--age) * 0.3));
+  opacity: calc(1 - var(--age) * 0.4);
+}
+
+/* ---- loading, empty and error slips ---- */
+
+.fv__slip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 5;
+  max-width: min(420px, calc(100% - 32px));
+  margin: 0;
+  padding: 14px 18px;
+  background: var(--c-paper);
+  color: var(--c-ink);
+  font: 14px/1.4 var(--font-mono);
+  text-align: center;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 8px 14px -6px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -50%) rotate(-1deg);
+}
+
+.fv__slip::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  width: 74px;
+  height: 20px;
+  margin-left: -37px;
+  background: var(--c-tape);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.fv__slip--error {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  border: 2px solid var(--c-error);
+}
+
+.fv__slip--error p {
+  margin: 0;
+}

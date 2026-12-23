@@ -1,0 +1,89 @@
+/** Pure geometry of the zoomable fridge view; the store applies it, the tests drive it through the UI. */
+
+/** The collage world: the fridge photo plus its margins and floor. Door notes live inside DOOR. */
+export const WORLD = { w: 1090, h: 1580 } as const
+export const DOOR = { x: 50, y: 12, w: 990, h: 1530 } as const
+
+export const MAX_ZOOM = 2.6
+export const ZOOM_STEP = 1.25
+export const PAN_STEP = 80
+export const PAN_STEP_FAST = 240
+
+/** Room kept around a revealed note: the plates and taskbar float over the top and bottom edges. */
+export const REVEAL_MARGIN = { top: 110, right: 24, bottom: 64, left: 24 } as const
+
+export interface Viewport {
+  w: number
+  h: number
+}
+
+export interface View {
+  zoom: number
+  tx: number
+  ty: number
+}
+
+export interface Rect {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+
+/** Largest zoom that still shows the whole fridge with its edges (S19). */
+export function fitZoom(viewport: Viewport): number {
+  return Math.max(0.01, Math.min(viewport.w / WORLD.w, viewport.h / WORLD.h))
+}
+
+/** Keeps the world covering the viewport, or centred when it is smaller than it. */
+export function clampView(view: View, viewport: Viewport): View {
+  const worldW = WORLD.w * view.zoom
+  const worldH = WORLD.h * view.zoom
+  return {
+    zoom: view.zoom,
+    tx: worldW <= viewport.w ? (viewport.w - worldW) / 2 : clamp(view.tx, viewport.w - worldW, 0),
+    ty: worldH <= viewport.h ? (viewport.h - worldH) / 2 : clamp(view.ty, viewport.h - worldH, 0),
+  }
+}
+
+export function fitView(viewport: Viewport): View {
+  return clampView({ zoom: fitZoom(viewport), tx: 0, ty: 0 }, viewport)
+}
+
+export function isFit(view: View, viewport: Viewport): boolean {
+  return Math.abs(view.zoom - fitZoom(viewport)) < 0.001
+}
+
+/** Zooms keeping the world point under (cx, cy) in place. Never below the fit zoom. */
+export function zoomAt(view: View, viewport: Viewport, nextZoom: number, cx: number, cy: number): View {
+  const zoom = clamp(nextZoom, fitZoom(viewport), MAX_ZOOM)
+  const wx = (cx - view.tx) / view.zoom
+  const wy = (cy - view.ty) / view.zoom
+  return clampView({ zoom, tx: cx - wx * zoom, ty: cy - wy * zoom }, viewport)
+}
+
+export function panBy(view: View, viewport: Viewport, dx: number, dy: number): View {
+  return clampView({ ...view, tx: view.tx + dx, ty: view.ty + dy }, viewport)
+}
+
+/** Pans the least needed to bring a world-space rectangle into view, keeping a margin. */
+export function reveal(view: View, viewport: Viewport, rect: Rect, margin = REVEAL_MARGIN): View {
+  const left = rect.left * view.zoom + view.tx
+  const right = rect.right * view.zoom + view.tx
+  const top = rect.top * view.zoom + view.ty
+  const bottom = rect.bottom * view.zoom + view.ty
+  let dx = 0
+  let dy = 0
+  if (left < margin.left) dx = margin.left - left
+  else if (right > viewport.w - margin.right) dx = viewport.w - margin.right - right
+  if (top < margin.top) dy = margin.top - top
+  else if (bottom > viewport.h - margin.bottom) dy = viewport.h - margin.bottom - bottom
+  return dx || dy ? panBy(view, viewport, dx, dy) : view
+}
+
+/** How much a hovered or focused note grows so it is readable at low zoom. */
+export function hoverScale(zoom: number): number {
+  return clamp(0.85 / zoom, 1.12, 2.2)
+}

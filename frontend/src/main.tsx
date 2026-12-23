@@ -1,6 +1,21 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import '98.css'
+// Latin subsets only: notes are written in Spanish and English.
+import '@fontsource/caveat/latin-400.css'
+import '@fontsource/caveat/latin-ext-400.css'
+import '@fontsource/gaegu/latin-400.css'
+import '@fontsource/patrick-hand/latin-400.css'
+import '@fontsource/patrick-hand/latin-ext-400.css'
+import '@fontsource/reenie-beanie/latin-400.css'
+import '@fontsource/shadows-into-light/latin-400.css'
+import '@fontsource/shadows-into-light/latin-ext-400.css'
+import './styles/tokens.css'
+import './styles/collage-shapes.css'
+import './styles/base.css'
+import './styles/collage.css'
+import './styles/chrome.css'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(

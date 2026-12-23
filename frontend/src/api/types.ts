@@ -1,0 +1,91 @@
+export type ErrorCode =
+  | 'invalid_note'
+  | 'fridge_not_found'
+  | 'note_not_found'
+  | 'rate_limited'
+  | 'text_rejected'
+  | 'past_view_read_only'
+
+export interface Stroke {
+  points: [number, number][]
+  color: string
+}
+
+export interface DrawingShape {
+  shape: string
+  x: number
+  y: number
+  size: number
+  rotation: number
+  color: string
+}
+
+export interface Sticker {
+  /** OpenMoji hexcode. */
+  id: string
+  x: number
+  y: number
+  rotation: number
+  scale: number
+}
+
+export interface NoteText {
+  body: string
+  x: number
+  y: number
+  color: string
+  font: string
+}
+
+/** Door and in-note positions are normalised 0-1; rotation is in degrees. */
+export interface Note {
+  id: string
+  z: number
+  paper: string
+  paper_shape: string
+  x: number
+  y: number
+  rotation: number
+  text: NoteText | null
+  drawing: { strokes: Stroke[]; shapes: DrawingShape[] }
+  stickers: Sticker[]
+  created_at: string
+  expires_at: string
+  like_count: number
+  liked: boolean
+}
+
+export interface NotesResponse {
+  at: string
+  notes: Note[]
+}
+
+export interface Fridge {
+  slug: string
+  name: string
+  capacity: number
+  note_ttl_seconds: number
+  visible_count: number
+}
+
+export interface CatalogEntry {
+  key: string
+  color: string
+}
+
+export interface Catalog {
+  papers: CatalogEntry[]
+  inks: CatalogEntry[]
+  fonts: string[]
+  paper_shapes: string[]
+  shapes: string[]
+  /** OpenMoji hexcodes. */
+  stickers: string[]
+  limits: {
+    text_max: number
+    strokes_max: number
+    points_max: number
+    stickers_max: number
+    rotation_max: number
+  }
+}

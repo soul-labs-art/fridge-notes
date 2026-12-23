@@ -1,0 +1,83 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--c-wood);
+  color: var(--c-ink);
+  font: 12px/1.3 var(--font-w98);
+}
+
+/* 98.css sizes headings at 5rem and makes button text transparent (it draws it as a text-shadow). */
+h1,
+h2,
+h3 {
+  margin: 0;
+  font: inherit;
+}
+
+button {
+  color: #000;
+  text-shadow: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+.vh {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip {
+  position: absolute;
+  left: 8px;
+  top: -60px;
+  z-index: var(--z-skip);
+  padding: 8px 12px;
+  background: #fff;
+  color: #000;
+  border: 2px solid #000;
+}
+
+.skip:focus {
+  top: 8px;
+}
+
+/* Beats 98.css's dotted `button:focus` ring; 3:1 against every surface it lands on. */
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

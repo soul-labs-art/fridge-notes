@@ -1,0 +1,53 @@
+/* Design tokens taken from the approved collage (design/fridge-notes/05-collage.html). */
+:root {
+  /* Collage materials */
+  --c-wood: #5b4630;
+  --c-paper: #f5f1e8;
+  --c-kraft: #b98a54;
+  --c-aged: #b3862c;
+  --c-tape: rgba(250, 236, 170, 0.8);
+  --c-ink: #2b2216;
+  --c-ink-deep: #1a1209;
+  --c-brand-accent: #f4c95d;
+
+  /* Win98 chrome (98.css supplies the window, title bar and button bevels) */
+  --w98-face: #c0c0c0;
+  --w98-light: #fff;
+  --w98-hilite: #dfdfdf;
+  --w98-shadow: #808080;
+  --w98-dark: #0a0a0a;
+  --w98-title-from: #000080;
+  --w98-title-to: #1084d0;
+  --w98-checked: repeating-conic-gradient(#e6e6e6 0 25%, #c0c0c0 0 50%) 0 0 / 2px 2px;
+
+  /* Accents */
+  --c-focus: #1a1aff;
+  --c-clock: #ffe14d;
+  --c-clock-light: #fffbd0;
+  --c-clock-dark: #a58f1c;
+  --c-pink: #f7d6e0;
+  --c-pink-line: #9c4f6b;
+  --c-error: #7a1f1f;
+  --c-odometer: #6dff6d;
+
+  /* Type */
+  --font-w98: 'Pixelated MS Sans Serif', 'MS Sans Serif', 'Microsoft Sans Serif', Tahoma, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --font-brand: 'Courier New', Courier, monospace;
+
+  /* Bevels */
+  --bevel-raised: inset -1px -1px var(--w98-dark), inset 1px 1px var(--w98-light), inset -2px -2px var(--w98-shadow),
+    inset 2px 2px var(--w98-hilite);
+  --bevel-pressed: inset 1px 1px var(--w98-dark), inset -1px -1px var(--w98-light), inset 2px 2px var(--w98-shadow);
+  --bevel-sunken: inset -1px -1px var(--w98-light), inset 1px 1px var(--w98-shadow), inset -2px -2px var(--w98-hilite),
+    inset 2px 2px var(--w98-dark);
+
+  /* Layers */
+  --z-fridge: 2;
+  --z-ui: 4;
+  --z-tab: 6;
+  --z-skip: 99;
+
+  /* Motion */
+  --dur-fast: 0.14s;
+}

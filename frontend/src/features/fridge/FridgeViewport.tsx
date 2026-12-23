@@ -1,0 +1,245 @@
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { useFridge, useNotes } from '../../api/queries'
+import { useNow } from '../../hooks/useNow'
+import { errorMessage } from '../../i18n'
+import { useFridgeView } from '../../store/fridgeView'
+import { isExpired } from './ageing'
+import { DoorScraps } from './DoorScraps'
+import { NOTE_SCALE, NoteView } from './NoteView'
+import { DOOR, PAN_STEP, PAN_STEP_FAST, ZOOM_STEP, hoverScale } from './view'
+
+type Vars = CSSProperties & Record<`--${string}`, string | number>
+type Point = { x: number; y: number }
+
+interface Gesture {
+  pointers: Map<number, Point>
+  last: Point
+  moved: boolean
+  pinch?: { distance: number; zoom: number }
+}
+
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+
+/** The whole fridge: photo, door and notes inside a world you can zoom and pan (S16, S19). */
+export function FridgeViewport() {
+  const { t } = useTranslation()
+  const notesQuery = useNotes()
+  const fridgeQuery = useFridge()
+  const now = useNow()
+  const ref = useRef<HTMLDivElement>(null)
+  const gesture = useRef<Gesture>({ pointers: new Map(), last: { x: 0, y: 0 }, moved: false })
+  const zoom = useFridgeView((s) => s.zoom)
+  const tx = useFridgeView((s) => s.tx)
+  const ty = useFridgeView((s) => s.ty)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => ({ w: el.clientWidth, h: el.clientHeight })
+    const { attach, resize } = useFridgeView.getState()
+    attach(measure())
+    const onResize = () => resize(measure())
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize)
+    observer?.observe(el)
+    window.addEventListener('resize', onResize)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', onResize)
+    }
+  }, [])
+
+  // React registers wheel listeners as passive, which cannot stop the page from scrolling.
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      const box = el.getBoundingClientRect()
+      const dy = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+      const rate = event.ctrlKey ? 0.012 : 0.0016
+      useFridgeView.getState().zoomBy(Math.exp(-dy * rate), event.clientX - box.left, event.clientY - box.top)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+
+  const notes = useMemo(
+    () =>
+      (notesQuery.data?.notes ?? [])
+        .filter((note) => !isExpired(note, now))
+        .sort((a, b) => a.z - b.z),
+    [notesQuery.data, now],
+  )
+
+  const error = notesQuery.error ?? fridgeQuery.error
+  const loading = !error && notesQuery.isPending
+  const empty = !error && notesQuery.isSuccess && notes.length === 0
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const { key, ctrlKey, metaKey, altKey, shiftKey, target, currentTarget } = event
+    if (ctrlKey || metaKey || altKey) return
+    const view = useFridgeView.getState()
+    const onRegion = target === currentTarget
+    const onNote = target instanceof Element && target.closest('.note') !== null
+    const step = shiftKey ? PAN_STEP_FAST : PAN_STEP
+    // The world moves opposite to the arrow, like scrolling.
+    const pans: Record<string, [number, number]> = {
+      ArrowLeft: [step, 0],
+      ArrowRight: [-step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
+    }
+    if (onRegion && Object.hasOwn(pans, key)) {
+      event.preventDefault()
+      view.pan(...pans[key])
+    } else if (onRegion || onNote) {
+      if (key === '+' || key === '=') view.zoomBy(ZOOM_STEP)
+      else if (key === '-' || key === '_') view.zoomBy(1 / ZOOM_STEP)
+      else if (key === '0') view.fit()
+      else return
+      event.preventDefault()
+    }
+  }
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button > 0 || (event.target instanceof Element && event.target.closest('button, a'))) return
+    const g = gesture.current
+    g.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    g.last = { x: event.clientX, y: event.clientY }
+    g.moved = false
+    if (g.pointers.size === 2) {
+      const [a, b] = [...g.pointers.values()]
+      g.pinch = { distance: distance(a, b), zoom: useFridgeView.getState().zoom }
+    }
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current
+    if (!g.pointers.has(event.pointerId)) return
+    g.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    const view = useFridgeView.getState()
+    if (g.pointers.size >= 2 && g.pinch) {
+      const [a, b] = [...g.pointers.values()]
+      const box = event.currentTarget.getBoundingClientRect()
+      const target = (g.pinch.zoom * distance(a, b)) / g.pinch.distance
+      view.zoomBy(target / view.zoom, (a.x + b.x) / 2 - box.left, (a.y + b.y) / 2 - box.top)
+      g.moved = true
+      return
+    }
+    if (!g.moved && Math.hypot(event.clientX - g.last.x, event.clientY - g.last.y) < 4) return
+    g.moved = true
+    ref.current?.classList.add('fv--panning')
+    view.pan(event.clientX - g.last.x, event.clientY - g.last.y)
+    g.last = { x: event.clientX, y: event.clientY }
+  }
+
+  const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current
+    g.pointers.delete(event.pointerId)
+    g.pinch = undefined
+    const [rest] = [...g.pointers.values()]
+    if (rest) g.last = rest
+    else ref.current?.classList.remove('fv--panning')
+  }
+
+  const style: Vars = { '--hs': hoverScale(zoom).toFixed(2) }
+
+  return (
+    <div
+      ref={ref}
+      id="fridge"
+      className="fv"
+      style={style}
+      tabIndex={0}
+      role="region"
+      aria-label={t('fridge.region')}
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+      onScroll={(event) => {
+        // Focusing an off-screen note makes the browser scroll this clipped box; the store pans instead.
+        event.currentTarget.scrollLeft = 0
+        event.currentTarget.scrollTop = 0
+      }}
+    >
+      <div
+        className="world"
+        data-world
+        style={{
+          transform: `translate(${Math.round(tx * 100) / 100}px, ${Math.round(ty * 100) / 100}px) scale(${zoom.toFixed(4)})`,
+        }}
+      >
+        <div className="floor" aria-hidden="true" />
+        <div className="fridge" aria-hidden="true">
+          <div className="fridge__body">
+            <div className="fridge__cut">
+              <div className="fridge__top" />
+              <div className="fridge__bottom">
+                <i />
+              </div>
+              <i className="fridge__handle" />
+            </div>
+          </div>
+          <svg className="fridge__kick" viewBox="0 0 860 120" preserveAspectRatio="none">
+            <path d="M64 4L796 4L800 48L794 54L70 54L62 48z" fill="#2c3036" stroke="#101215" strokeWidth="2" />
+            <path d="M66 5L794 5" stroke="#9aa1ab" strokeWidth="3" />
+            <path d="M300 22h260M300 34h260" stroke="#4a5059" strokeWidth="3" strokeLinecap="round" />
+          </svg>
+          <i className="fridge__seam" />
+        </div>
+        <section
+          className="door"
+          aria-labelledby="door-heading"
+          style={
+            {
+              left: DOOR.x,
+              top: DOOR.y,
+              width: DOOR.w,
+              height: DOOR.h,
+              '--sc': NOTE_SCALE,
+              '--zraise': notes.length + 10,
+            } as Vars
+          }
+        >
+          <h2 id="door-heading" className="vh">
+            {t('fridge.heading')}
+          </h2>
+          <DoorScraps />
+          {notes.map((note, rank) => (
+            <NoteView key={note.id} note={note} rank={rank} now={now} />
+          ))}
+        </section>
+      </div>
+      {loading && (
+        <p className="fv__slip" role="status">
+          {t('fridge.loading')}
+        </p>
+      )}
+      {empty && (
+        <p className="fv__slip" role="status">
+          {t('fridge.empty')}
+        </p>
+      )}
+      {error && (
+        <div className="fv__slip fv__slip--error" role="alert">
+          <p>{errorMessage(t, error)}</p>
+          <button
+            type="button"
+            className="chunk"
+            onClick={() => {
+              void notesQuery.refetch()
+              void fridgeQuery.refetch()
+            }}
+          >
+            {t('fridge.retry')}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

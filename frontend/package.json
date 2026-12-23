@@ -11,8 +11,19 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/caveat": "5.3.1",
+    "@fontsource/gaegu": "5.3.1",
+    "@fontsource/patrick-hand": "5.3.1",
+    "@fontsource/reenie-beanie": "5.3.1",
+    "@fontsource/shadows-into-light": "5.3.1",
+    "@tanstack/react-query": "5.108.9",
+    "98.css": "0.1.21",
+    "i18next": "27.2.16",
+    "pixelarticons": "2.4.2",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-i18next": "18.0.4",
+    "zustand": "5.1.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
