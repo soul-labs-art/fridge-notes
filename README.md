@@ -20,11 +20,13 @@ docker compose up --build
 | Service | URL / port                              |
 |---------|-----------------------------------------|
 | web     | http://localhost:5173                   |
-| api     | http://localhost:8000 (`GET /health`)   |
+| api     | not published (internal to Compose; reached via `/api` on the web URL) |
 | db      | `localhost:5433` (container port 5432)  |
 
 The api reports healthy once it answers `/health`; check with `docker compose ps` and wait for
-`healthy` before calling it.
+`healthy` before calling it. The api is not published on a host port because it trusts the Vite dev
+proxy's `X-Forwarded-For` hop: call it through `http://localhost:5173/api/...` or with
+`docker compose exec api ...`.
 
 Stop with `docker compose down` (add `-v` to also delete the database volume).
 
