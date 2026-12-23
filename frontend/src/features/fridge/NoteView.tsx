@@ -1,16 +1,21 @@
-import { type CSSProperties, memo } from 'react'
+import { type CSSProperties, type AnimationEvent, memo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { Note } from '../../api/types'
 import { useFridgeView } from '../../store/fridgeView'
+import { useReport } from '../../store/report'
+import type { Leaving } from '../../store/realtime'
 import { ageLabel, fadeOf, lifeFraction } from './ageing'
 import { DrawingLayer } from './DrawingLayer'
 import { fontFor } from './fonts'
 import { noteHalfSize } from './geometry'
 import { type Palette, inkHex, paperHex } from './palette'
-import { PAPER_SHAPES, safeRect } from './paperShapes'
+import { paperShapeOf, safeRect } from './paperShapes'
+import { isHexcode } from './hexcode'
 import { StickerImage } from './Sticker'
+import { useReveal } from './useReveal'
 import { DOOR } from './view'
+import { Flag } from 'pixelarticons/react/Flag.js'
 
 const MAGNETS = ['#e0453a', '#2f6fd0', '#f4c95d', '#3a9d5d']
 
@@ -32,12 +37,19 @@ interface Props {
   rank: number
   now: number
   palette: Palette
+  /** Set while the note plays its exit animation: it falls off the fridge or fades away. */
+  leaving?: Leaving
+  /** Called when that animation ends. */
+  onGone?: (id: string) => void
 }
 
-export const NoteView = memo(function NoteView({ note, rank, now, palette }: Props) {
+export const NoteView = memo(function NoteView({ note, rank, now, palette, leaving, onGone }: Props) {
   const { t } = useTranslation()
+  const root = useRef<HTMLElement>(null)
+  const reveal = useReveal(() => root.current)
+  const reported = useReport((s) => s.reported.includes(note.id))
   const life = lifeFraction(note, now)
-  const shape = PAPER_SHAPES[note.paper_shape]
+  const shape = paperShapeOf(note.paper_shape)
   const age = ageLabel(note, now)
   const hasDrawing = note.drawing.strokes.length > 0 || note.drawing.shapes.length > 0
   const hasStickers = note.stickers.length > 0
@@ -77,13 +89,23 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette }: Pro
     useFridgeView.getState().reveal({ left: cx - halfW, right: cx + halfW, top: cy - halfH, bottom: cy + halfH })
   }
 
+  const onAnimationEnd = (event: AnimationEvent) => {
+    if (leaving && event.target === event.currentTarget) onGone?.(note.id)
+  }
+
   return (
     <article
-      className={`note ${shape ? 'note--shaped' : 'note--square'}`}
+      ref={root}
+      className={`note ${shape ? 'note--shaped' : 'note--square'}${leaving ? ` note--${leaving}` : ''}`}
       style={style}
-      tabIndex={0}
+      tabIndex={leaving ? -1 : 0}
       aria-label={name}
-      onFocus={revealOnFocus}
+      {...reveal.handlers}
+      onFocus={(event) => {
+        reveal.handlers.onFocus()
+        if (event.target === event.currentTarget) revealOnFocus()
+      }}
+      onAnimationEnd={onAnimationEnd}
     >
       <div className="note__shadow">
         <div
@@ -109,7 +131,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette }: Pro
                 {text.body}
               </p>
             )}
-            {note.stickers.map((s, i) => (
+            {note.stickers.filter((s) => isHexcode(s.id)).map((s, i) => (
               <span
                 key={`${s.id}-${i}`}
                 className="note__sticker"
@@ -137,6 +159,19 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette }: Pro
       <div className="note__foot">
         <time dateTime={note.created_at}>{t(`age.${age.unit}`, { n: age.n })}</time>
       </div>
+      {reveal.revealed && !leaving && (
+        <div className="note__actions">
+          <button
+            type="button"
+            className="note__act"
+            aria-label={reported ? t('report.reported') : t('report.open')}
+            disabled={reported}
+            onClick={(event) => useReport.getState().ask(note.id, root.current ?? event.currentTarget)}
+          >
+            <Flag width={16} height={16} aria-hidden="true" focusable={false} />
+          </button>
+        </div>
+      )}
     </article>
   )
 })

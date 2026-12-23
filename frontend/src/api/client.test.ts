@@ -61,6 +61,16 @@ describe('api client', () => {
     expect((error as { retryAfter?: number }).retryAfter).toBeUndefined()
   })
 
+  it('maps any 429 to rate_limited, taking the seconds from the envelope or else from Retry-After', async () => {
+    stubFetch(new Response('', { status: 429, headers: { 'Retry-After': '7' } }))
+    expect(await getNotes('global').catch((e: unknown) => e)).toMatchObject({ code: 'rate_limited', status: 429, retryAfter: 7 })
+
+    stubFetch(new Response('<html>slow down</html>', { status: 429 }))
+    const error = await getNotes('global').catch((e: unknown) => e)
+    expect(error).toMatchObject({ code: 'rate_limited', status: 429 })
+    expect((error as { retryAfter?: number }).retryAfter).toBeUndefined()
+  })
+
   it('maps bodies that are not an error envelope to the unknown code', async () => {
     stubFetch(new Response('<html>bad gateway</html>', { status: 502 }))
 

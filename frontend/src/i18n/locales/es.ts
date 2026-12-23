@@ -36,7 +36,27 @@ const es = {
     today: 'hoy',
     bench: 'Hecho con amor desde un banco del internet',
   },
-  presence: '— personas en la cocina',
+  presence: {
+    none: '— personas en la cocina',
+    count_one: '{{count}} persona en la cocina',
+    count_other: '{{count}} personas en la cocina',
+  },
+  realtime: {
+    forbidden: 'Esta página no tiene permiso para conectarse a la heladera en vivo.',
+    not_found: 'Esta heladera no existe, así que no hay actualizaciones en vivo.',
+  },
+  report: {
+    open: 'Reportar esta nota',
+    reported: 'Reportaste esta nota',
+    title: 'Reportar nota',
+    close: 'Cerrar',
+    question: '¿Reportar esta nota como inapropiada? Cuando suficientes personas la reportan, desaparece de la heladera.',
+    confirm: 'Reportar',
+    cancel: 'Cancelar',
+    sending: 'Enviando…',
+    registered: 'Gracias. Tu reporte quedó registrado.',
+    removed: 'Gracias. Esa nota ya no está en la heladera.',
+  },
   composer: {
     title: 'Nota nueva',
     minimize: 'Minimizar el panel de nota',

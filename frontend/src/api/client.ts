@@ -38,8 +38,9 @@ async function errorFrom(response: Response): Promise<ApiError> {
   } catch {
     // Not JSON: fall through to the generic code.
   }
-  // A proxy in front of the API answers an oversized body with a bare 413.
-  const code = response.status === 413 ? 'payload_too_large' : 'unknown'
+  // A proxy in front of the API answers an oversized body with a bare 413, and a rate limit with a bare 429 that
+  // still carries Retry-After.
+  const code = response.status === 413 ? 'payload_too_large' : response.status === 429 ? 'rate_limited' : 'unknown'
   return new ApiError(code, response.status, undefined, retryAfterHeader(response))
 }
 
@@ -54,14 +55,20 @@ async function get<T>(path: string): Promise<T> {
   return (await response.json()) as T
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+/** POST with a JSON body, or with none (reports take no body). */
+async function post<T>(path: string, body?: unknown): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
+    response = await fetch(
+      path,
+      body === undefined
+        ? { method: 'POST', headers: { Accept: 'application/json' } }
+        : {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          },
+    )
   } catch {
     throw new ApiError('network', 0)
   }
@@ -78,3 +85,7 @@ export const getCatalog = () => get<Catalog>('/api/catalog')
 
 export const postNote = (slug: string, note: NoteIn) =>
   post<Note>(`/api/fridges/${encodeURIComponent(slug)}/notes`, note)
+
+/** `hidden` is true when this report brought the note to the threshold and took it off the fridge. */
+export const postReport = (slug: string, noteId: string) =>
+  post<{ hidden: boolean }>(`/api/fridges/${encodeURIComponent(slug)}/notes/${encodeURIComponent(noteId)}/reports`)

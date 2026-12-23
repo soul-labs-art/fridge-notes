@@ -1,0 +1,177 @@
+/* Live fridge: notes leaving, ghost cursors, on-note actions, the report confirm. */
+
+/* ---- a note leaving: it falls off the fridge, or fades (hidden notes, and visitors who prefer reduced motion) ---- */
+
+@keyframes note-fall {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--r));
+  }
+
+  14% {
+    transform: translate(-50%, calc(-50% - 8px)) rotate(calc(var(--r) - 3deg));
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 900px)) rotate(calc(var(--r) + 28deg));
+  }
+}
+
+@keyframes note-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+.note--fall {
+  animation: note-fall 0.9s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+  pointer-events: none;
+}
+
+.note--fade {
+  animation: note-fade 0.5s ease forwards;
+  pointer-events: none;
+}
+
+/* A fade is not motion: reduced-motion visitors still get it, at its own pace (beats the blanket reduce rule). */
+@media (prefers-reduced-motion: reduce) {
+  .note--fade {
+    animation-duration: 0.5s !important;
+  }
+}
+
+/* ---- other visitors' pointers ---- */
+
+.ghosts {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.ghost {
+  position: absolute;
+  width: 22px;
+  height: 24px;
+  background: hsl(var(--hue) 75% 55%);
+  clip-path: polygon(0 0, 0 100%, 28% 76%, 48% 100%, 62% 92%, 42% 68%, 82% 68%);
+  opacity: 0.6;
+  transform: scale(var(--inv, 1));
+  transform-origin: 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ghost {
+    transition:
+      left 0.12s linear,
+      top 0.12s linear;
+  }
+}
+
+/* ---- on-note actions: only while revealed (hover, focus on or inside, touch tap) ---- */
+
+.note__actions {
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  height: 24px;
+}
+
+.note--shaped .note__actions {
+  top: 100%;
+  bottom: auto;
+  right: 6px;
+  margin-top: 8px;
+}
+
+.note__act {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 0;
+  box-shadow: none;
+  color: #5a4a30;
+}
+
+.note__act:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.9);
+  color: #8f1d1d;
+}
+
+.note__act:disabled {
+  color: #8f1d1d;
+  cursor: default;
+}
+
+/* The age sits at the bottom left; the actions own the bottom right (L29). */
+.note__foot {
+  justify-content: flex-start;
+}
+
+/* ---- the report confirm ---- */
+
+.rpt-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 28, 32, 0.45);
+}
+
+.rpt {
+  position: relative;
+  width: min(420px, calc(100vw - 40px));
+}
+
+.rpt__window {
+  padding: 3px;
+  color: #000;
+  font: 12px/1.3 var(--font-w98);
+}
+
+.rpt .title-bar {
+  height: 28px;
+  align-items: center;
+  padding: 2px 4px;
+}
+
+.rpt .title-bar-text h2 {
+  font: 700 13px/1 var(--font-w98);
+}
+
+.rpt__body {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+}
+
+.rpt__body p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.rpt__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.rpt__confirm {
+  background: #f2b3ae;
+}
+
+.rt-slip {
+  top: 130px;
+}

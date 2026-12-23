@@ -36,6 +36,10 @@ export const PAPER_SHAPES: Record<string, PaperShape> = {
   },
 }
 
+/** The silhouette of a paper shape key; undefined for square paper and for keys this client does not know. */
+export const paperShapeOf = (key: string): PaperShape | undefined =>
+  Object.hasOwn(PAPER_SHAPES, key) ? PAPER_SHAPES[key] : undefined
+
 /** Where text may sit on a paper shape: the silhouette's safe box, or the whole sheet with a small margin for square paper. */
 export function safeRect(paperShape: string): readonly [number, number, number, number] {
   return Object.hasOwn(PAPER_SHAPES, paperShape) ? PAPER_SHAPES[paperShape].safe : [0.03, 0.03, 0.97, 0.97]

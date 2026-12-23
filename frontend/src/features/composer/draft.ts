@@ -160,7 +160,8 @@ const round = (points: Stroke['points']) => points.map(([x, y]) => [round4(x), r
 
 /** The exact body the API accepts: catalog keys, normalised numbers, no extra keys. */
 export function buildNoteIn(draft: Draft, door: Door): NoteIn {
-  const body = draft.text.body.trim()
+  // The API refuses U+0000 in a body; a textarea can be made to hold one.
+  const body = draft.text.body.replaceAll('\u0000', '').trim()
   return {
     paper: draft.paper,
     paper_shape: draft.paperShape,

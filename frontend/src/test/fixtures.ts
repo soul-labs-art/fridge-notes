@@ -71,7 +71,7 @@ export const HOURS = HOUR
 export const DAYS = DAY
 
 /** A string body is sent as is (an empty gateway answer, say); anything else as JSON. */
-type Route = { status?: number; body: unknown }
+type Route = { status?: number; body: unknown; headers?: Record<string, string> }
 
 /** What the server answers to a posted NoteIn: the same note with the fields it adds. */
 export function created(body: NoteIn, id = 'posted-1'): Route {
@@ -94,6 +94,8 @@ export function mockApi(routes: {
   notes?: Route
   catalog?: Route
   post?: (body: NoteIn) => Route | Promise<Route>
+  /** Answer to POST .../notes/{id}/reports; default 202 {hidden: false}. */
+  report?: (id: string) => Route | Promise<Route>
 }) {
   const table: Record<string, Route> = {
     '/api/catalog': routes.catalog ?? { body: CATALOG },
@@ -105,12 +107,17 @@ export function mockApi(routes: {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input), 'http://localhost').pathname
     const posting = init?.method === 'POST' && path === '/api/fridges/global/notes'
-    const route = posting ? await (routes.post ?? created)(JSON.parse(String(init.body)) as NoteIn) : table[path]
+    const report = init?.method === 'POST' ? /^\/api\/fridges\/global\/notes\/([^/]+)\/reports$/.exec(path) : null
+    const route = report
+      ? await (routes.report ?? (() => ({ status: 202, body: { hidden: false } })))(report[1])
+      : posting
+        ? await (routes.post ?? created)(JSON.parse(String(init.body)) as NoteIn)
+        : table[path]
     if (!route) {
       return Response.json({ error: { code: 'note_not_found' } }, { status: 404 })
     }
-    const status = route.status ?? 200
-    return typeof route.body === 'string' ? new Response(route.body, { status }) : Response.json(route.body, { status })
+    const answer = { status: route.status ?? 200, headers: (route as Route).headers }
+    return typeof route.body === 'string' ? new Response(route.body, answer) : Response.json(route.body, answer)
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
@@ -119,9 +126,20 @@ export function mockApi(routes: {
 /** The JSON bodies the app POSTed, in order. */
 export function posted(fetchMock: ReturnType<typeof mockApi>): NoteIn[] {
   return fetchMock.mock.calls
-    .filter(([, init]) => init?.method === 'POST')
+    .filter(([url, init]) => init?.method === 'POST' && String(url).endsWith('/notes'))
     .map(([, init]) => JSON.parse(String(init?.body)) as NoteIn)
 }
+
+/** Ids of the notes the app reported, in order. */
+export function reported(fetchMock: ReturnType<typeof mockApi>): string[] {
+  return fetchMock.mock.calls
+    .filter(([, init]) => init?.method === 'POST')
+    .flatMap(([url]) => /\/notes\/([^/]+)\/reports$/.exec(String(url))?.slice(1) ?? [])
+}
+
+/** How many times the app read the notes of the fridge. */
+export const notesReads = (fetchMock: ReturnType<typeof mockApi>) =>
+  fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith('/notes') && !init?.method).length
 
 export function notesBody(notes: Note[]): NotesResponse {
   return { at: NOW.toISOString(), notes }

@@ -1,0 +1,391 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+
+import App from '../App'
+import type { Note } from '../api/types'
+import { DOOR } from '../features/fridge/view'
+import { useFridgeView } from '../store/fridgeView'
+import { HOURS, NOW, created, makeNote, mockApi, notesBody, notesReads } from '../test/fixtures'
+import { MockSocket, lastSocket } from '../test/mockSocket'
+import { retryDelay } from './socket'
+
+/** Renders the app, waits for its socket and plays the server's handshake. */
+async function connect(options: Parameters<typeof mockApi>[0] = {}) {
+  const fetchMock = mockApi(options)
+  const view = render(<App />)
+  await waitFor(() => expect(MockSocket.instances).toHaveLength(1))
+  const socket = lastSocket()
+  act(() => socket.open())
+  return { fetchMock, socket, view }
+}
+
+const receive = (socket: MockSocket, message: unknown) => act(() => socket.receive(message))
+const region = () => screen.getByRole('region', { name: /Whole fridge/ })
+const notesOnScreen = () => screen.queryAllByRole('article').map((n) => n.getAttribute('aria-label'))
+
+describe('connection', () => {
+  it('opens a same-origin socket to the global fridge', async () => {
+    mockApi({})
+    render(<App />)
+
+    await waitFor(() => expect(MockSocket.instances).toHaveLength(1))
+    expect(MockSocket.instances[0].url).toMatch(/^ws:\/\/localhost(:\d+)?\/ws\/fridges\/global$/)
+  })
+
+  it.each([1006, 1011, 1012, 1013, 4400])('reconnects after close code %s and reads the notes again', async (code) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const { fetchMock, socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS)]) } })
+    await screen.findByRole('article', { name: 'body a' })
+    expect(notesReads(fetchMock)).toBe(1)
+
+    act(() => socket.drop(code))
+    await waitFor(() => expect(MockSocket.instances).toHaveLength(2), { timeout: 2000 })
+    act(() => lastSocket().open())
+
+    await waitFor(() => expect(notesReads(fetchMock)).toBe(2))
+  })
+
+  it('does not read the notes again on the first connection', async () => {
+    const { fetchMock } = await connect()
+    await screen.findByText(/The fridge is empty/)
+
+    expect(notesReads(fetchMock)).toBe(1)
+  })
+
+  it('waits 0.5 s, doubling to a cap of 10 s, and jitters so clients do not retry in step', () => {
+    const random = vi.spyOn(Math, 'random')
+
+    random.mockReturnValue(1)
+    expect([0, 1, 2, 3, 4, 5, 6, 20].map(retryDelay)).toEqual([500, 1000, 2000, 4000, 8000, 10000, 10000, 10000])
+    random.mockReturnValue(0)
+    expect([0, 1, 5, 20].map(retryDelay)).toEqual([250, 500, 5000, 5000])
+  })
+
+  it.each([
+    [4404, 'en', 'This fridge does not exist, so there are no live updates.'],
+    [4403, 'en', 'This page is not allowed to connect to the live fridge.'],
+    [4404, 'es', 'Esta heladera no existe, así que no hay actualizaciones en vivo.'],
+    [4403, 'es', 'Esta página no tiene permiso para conectarse a la heladera en vivo.'],
+  ] as const)('stops for close code %s and says why (%s)', async (code, lang, message) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const { socket } = await connect()
+    fireEvent.click(screen.getByRole('button', { name: lang === 'es' ? 'Español' : 'English' }))
+
+    act(() => socket.drop(code))
+
+    expect((await screen.findByRole('alert')).textContent).toContain(message)
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(MockSocket.instances).toHaveLength(1)
+  })
+
+  it('closes its socket when the page goes away', async () => {
+    const { socket, view } = await connect()
+
+    view.unmount()
+
+    expect(socket.closedByClient).toBe(true)
+  })
+})
+
+describe('live notes', () => {
+  it('adds a pinned note once, however many times the event arrives', async () => {
+    const { socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS)]) } })
+    await screen.findByRole('article', { name: 'body a' })
+
+    receive(socket, { type: 'note.pinned', note: makeNote('live', 0, { x: 0.2 }) })
+    receive(socket, { type: 'note.pinned', note: makeNote('live', 0, { x: 0.2 }) })
+
+    expect(await screen.findByRole('article', { name: 'body live' })).toBeTruthy()
+    expect(notesOnScreen().sort()).toEqual(['body a', 'body live'])
+  })
+
+  it("does not duplicate the note this visitor just pinned when the server announces it too", async () => {
+    let posted: Note | undefined
+    const { socket } = await connect({
+      post: (body) => {
+        const route = created(body, 'mine')
+        posted = route.body as Note
+        return route
+      },
+    })
+    await screen.findByText(/The fridge is empty/)
+    fireEvent.click(screen.getByRole('button', { name: 'New note' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Note text' }), { target: { value: 'mía' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Pin it on the fridge' }))
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Note to pin' }), { key: 'Enter' })
+    await screen.findByRole('article', { name: 'mía' })
+
+    receive(socket, { type: 'note.pinned', note: posted })
+
+    expect(notesOnScreen()).toEqual(['mía'])
+  })
+
+  it('keeps one copy when the announcement beats the response of the visitor\'s own pin', async () => {
+    let release: () => void = () => {}
+    const { socket } = await connect({
+      post: (body) => new Promise((resolve) => (release = () => resolve(created(body, 'mine')))),
+    })
+    await screen.findByText(/The fridge is empty/)
+    fireEvent.click(screen.getByRole('button', { name: 'New note' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Note text' }), { target: { value: 'carrera' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Pin it on the fridge' }))
+    fireEvent.keyDown(screen.getByRole('group', { name: 'Note to pin' }), { key: 'Enter' })
+
+    receive(socket, { type: 'note.pinned', note: { ...makeNote('mine', 0), text: { body: 'carrera', x: 0.1, y: 0.1, color: 'black', font: 'caveat' } } })
+    await screen.findByRole('article', { name: 'carrera' })
+    await act(async () => release())
+
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Note to pin' })).toBeNull())
+    expect(notesOnScreen()).toEqual(['carrera'])
+  })
+
+  it('moves the capacity count with pins, falls and hides', async () => {
+    const { socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS), makeNote('b', HOURS, { x: 0.2 })]) } })
+    await screen.findByText('2 / 150 notes')
+
+    receive(socket, { type: 'note.pinned', note: makeNote('c', 0, { x: 0.3 }) })
+    expect(await screen.findByText('3 / 150 notes')).toBeTruthy()
+    receive(socket, { type: 'note.fallen', id: 'a', fell_at: NOW.toISOString(), reason: 'capacity' })
+    expect(await screen.findByText('2 / 150 notes')).toBeTruthy()
+    receive(socket, { type: 'note.hidden', id: 'b' })
+    expect(await screen.findByText('1 / 150 notes')).toBeTruthy()
+    receive(socket, { type: 'note.hidden', id: 'b' })
+    expect(screen.getByText('1 / 150 notes')).toBeTruthy()
+  })
+
+  it('lets a fallen note fall, then takes it off the fridge', async () => {
+    const { socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS), makeNote('b', HOURS, { x: 0.2 })]) } })
+    const a = await screen.findByRole('article', { name: 'body a' })
+
+    receive(socket, { type: 'note.fallen', id: 'a', fell_at: NOW.toISOString(), reason: 'capacity' })
+
+    expect(a.classList.contains('note--fall')).toBe(true)
+    expect(screen.getByRole('article', { name: 'body b' }).classList.contains('note--fall')).toBe(false)
+    fireEvent.animationEnd(a)
+    await waitFor(() => expect(notesOnScreen()).toEqual(['body b']))
+  })
+
+  it('removes a fallen note even if the animation never reports its end', async () => {
+    const { socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS)]) } })
+    await screen.findByRole('article', { name: 'body a' })
+
+    receive(socket, { type: 'note.fallen', id: 'a', fell_at: NOW.toISOString(), reason: 'capacity' })
+
+    await waitFor(() => expect(notesOnScreen()).toEqual([]), { timeout: 3000 })
+  })
+
+  it('fades instead of falling when the visitor prefers reduced motion', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))
+    const { socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS)]) } })
+    const a = await screen.findByRole('article', { name: 'body a' })
+
+    receive(socket, { type: 'note.fallen', id: 'a', fell_at: NOW.toISOString(), reason: 'capacity' })
+
+    expect(a.classList.contains('note--fade')).toBe(true)
+    expect(a.classList.contains('note--fall')).toBe(false)
+    fireEvent.animationEnd(a)
+    await waitFor(() => expect(notesOnScreen()).toEqual([]))
+  })
+
+  it('fades a hidden note away', async () => {
+    const { socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS), makeNote('b', HOURS, { x: 0.2 })]) } })
+    const a = await screen.findByRole('article', { name: 'body a' })
+
+    receive(socket, { type: 'note.hidden', id: 'a' })
+
+    expect(a.classList.contains('note--fade')).toBe(true)
+    fireEvent.animationEnd(a)
+    await waitFor(() => expect(notesOnScreen()).toEqual(['body b']))
+  })
+
+  it('makes a note fall when it reaches expires_at, and not before', async () => {
+    const soon = new Date(NOW.getTime() + 400).toISOString()
+    await connect({ notes: { body: notesBody([makeNote('a', HOURS, { expires_at: soon }), makeNote('b', HOURS, { x: 0.2 })]) } })
+    const a = await screen.findByRole('article', { name: 'body a' })
+
+    expect(document.querySelectorAll('.note--fall')).toHaveLength(0)
+    await waitFor(() => expect(a.classList.contains('note--fall')).toBe(true), { timeout: 2000 })
+    expect(screen.getByRole('article', { name: 'body b' }).classList.contains('note--fall')).toBe(false)
+    fireEvent.animationEnd(a)
+
+    await waitFor(() => expect(notesOnScreen()).toEqual(['body b']))
+  })
+
+  it('ignores events about notes it does not have, and messages it cannot read', async () => {
+    const { socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS)]) } })
+    await screen.findByRole('article', { name: 'body a' })
+
+    receive(socket, { type: 'note.fallen', id: 'nobody', fell_at: NOW.toISOString(), reason: 'capacity' })
+    receive(socket, { type: 'note.hidden', id: 'nobody' })
+    receive(socket, { type: 'note.pinned', note: { id: 7 } })
+    receive(socket, { type: 'something.new' })
+    receive(socket, 'this is not json')
+
+    expect(notesOnScreen()).toEqual(['body a'])
+    expect(document.querySelectorAll('.note--fall, .note--fade')).toHaveLength(0)
+  })
+
+  it('reads the notes again when an event arrives while they are still loading', async () => {
+    let server: Note[] = []
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const fetchMock = mockApi({})
+    const base = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/notes') && !init?.method) {
+        const snapshot = [...server]
+        await gate
+        return Response.json(notesBody(snapshot))
+      }
+      return base(input, init)
+    })
+    render(<App />)
+    await waitFor(() => expect(MockSocket.instances).toHaveLength(1))
+    act(() => lastSocket().open())
+
+    const early = makeNote('early', 0)
+    server = [early]
+    receive(lastSocket(), { type: 'note.pinned', note: early })
+    release()
+
+    expect(await screen.findByRole('article', { name: 'body early' })).toBeTruthy()
+  })
+})
+
+describe('presence', () => {
+  it.each([
+    ['en', 1, '1 person in the kitchen'],
+    ['en', 3, '3 people in the kitchen'],
+    ['es', 1, '1 persona en la cocina'],
+    ['es', 3, '3 personas en la cocina'],
+  ] as const)('shows the live count (%s, %s)', async (lang, count, text) => {
+    const { socket } = await connect()
+    fireEvent.click(screen.getByRole('button', { name: lang === 'es' ? 'Español' : 'English' }))
+
+    receive(socket, { type: 'presence', count })
+
+    expect(screen.getByText(text)).toBeTruthy()
+  })
+
+  it('shows a dash until the server says, and again once disconnected', async () => {
+    mockApi({})
+    render(<App />)
+    expect(screen.getByText('— people in the kitchen')).toBeTruthy()
+    await waitFor(() => expect(MockSocket.instances).toHaveLength(1))
+    const socket = lastSocket()
+    act(() => socket.open())
+    expect(screen.getByText('— people in the kitchen')).toBeTruthy()
+
+    receive(socket, { type: 'presence', count: 2 })
+    expect(screen.getByText('2 people in the kitchen')).toBeTruthy()
+    act(() => socket.drop(1006))
+
+    expect(screen.getByText('— people in the kitchen')).toBeTruthy()
+  })
+})
+
+describe('ghost cursors', () => {
+  const over = (nx: number, ny: number) => {
+    const { zoom, tx, ty } = useFridgeView.getState()
+    return { clientX: (DOOR.x + nx * DOOR.w) * zoom + tx, clientY: (DOOR.y + ny * DOOR.h) * zoom + ty }
+  }
+  const ghosts = () => Array.from(document.querySelectorAll<HTMLElement>('[data-ghost]'))
+
+  it('sends the pointer in fridge coordinates, at most 15 times a second, ending on the last position', async () => {
+    const { socket } = await connect()
+    await screen.findByText(/The fridge is empty/)
+
+    for (const [x, y] of [[0.5, 0.5], [0.52, 0.5], [0.54, 0.5], [0.56, 0.5], [0.6, 0.25]] as const) {
+      fireEvent.pointerMove(region(), { pointerId: 1, ...over(x, y) })
+    }
+
+    expect(socket.messages).toEqual([{ type: 'cursor', x: 0.5, y: 0.5 }])
+    await waitFor(() => expect(socket.messages).toHaveLength(2), { timeout: 1000 })
+    expect(socket.messages[1]).toEqual({ type: 'cursor', x: 0.6, y: 0.25 })
+    expect(ghosts()).toHaveLength(0)
+  })
+
+  it('follows zoom and pan', async () => {
+    const { socket } = await connect()
+    await screen.findByText(/The fridge is empty/)
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+
+    fireEvent.pointerMove(region(), { pointerId: 1, ...over(0.25, 0.75) })
+
+    expect(socket.messages).toEqual([{ type: 'cursor', x: 0.25, y: 0.75 }])
+  })
+
+  it('sends nothing while the pointer is off the fridge door, or the socket is not open', async () => {
+    mockApi({})
+    render(<App />)
+    await waitFor(() => expect(MockSocket.instances).toHaveLength(1))
+    const socket = lastSocket()
+    fireEvent.pointerMove(region(), { pointerId: 1, ...over(0.5, 0.5) })
+    expect(socket.sent).toHaveLength(0)
+
+    act(() => socket.open())
+    fireEvent.pointerMove(region(), { pointerId: 1, clientX: 5, clientY: 5 })
+    fireEvent.pointerMove(region(), { pointerId: 1, ...over(1.2, 0.5) })
+
+    expect(socket.sent).toHaveLength(0)
+  })
+
+  it('stops sending once the pointer leaves the fridge', async () => {
+    const { socket } = await connect()
+    await screen.findByText(/The fridge is empty/)
+
+    fireEvent.pointerMove(region(), { pointerId: 1, ...over(0.5, 0.5) })
+    fireEvent.pointerMove(region(), { pointerId: 1, ...over(0.7, 0.7) })
+    fireEvent.pointerLeave(region())
+    await new Promise((resolve) => setTimeout(resolve, 200))
+
+    expect(socket.messages).toHaveLength(1)
+  })
+
+  it("draws other visitors' cursors in fridge space, moves them and forgets them after about three seconds", async () => {
+    const realNow = performance.now.bind(performance)
+    let skew = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow() + skew)
+    const { socket } = await connect()
+    await screen.findByText(/The fridge is empty/)
+
+    receive(socket, { type: 'cursors', cursors: [{ id: 'aaaa', x: 0.25, y: 0.5 }, { id: 'bbbb', x: 0.8, y: 0.1 }] })
+    expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['aaaa', 'bbbb'])
+    expect(ghosts()[0].style.left).toBe('25%')
+    expect(ghosts()[0].style.top).toBe('50%')
+    expect(ghosts()[0].closest('[aria-hidden="true"]')).toBeTruthy()
+
+    skew = 2000
+    receive(socket, { type: 'cursors', cursors: [{ id: 'aaaa', x: 0.3, y: 0.55 }] })
+    expect(ghosts().find((g) => g.dataset.ghost === 'aaaa')!.style.left).toBe('30%')
+    skew = 3500
+    await waitFor(() => expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['aaaa']), { timeout: 2000 })
+    skew = 5600
+    await waitFor(() => expect(ghosts()).toHaveLength(0), { timeout: 2000 })
+  })
+
+  it('ignores cursor entries that are not valid positions, and clears them on disconnect', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const { socket } = await connect()
+    await screen.findByText(/The fridge is empty/)
+
+    receive(socket, { type: 'cursors', cursors: [{ id: 'ok', x: 0.5, y: 0.5 }, { id: 'bad', x: 2, y: 0.5 }, { id: 'worse', x: 'a', y: 0 }, { x: 0.1, y: 0.1 }] })
+    expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['ok'])
+    act(() => socket.drop(1006))
+
+    expect(ghosts()).toHaveLength(0)
+  })
+})
+
+describe('stays quiet on the fridge', () => {
+  it('shows no hint of which note is going to fall', async () => {
+    const { socket } = await connect({ notes: { body: notesBody([makeNote('a', 6.9 * 24 * HOURS)]) } })
+    const a = await screen.findByRole('article', { name: 'body a' })
+
+    receive(socket, { type: 'presence', count: 4 })
+
+    expect(within(a).queryAllByRole('button')).toHaveLength(0)
+    expect(document.querySelectorAll('.note--fall, .note--fade')).toHaveLength(0)
+    expect(screen.queryByText(/fall/i)).toBeNull()
+  })
+})

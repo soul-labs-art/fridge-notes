@@ -1,17 +1,35 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { useCatalog, useFridge, useNotes } from '../../api/queries'
 import { useNow } from '../../hooks/useNow'
 import { errorMessage } from '../../i18n'
+import { createCursorSender, sendCursor } from '../../realtime/cursors'
+import { finishLeaving, leave } from '../../realtime/notes'
 import { useFridgeView } from '../../store/fridgeView'
-import { isExpired } from './ageing'
+import { useRealtime } from '../../store/realtime'
+import { capture } from '../composer/canvas'
 import { Placement } from '../composer/Placement'
+import { isExpired } from './ageing'
 import { DoorScraps } from './DoorScraps'
+import { GhostCursors } from './GhostCursors'
 import { NOTE_SCALE } from './geometry'
 import { NoteView } from './NoteView'
 import { buildPalette } from './palette'
 import { DOOR, PAN_STEP, PAN_STEP_FAST, ZOOM_STEP, hoverScale } from './view'
+
+/** setTimeout cannot wait longer than this (a signed 32-bit number of milliseconds). */
+const MAX_TIMER_MS = 2 ** 31 - 1
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 type Point = { x: number; y: number }
@@ -70,13 +88,40 @@ export function FridgeViewport() {
     return () => el.removeEventListener('wheel', onWheel)
   }, [])
 
+  const queryClient = useQueryClient()
+  const leaving = useRealtime((s) => s.leaving)
+
+  // A note that is leaving stays until its animation ends, even if its time is up meanwhile.
   const notes = useMemo(
     () =>
       (notesQuery.data?.notes ?? [])
-        .filter((note) => !isExpired(note, now))
+        .filter((note) => leaving[note.id] || !isExpired(note, now))
         .sort((a, b) => a.z - b.z),
-    [notesQuery.data, now],
+    [notesQuery.data, now, leaving],
   )
+
+  // Every note falls when its own time is up (L34): the clients schedule it, the server never announces it.
+  useEffect(() => {
+    const timers = (notesQuery.data?.notes ?? []).flatMap((note) => {
+      const wait = Date.parse(note.expires_at) - Date.now()
+      return wait > 0 && wait < MAX_TIMER_MS ? [setTimeout(() => leave(queryClient, note.id, 'fall'), wait)] : []
+    })
+    return () => timers.forEach(clearTimeout)
+  }, [notesQuery.data, queryClient])
+
+  const gone = useCallback((id: string) => finishLeaving(queryClient, id), [queryClient])
+
+  // Where the pointer is on the fridge door, 0-1, for the other visitors' ghost cursors. Off the door: nothing.
+  const cursor = useMemo(() => createCursorSender((x, y) => void sendCursor(x, y)), [])
+  useEffect(() => () => cursor.stop(), [cursor])
+  const trackCursor = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    const { zoom, tx, ty } = useFridgeView.getState()
+    const x = ((event.clientX - box.left - tx) / zoom - DOOR.x) / DOOR.w
+    const y = ((event.clientY - box.top - ty) / zoom - DOOR.y) / DOOR.h
+    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) cursor.move(Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000)
+    else cursor.stop()
+  }
 
   const error = notesQuery.error ?? fridgeQuery.error
   // Notes wait for the catalog so they never flash in the fallback colours; a failed catalog just keeps them.
@@ -119,10 +164,11 @@ export function FridgeViewport() {
       const [a, b] = [...g.pointers.values()]
       g.pinch = { distance: distance(a, b), zoom: useFridgeView.getState().zoom }
     }
-    event.currentTarget.setPointerCapture?.(event.pointerId)
+    capture(event.currentTarget, event.pointerId)
   }
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    trackCursor(event)
     const g = gesture.current
     if (!g.pointers.has(event.pointerId)) return
     g.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -151,7 +197,8 @@ export function FridgeViewport() {
     else ref.current?.classList.remove('fv--panning')
   }
 
-  const style: Vars = { '--hs': hoverScale(zoom).toFixed(2) }
+  // --inv keeps things that must stay readable (ghost cursors) at their screen size whatever the zoom.
+  const style: Vars = { '--hs': hoverScale(zoom).toFixed(2), '--inv': (1 / zoom).toFixed(3) }
 
   return (
     <div
@@ -167,6 +214,7 @@ export function FridgeViewport() {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
+      onPointerLeave={() => cursor.stop()}
       onScroll={(event) => {
         // Focusing an off-screen note makes the browser scroll this clipped box; the store pans instead.
         event.currentTarget.scrollLeft = 0
@@ -217,8 +265,19 @@ export function FridgeViewport() {
           </h2>
           <DoorScraps />
           {!catalogQuery.isPending &&
-            notes.map((note, rank) => <NoteView key={note.id} note={note} rank={rank} now={now} palette={palette} />)}
+            notes.map((note, rank) => (
+              <NoteView
+                key={note.id}
+                note={note}
+                rank={rank}
+                now={now}
+                palette={palette}
+                leaving={leaving[note.id]}
+                onGone={gone}
+              />
+            ))}
           <Placement rank={notes.length} now={now} palette={palette} />
+          <GhostCursors />
         </section>
       </div>
       {loading && (

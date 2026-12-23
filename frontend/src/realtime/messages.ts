@@ -1,0 +1,70 @@
+import type { Note } from '../api/types'
+
+export interface GhostCursor {
+  id: string
+  x: number
+  y: number
+}
+
+/** What the server sends over `/ws/fridges/{slug}` (README, Realtime). */
+export type ServerMessage =
+  | { type: 'presence'; count: number }
+  | { type: 'note.pinned'; note: Note }
+  | { type: 'note.fallen'; id: string }
+  | { type: 'note.hidden'; id: string }
+  | { type: 'cursors'; cursors: GhostCursor[] }
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+const isUnit = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1
+
+/** Enough of a note for the fridge to draw it without crashing; the server owns the rest. */
+function isNote(v: unknown): v is Note {
+  if (!isRecord(v) || typeof v.id !== 'string') return false
+  const drawing = v.drawing
+  return (
+    typeof v.paper === 'string' &&
+    typeof v.paper_shape === 'string' &&
+    typeof v.x === 'number' &&
+    typeof v.y === 'number' &&
+    typeof v.rotation === 'number' &&
+    typeof v.created_at === 'string' &&
+    typeof v.expires_at === 'string' &&
+    Array.isArray(v.stickers) &&
+    isRecord(drawing) &&
+    Array.isArray(drawing.strokes) &&
+    Array.isArray(drawing.shapes)
+  )
+}
+
+/** The message a frame carries, or null when it is not JSON, not a known type, or malformed. */
+export function parseMessage(data: unknown): ServerMessage | null {
+  let value: unknown
+  try {
+    value = typeof data === 'string' ? JSON.parse(data) : null
+  } catch {
+    return null
+  }
+  if (!isRecord(value)) return null
+  switch (value.type) {
+    case 'presence':
+      return typeof value.count === 'number' && Number.isFinite(value.count) && value.count >= 0
+        ? { type: 'presence', count: Math.floor(value.count) }
+        : null
+    case 'note.pinned':
+      return isNote(value.note) ? { type: 'note.pinned', note: value.note } : null
+    case 'note.fallen':
+    case 'note.hidden':
+      return typeof value.id === 'string' ? { type: value.type, id: value.id } : null
+    case 'cursors':
+      return Array.isArray(value.cursors)
+        ? {
+            type: 'cursors',
+            cursors: value.cursors.flatMap((c: unknown) =>
+              isRecord(c) && typeof c.id === 'string' && isUnit(c.x) && isUnit(c.y) ? [{ id: c.id, x: c.x, y: c.y }] : [],
+            ),
+          }
+        : null
+    default:
+      return null
+  }
+}

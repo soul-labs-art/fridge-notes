@@ -10,11 +10,15 @@ import { Composer } from '../composer/Composer'
 import { PinStatus } from '../composer/PinStatus'
 import { PlacementBar } from '../composer/Placement'
 import { RateLimitTimer } from '../composer/SubmitError'
+import { useFridgeRealtime } from '../../realtime/useFridgeRealtime'
+import { ReportDialog, ReportNotice } from '../report/ReportDialog'
 import { FridgeViewport } from './FridgeViewport'
+import { RealtimeStatus } from './RealtimeStatus'
 
-/** Read-only fridge page laid out like the approved collage (design/fridge-notes/05-collage.html). */
+/** Fridge page, live, laid out like the approved collage (design/fridge-notes/05-collage.html). */
 export function FridgePage() {
   const { t } = useTranslation()
+  useFridgeRealtime()
   return (
     <div className="stage">
       <a className="skip" href="#fridge">
@@ -31,7 +35,10 @@ export function FridgePage() {
         <Credits />
         <PinStatus />
         <RateLimitTimer />
+        <RealtimeStatus />
+        <ReportNotice />
       </main>
+      <ReportDialog />
       <BrandPlate />
       <Taskbar />
     </div>

@@ -40,7 +40,27 @@ const en: Messages = {
     today: 'today',
     bench: 'Made with love from an internet bench',
   },
-  presence: '— people in the kitchen',
+  presence: {
+    none: '— people in the kitchen',
+    count_one: '{{count}} person in the kitchen',
+    count_other: '{{count}} people in the kitchen',
+  },
+  realtime: {
+    forbidden: 'This page is not allowed to connect to the live fridge.',
+    not_found: 'This fridge does not exist, so there are no live updates.',
+  },
+  report: {
+    open: 'Report this note',
+    reported: 'You reported this note',
+    title: 'Report note',
+    close: 'Close',
+    question: 'Report this note as inappropriate? When enough people report it, it disappears from the fridge.',
+    confirm: 'Report',
+    cancel: 'Cancel',
+    sending: 'Sending…',
+    registered: 'Thanks. Your report was registered.',
+    removed: 'Thanks. That note is no longer on the fridge.',
+  },
   composer: {
     title: 'New note',
     minimize: 'Minimize the note panel',

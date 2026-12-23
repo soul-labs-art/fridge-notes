@@ -17,6 +17,7 @@ import './styles/base.css'
 import './styles/collage.css'
 import './styles/chrome.css'
 import './styles/composer.css'
+import './styles/realtime.css'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(
