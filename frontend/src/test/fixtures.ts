@@ -114,6 +114,8 @@ export function mockApi(routes: {
   calendar?: (month: string) => Route | Promise<Route>
   /** Answer to GET .../visitors?at=<ISO> (null for the live total). Unanswered: 404. */
   visitors?: (at: string | null) => Route | Promise<Route>
+  /** Answer to GET .../share/view?at=<ISO> or ?note=<id>: the notes a share card draws. Unanswered: 404. */
+  shareView?: (query: URLSearchParams) => Route | Promise<Route>
 }) {
   const table: Record<string, Route> = {
     '/api/catalog': routes.catalog ?? { body: CATALOG },
@@ -136,7 +138,9 @@ export function mockApi(routes: {
           ? await routes.notesAt?.(url.searchParams.get('at')!)
           : get && path === '/api/fridges/global/calendar'
             ? await (routes.calendar ?? calendarFor)(url.searchParams.get('month') ?? '')
-            : get && path === '/api/fridges/global/visitors'
+            : get && path === '/api/fridges/global/share/view'
+              ? await routes.shareView?.(url.searchParams)
+              : get && path === '/api/fridges/global/visitors'
               ? await routes.visitors?.(url.searchParams.get('at'))
               : table[path]
     if (!route) {

@@ -22,6 +22,41 @@ router = APIRouter(
 
 FORMAT_SIZE = {"story": (1080, 1920), "square": (1080, 1080), "wide": (1200, 630)}
 Format = Literal["story", "square", "wide"]
+SHARE_TEXT = {
+    "es": (
+        "Una nota en la heladera · fridge-notes",
+        "Un momento en la heladera · fridge-notes",
+        "Hecho con amor desde un banco del internet",
+    ),
+    "en": (
+        "A note on the fridge · fridge-notes",
+        "A moment on the fridge · fridge-notes",
+        "Made with love from an internet bench",
+    ),
+}
+
+
+def share_language(lang: str | None, accept_language: str = "") -> str:
+    if lang is not None and lang.lower() in SHARE_TEXT:
+        return lang.lower()
+    preferred = "es"
+    best = 0.0
+    for value in accept_language.split(","):
+        tag, *parameters = value.lower().split(";")
+        locale = tag.strip().split("-", 1)[0]
+        if locale not in SHARE_TEXT:
+            continue
+        try:
+            weight = float(
+                next(
+                    (part.strip()[2:] for part in parameters if part.strip().startswith("q=")), "1"
+                )
+            )
+        except ValueError:
+            continue
+        if best < weight <= 1:
+            preferred, best = locale, weight
+    return preferred
 
 
 def get_share(uow_factory: dependencies.UowFactory) -> GetShare:
@@ -60,7 +95,9 @@ async def get_view(
 ) -> NotesOut:
     view = await read(use_case, slug, *target(at, note))
     response.headers["Cache-Control"] = "no-store"
-    return NotesOut(at=view.at, notes=[NoteOut.from_note(item) for item in view.notes])
+    return NotesOut(
+        at=view.at, notes=[NoteOut.from_note(item, view.likes.get(item.id)) for item in view.notes]
+    )
 
 
 class Metadata(BaseModel):
@@ -80,15 +117,18 @@ async def get_metadata(
     use_case: UseCase,
     at: Annotated[str | None, Query()] = None,
     note: Annotated[UUID | None, Query()] = None,
+    lang: Annotated[str | None, Query()] = None,
 ) -> Metadata:
     view = await read(use_case, slug, *target(at, note))
     origin = request.app.state.public_origin
     query = {"note": str(note)} if note is not None else {"at": view.at.isoformat()}
     link = f"/n/{note}" if note is not None else "/?" + urlencode(query)
+    language = share_language(lang, request.headers.get("accept-language", ""))
+    note_title, fridge_title, description = SHARE_TEXT[language]
     response.headers["Cache-Control"] = "no-store"
     return Metadata(
-        title="A note from the fridge" if note is not None else "A moment on the fridge",
-        description="fridge-notes · Made with love from an internet bench",
+        title=note_title if note is not None else fridge_title,
+        description=description,
         url=origin + link,
         image=f"{origin}/api/fridges/{slug}/share/image?" + urlencode({**query, "format": "wide"}),
         width=FORMAT_SIZE["wide"][0],
@@ -106,17 +146,26 @@ async def get_image(
     format: Format = "wide",
     at: Annotated[str | None, Query()] = None,
     note: Annotated[UUID | None, Query()] = None,
+    lang: Annotated[str | None, Query()] = None,
 ) -> Response:
     instant, note_id = target(at, note)
 
-    async def ids() -> tuple[UUID, ...]:
+    async def contents() -> tuple[tuple[UUID, int], ...]:
         view = await read(use_case, slug, instant, note_id)
-        return tuple(item.id for item in view.notes)
+        return tuple(
+            (item.id, view.likes[item.id].count if item.id in view.likes else 0)
+            for item in view.notes
+        )
 
     query = {"note": str(note_id)} if note_id else {"at": instant.isoformat() if instant else ""}
-    path = urlencode({"slug": slug, "format": format, **query})
+    language = share_language(lang, request.headers.get("accept-language", ""))
+    path = urlencode({"slug": slug, "format": format, "lang": language, **query})
+    # The age shown on a single note can change even with the same content and hearts.
+    max_age = 60 if note_id is not None else float("inf")
     try:
-        png = await request.app.state.share_images.image(path, identity.hash(client_ip), ids)
+        png = await request.app.state.share_images.image(
+            path, identity.hash(client_ip), contents, max_age=max_age
+        )
     except RendererUnavailable:
         raise ApiError(503, "share_unavailable") from None
     return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})

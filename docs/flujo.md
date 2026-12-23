@@ -1,0 +1,64 @@
+# Cómo funciona fridge-notes
+
+La nevera `global` es un espacio común. Entras sin cuenta, ves la puerta que comparten las demás personas y puedes pegar una nota anónima. Una vez pegada queda disponible para leer, compartir, reaccionar y reportar.
+
+## De la cocina a la puerta
+
+1. **Entrar.** React carga el catálogo, la configuración de la nevera y las notas visibles. El WebSocket recibe la presencia, los cursores y los cambios de la puerta. Un visitante suma como máximo una visita por día UTC. El contador en presente muestra el total acumulado.
+2. **Crear.** El borrador vive en la memoria del navegador. Puedes elegir papel y tinta, mover y girar hasta seis cuadros de texto y dibujar encima. El catálogo ofrece 150 stickers en ocho grupos y 18 figuras. Los trazos nuevos filtran el movimiento del puntero mientras dibujas y reducen puntos redundantes al guardar. Al minimizar el editor y volver a abrirlo, recuperas el borrador de esa sesión.
+3. **Colocar.** «Pegar en la heladera» lleva la nota a la puerta. Arrástrala donde quieras, gírala con el tirador y confirma con «Pegar aquí» o Enter. Escape vuelve al editor. La API valida el contenido, asigna el orden y guarda la nota en una transacción. Si se supera la capacidad, retira la nota más antigua. La nevera global admite 150 notas visibles y cada una dura siete días.
+4. **Leer y reaccionar.** Al pasar el puntero, enfocar con el teclado o tocar una nota, aparecen las acciones disponibles. Un corazón se puede poner y retirar. Reportar añade un reporte por visitante. Cuando se alcanza el umbral de moderación, la nota se oculta. La tinta pierde intensidad y el papel se inclina al envejecer. La nota cae al vencer o salir por capacidad.
+5. **Viajar.** El reloj abre el calendario sobre el editor si estás escribiendo. Puedes consultar el calendario y cerrarlo conservando abierto el borrador. Elige un día o una semana para ver lo que estaba visible al cierre de ese periodo en UTC. Un enlace compartido abre su instante exacto. La nota, su antigüedad, sus corazones y las visitas se calculan para ese momento. Las notas ocultadas por moderación se excluyen también del historial. «Volver a hoy» devuelve la puerta en vivo.
+6. **Compartir.** Compartir la nevera fija un instante en `/?at=<ISO>`. Compartir una nota crea un enlace `/n/<id>`. Puedes copiarlo, descargar un PNG o enviar la imagen desde la hoja de compartir del sistema, cuando esté disponible. Las tarjetas se renderizan en Chromium en historia de 1080×1920, cuadrado de 1080×1080 u horizontal de 1200×630. Vite adjunta Open Graph al HTML del enlace. Para que una red social pueda obtenerlo, `PUBLIC_ORIGIN` debe ser accesible desde esa red.
+
+## HTTP y WebSocket
+
+Las rutas de la nevera tienen el prefijo `/api/fridges/{slug}`.
+
+| Petición | Datos y respuesta |
+| --- | --- |
+| `GET /api/catalog` | Colores, fuentes, formas de papel, figuras, stickers, grupos de stickers y límites. |
+| `GET /api/fridges/{slug}` | `slug`, `name`, `capacity`, `note_ttl_seconds` y `visible_count`. |
+| `GET /notes` | Acepta `at` como fecha ISO con zona horaria. Devuelve `{at, notes}`. Sin fecha devuelve el presente. |
+| `POST /notes` | Recibe el cuerpo descrito abajo. Devuelve `201` con la nota, su ID, su orden, las fechas de creación y vencimiento, y `like_count` y `liked`. |
+| `PUT /notes/{id}/like` y `DELETE /notes/{id}/like` | Devuelven `{like_count, liked}`. Repetir la misma operación conserva el mismo estado. |
+| `POST /notes/{id}/reports` | Solicitud sin cuerpo. Devuelve `202` con `{hidden}`. |
+| `GET /calendar?month=YYYY-MM` | Devuelve `{days: [{date, note_count, visitors}]}`. |
+| `GET /visitors` | Devuelve `{date, count}`. `at` pide el total hasta un instante y `date` el total de un día. Sin filtros devuelve el acumulado actual. |
+| `GET /share/instant` | Devuelve `{at}` con la hora UTC del servidor. |
+| `GET /share/view` | Con `at` o `note`, devuelve `{at, notes}` para la tarjeta. Para una nota individual incluye el recuento actual de corazones. |
+| `GET /share/metadata` | Con `at` o `note`, devuelve `title`, `description`, `url`, `image`, `width` y `height`. Acepta `lang=es` o `lang=en` y la cabecera `Accept-Language`. |
+| `GET /share/image` | Con `at` o `note`, devuelve `image/png`. Acepta `format=story|square|wide` y el idioma. |
+
+Al publicar, el cuerpo de la nota tiene estos campos.
+
+```json
+{
+  "paper": "yellow",
+  "paper_shape": "square",
+  "x": 0.42,
+  "y": 0.61,
+  "rotation": -6,
+  "texts": [{"body": "Hay café", "x": 0.12, "y": 0.15, "rotation": 10, "color": "black", "font": "caveat"}],
+  "drawing": {"strokes": [], "shapes": []},
+  "stickers": [{"id": "2615", "x": 0.65, "y": 0.64, "rotation": 0, "scale": 1}]
+}
+```
+
+Las coordenadas de la puerta y de la nota van de 0 a 1. El giro de la nota al pegarla va de −12° a 12°, y el de cada cuadro de texto de −180° a 180°. Los seis cuadros comparten 280 caracteres. Las notas pueden incluir hasta doce stickers. Cada trazo contiene sus puntos, su color y el grosor opcional. Cada figura contiene tipo, posición, tamaño, rotación y color. Una nota puede contener cualquiera de esas capas. Si falta contenido o hay un valor inválido, la API devuelve `422` con el campo afectado. La migración `0007` conservó el texto de las notas guardadas convirtiéndolo en el primer cuadro.
+
+El cliente abre `/ws/fridges/{slug}` y puede enviar `{type: "cursor", x, y}`. El servidor transmite `presence`, `cursors`, `visitors`, `note.pinned`, `note.fallen`, `note.hidden` y `note.likes`. PostgreSQL distribuye los eventos de notas y visitas entre procesos.
+
+## PostgreSQL y retención
+
+- `fridges` guarda los parámetros de la nevera. `notes` guarda las capas editables en JSONB, el papel, la posición, la rotación, el orden, el estado y las fechas. La base conserva las notas para que se puedan consultar en el pasado.
+- `note_likes` guarda los intervalos activos de las reacciones. `note_reports` registra reportes por visitante. Los identificadores seudónimos de autores y reacciones se borran al vencer el plazo configurado. Los reportes antiguos se eliminan conservando el recuento y el estado de la nota.
+- `fridge_visits` deduplica por visitante y día UTC. `fridge_visitor_totals`, `fridge_visit_lifetime_totals` y `fridge_visit_times` guardan los totales diarios, el acumulado y la secuencia anónima de visitas. El plazo predeterminado para borrar los identificadores de visitantes es de 30 días. Los totales persisten.
+- El borrador es local a la sesión. La presencia, los cursores y la caché acotada de imágenes se mantienen en memoria. Cada tarjeta se vuelve a validar contra las notas públicas y sus recuentos antes de servirla.
+
+## Créditos
+
+- OpenMoji aporta los stickers SVG originales. Su licencia Creative Commons BY-SA 4.0 permite compartirlos y adaptarlos con atribución. Si distribuyes una adaptación, debe conservar una licencia compatible. En las tarjetas con stickers la atribución se incluye en los metadatos del PNG y la imagen visible queda libre de texto de licencias. [Créditos de stickers](../frontend/public/stickers/CREDITS.md) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es)
+- Oreo Doodle Icons aporta los trazados vectoriales de las figuras. Pixelarticons aporta iconos de la interfaz y 98.css aporta los controles con estilo clásico. Los tres están bajo MIT. [Oreo Doodle Icons](https://github.com/oreo-design/doodle-icons) · [Pixelarticons](https://github.com/halfmage/pixelarticons) · [98.css](https://github.com/jdan/98.css)
+- `perfect-freehand` convierte los puntos en un contorno. Las fuentes manuscritas se sirven de forma local bajo SIL OFL 1.1. [perfect-freehand](https://github.com/steveruizok/perfect-freehand) · [Open Font License](https://openfontlicense.org/)
+- El collage usa una foto de nevera acreditada como CC0 y fotos de cocina y papel kraft bajo la licencia de Pexels. [Autores y fuentes](../frontend/public/collage/CREDITS.md)

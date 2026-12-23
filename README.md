@@ -3,6 +3,8 @@
 A communal fridge of anonymous notes: anyone can walk in and pin a note, no account needed.
 Backend: FastAPI + SQLAlchemy (async) + PostgreSQL. Frontend: React + TypeScript (Vite).
 
+[Guía de funcionamiento, contratos y créditos en español](docs/flujo.md)
+
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) with Docker Compose v2
@@ -15,7 +17,6 @@ Backend: FastAPI + SQLAlchemy (async) + PostgreSQL. Frontend: React + TypeScript
 ```bash
 cp env.example .env       # then replace every placeholder (IP_HASH_SECRET, POSTGRES_PASSWORD)
 docker compose up --build -d --wait
-docker compose exec api alembic upgrade head
 ```
 
 | Service | URL / port                              |
@@ -25,8 +26,8 @@ docker compose exec api alembic upgrade head
 | db      | `localhost:5433` (container port 5432)  |
 | renderer | internal Chromium service for share cards |
 
-The api reports healthy once it answers `/health`; check with `docker compose ps` and wait for
-`healthy` before calling it. The api is not published on a host port because it trusts the Vite dev
+The API runs `alembic upgrade head` at startup and reports healthy once it answers `/health`. Check with
+`docker compose ps` and wait for `healthy` before calling it. The API is not published on a host port because it trusts the Vite dev
 proxy's `X-Forwarded-For` hop: call it through `http://localhost:5173/api/...` or with
 `docker compose exec api ...`.
 
@@ -333,7 +334,6 @@ posting. Use it only with the Playwright stack, which remains on loopback.
 
 ```bash
 docker compose -p fridge-notes-e2e -f docker-compose.yml -f compose.e2e.yml up --build -d --wait
-docker compose -p fridge-notes-e2e -f docker-compose.yml -f compose.e2e.yml exec api alembic upgrade head
 cd frontend
 npx playwright install chromium
 npm run test:e2e

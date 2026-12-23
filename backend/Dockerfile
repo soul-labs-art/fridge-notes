@@ -31,7 +31,7 @@ COPY --from=deps-dev /opt/venv /opt/venv
 COPY --chown=app:app . .
 USER app
 EXPOSE 8000
-CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers", "--ws-max-size", "1024", "--reload"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --no-proxy-headers --ws-max-size 1024 --reload"]
 
 # Production image (default target): no dev tooling, no reload.
 FROM runtime-base AS runtime
@@ -41,4 +41,4 @@ COPY --chown=app:app alembic ./alembic
 COPY --chown=app:app alembic.ini ./
 USER app
 EXPOSE 8000
-CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers", "--ws-max-size", "1024"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --no-proxy-headers --ws-max-size 1024"]

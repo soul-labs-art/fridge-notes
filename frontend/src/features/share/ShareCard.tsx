@@ -3,27 +3,84 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { getShareView } from '../../api/client'
-import { useCatalog } from '../../api/queries'
-import type { NotesResponse } from '../../api/types'
+import { useCatalog, useVisitors } from '../../api/queries'
+import type { Note, NotesResponse } from '../../api/types'
 import { BenchIcon } from '../../components/pixelIcons'
 import { DoorScraps } from '../fridge/DoorScraps'
 import { FridgeBackdrop } from '../fridge/FridgeBackdrop'
+import { ageLabel } from '../fridge/ageing'
 import { CANVAS } from '../fridge/drawing'
+import { fontFor } from '../fridge/fonts'
 import { NOTE_SCALE } from '../fridge/geometry'
 import { NoteView } from '../fridge/NoteView'
-import { buildPalette, type Palette } from '../fridge/palette'
+import { buildPalette, paperHex, type Palette } from '../fridge/palette'
 import { DOOR, WORLD } from '../fridge/view'
 import { shareQuery, type ShareFormat, type ShareTarget } from './share'
 
 interface Props {
   target: ShareTarget
-  format: ShareFormat
+  /** Chosen by the renderer; a link opened in a browser fits the window. */
+  format?: ShareFormat
   slug?: string
   render?: boolean
+  publicHost?: string
 }
 
-export function ShareCard({ target, format, slug = 'global', render }: Props) {
+/** Pictures the card paints with CSS: they must be decoded before it is photographed. */
+const CARD_IMAGES = ['/collage/kitchen.jpg', '/collage/fridge.jpg', '/collage/kraft.jpg']
+/** A card older than this is a memory: the fridge is shown in sepia, as on the canvas. */
+const MEMORY_AFTER_MS = 10 * 60_000
+
+const fitWindow = (): ShareFormat => {
+  const ratio = window.innerWidth / window.innerHeight
+  return ratio < 0.8 ? 'story' : ratio < 1.25 ? 'square' : 'wide'
+}
+
+const nextFrame = () =>
+  new Promise<void>((resolve) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => resolve()) : setTimeout(resolve, 16)))
+
+const decoded = (image: HTMLImageElement) => (typeof image.decode === 'function' ? image.decode() : Promise.resolve()).catch(() => undefined)
+
+/**
+ * True once the card can be photographed: the data is in and laid out, the fonts the notes use are loaded and every
+ * image, `<img>` or CSS background, has decoded. The renderer waits for it (`data-ready`).
+ */
+function useReady(root: React.RefObject<HTMLElement | null>, enabled: boolean, notes: Note[] | undefined) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    if (!enabled || !root.current) return
+    const card = root.current
+    let cancelled = false
+    void (async () => {
+      // Let the browser lay the card out: that is what asks for the fonts.
+      await nextFrame()
+      await nextFrame()
+      const fonts = typeof document !== 'undefined' ? document.fonts : undefined
+      const used = new Set((notes ?? []).flatMap((note) => note.texts.map((text) => text.font)))
+      await Promise.all([...used].map((slug) => fonts?.load(`24px ${fontFor(slug).fontFamily}`).catch(() => undefined)))
+      await fonts?.ready
+      const css = CARD_IMAGES.map((url) => {
+        const image = new Image()
+        image.src = url
+        return decoded(image)
+      })
+      await Promise.all([...css, ...[...card.querySelectorAll('img')].map(decoded)])
+      await fonts?.ready
+      if (!cancelled) setReady(true)
+    })()
+    return () => {
+      cancelled = true
+      setReady(false)
+    }
+  }, [root, enabled, notes])
+  return ready
+}
+
+export function ShareCard({ target, format, slug = 'global', render, publicHost }: Props) {
   const { t, i18n } = useTranslation()
+  const [chosen] = useState(() => format ?? fitWindow())
+  const root = useRef<HTMLElement>(null)
+  const [laidOut, setLaidOut] = useState(false)
   const catalog = useCatalog()
   const query = new URLSearchParams(shareQuery(target))
   const snapshot = useQuery({
@@ -31,69 +88,141 @@ export function ShareCard({ target, format, slug = 'global', render }: Props) {
     queryFn: () => getShareView(slug, query),
   })
   const note = 'note' in target
-  const date = snapshot.data && new Intl.DateTimeFormat(i18n.language, {
+  const visits = useVisitors('at' in target ? target.at : null)
+  const view = snapshot.data
+  const only = note ? view?.notes[0] : undefined
+  const dateAt = only?.created_at ?? view?.at
+  const date = dateAt && new Intl.DateTimeFormat(i18n.language, {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'UTC',
-  }).format(new Date(snapshot.data.at))
+  }).format(new Date(dateAt))
   const heading = note ? t('share.noteTitle') : t('share.fridgeTitle')
+  const loaded = Boolean(view && catalog.data)
+  const ready = useReady(root, loaded && laidOut && (note || !visits.isPending), view?.notes)
+  const hearts = view?.notes.reduce((sum, item) => sum + item.like_count, 0) ?? 0
+  const palette = buildPalette(catalog.data)
+  const age = only && view ? ageLabel(only, Date.parse(view.at)) : undefined
 
   return (
-    <main className={`share-card share-card--${format}`}>
-      <header className="share-card__title">
-        <span>fridge-notes</span>
-        <h1>{heading}</h1>
-      </header>
-      {snapshot.data && catalog.data ? (
-        <ShareScene view={snapshot.data} note={note} palette={buildPalette(catalog.data)} />
-      ) : (
-        <p className="share-card__message" role={snapshot.isError || catalog.isError ? 'alert' : 'status'}>
-          {snapshot.isError || catalog.isError ? t('share.missing') : t('fridge.loading')}
-        </p>
-      )}
-      <footer className="share-card__footer">
-        {date && <time dateTime={snapshot.data?.at}>{date} UTC</time>}
-        <span>{t('visitors.bench')}</span>
-        <BenchIcon width={28} height={14} />
-        {snapshot.data?.notes.some((note) => note.stickers.length > 0) && (
-          <small className="share-card__credit">OpenMoji · CC BY-SA 4.0</small>
+    <div className="share-frame">
+      <main
+        ref={root}
+        className={`share-card share-card--${chosen}`}
+        data-ready={ready ? 'true' : undefined}
+        data-share-ready={ready ? '' : undefined}
+      >
+        <header className="sc-head">
+          <i className="sc-tp a" aria-hidden="true" />
+          <i className="sc-tp b" aria-hidden="true" />
+          <span className="sc-site">fridge-notes</span>
+          <h1>{heading}</h1>
+        </header>
+        {view && catalog.data ? (
+          <ShareScene view={view} note={note} palette={palette} onLaidOut={() => setLaidOut(true)} />
+        ) : (
+          <p className="sc-hero share-card__message" role={snapshot.isError || catalog.isError ? 'alert' : 'status'}>
+            {snapshot.isError || catalog.isError ? t('share.missing') : t('fridge.loading')}
+          </p>
         )}
-        {!render && <a href="/">{t('share.openFridge')}</a>}
-      </footer>
-    </main>
+        <div className="sc-info">
+          <div className="sc-win">
+            <div className="sc-tb">{note ? t('share.noteFile') : t('share.fridgeFile')}</div>
+            <ul className="sc-st">
+              {dateAt && date && (
+                <li>
+                  <time dateTime={dateAt}>{date} UTC</time>
+                </li>
+              )}
+              {view && !note && (
+                <li>
+                  <b>{t('share.cardNotes', { count: view.notes.length })}</b>
+                </li>
+              )}
+              {!note && visits.data && <li>{t('visitors.counter', { value: visits.data.count })}</li>}
+              {view && (
+                <li>
+                  <span className="hrt">♥</span> <b>{note ? (only?.like_count ?? 0) : hearts}</b>
+                </li>
+              )}
+              {age && <li>{t(`age.${age.unit}`, { n: age.n })}</li>}
+            </ul>
+            <p className="share-card__phrase">
+              <span>{t('visitors.bench')}</span>
+              <BenchIcon className="share-card__bench" />
+            </p>
+          </div>
+          <div className="sc-foot">
+            {only && <Silhouette note={only} color={paperHex(palette, only.paper)} />}
+            {render ? publicHost && <span className="sc-url">{publicHost}</span> : <a className="sc-url" href="/">{t('share.openFridge')}</a>}
+          </div>
+        </div>
+      </main>
+    </div>
   )
 }
 
-function ShareScene({ view, note, palette }: { view: NotesResponse; note: boolean; palette: Palette }) {
+/** A tiny fridge with a red-edged square where the note hangs (the canvas's single-note card). */
+function Silhouette({ note, color }: { note: Note; color: string }) {
+  return (
+    <svg className="sc-sil" viewBox="0 0 30 48" aria-hidden="true">
+      <rect x="2" y="1" width="26" height="46" rx="4" fill="#fffdf6" stroke="#1a1209" strokeWidth="2" />
+      <path d="M2 17H28" stroke="#1a1209" strokeWidth="2" />
+      <path d="M6 8v5M6 22v10" stroke="#1a1209" strokeWidth="2" />
+      <rect
+        data-note=""
+        x={(4 + note.x * 20).toFixed(1)}
+        y={(3 + note.y * 40).toFixed(1)}
+        width="6"
+        height="6"
+        fill={color}
+        stroke="#c0262d"
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
+function ShareScene({ view, note, palette, onLaidOut }: { view: NotesResponse; note: boolean; palette: Palette; onLaidOut: () => void }) {
   const scene = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0)
+  const [openedAt] = useState(Date.now)
   const size = note ? { w: CANVAS.w + 40, h: CANVAS.h + 70 } : WORLD
   const now = Date.parse(view.at)
+  const memory = !note && openedAt - now > MEMORY_AFTER_MS
 
   useEffect(() => {
     const box = scene.current
     if (!box) return
-    const update = () => setScale(Math.min(box.clientWidth / size.w, box.clientHeight / size.h))
+    // The picture takes 98 % of its box, like the canvas's card.
+    const update = () => setScale(Math.min(box.clientWidth / size.w, box.clientHeight / size.h) * 0.98)
     update()
+    if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(update)
     observer.observe(box)
     return () => observer.disconnect()
   }, [size.w, size.h])
 
+  useEffect(() => {
+    if (scale > 0) onLaidOut()
+  }, [scale, onLaidOut])
+
   return (
-    <div className="share-card__scene" ref={scene} data-share-ready={scale > 0 ? '' : undefined}>
+    <div className="sc-hero" ref={scene}>
       <div
-        className={note ? 'share-card__paper' : 'world'}
+        className={`${note ? 'share-card__paper' : 'world'}${memory ? ' share-card__memory' : ''}`}
         style={{
           width: size.w,
           height: size.h,
-          transform: `translate(-50%, -50%) scale(${scale})`,
+          // A single note is stuck on a little askew, as on the canvas.
+          transform: `translate(-50%, -50%) scale(${scale})${note ? ' rotate(-2deg)' : ''}`,
           '--sc': note ? 1 : NOTE_SCALE,
         } as CSSProperties}
       >
         {note ? (
           view.notes.map((item) => (
-            <NoteView key={item.id} note={{ ...item, x: 0.5, y: 0.5 }} rank={0} now={now} palette={palette} staticNote />
+            <NoteView key={item.id} note={{ ...item, x: 0.5, y: 0.5 }} rank={0}
+              now={Date.parse(item.created_at)} palette={palette} staticNote />
           ))
         ) : (
           <>

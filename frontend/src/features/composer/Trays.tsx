@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import type { Catalog } from '../../api/types'
 import { useComposer } from '../../store/composer'
 import { toLocal } from '../../ui/scale'
-import { shapePath } from '../fridge/drawing'
+import { SHAPE_VIEWBOX, shapePath } from '../fridge/drawing'
+import { stickerName } from '../fridge/stickerLabels'
 import { overCanvas } from './canvas'
 import type { Point } from './draft'
 
@@ -17,8 +18,8 @@ type Ghost = { item: Item; x: number; y: number }
 function Artwork({ item }: { item: Item }) {
   if (item.kind === 'sticker') return <img src={`/stickers/${item.id}.svg`} alt="" draggable={false} />
   return (
-    <svg viewBox="-1.1 -1.1 2.2 2.2" aria-hidden="true" focusable="false">
-      <path d={shapePath(item.id) ?? ''} fill="none" stroke="currentColor" strokeWidth="0.12" strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox={`0 0 ${SHAPE_VIEWBOX} ${SHAPE_VIEWBOX}`} aria-hidden="true" focusable="false">
+      <path d={shapePath(item.id) ?? ''} fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -29,10 +30,27 @@ export function ShapeTray({ catalog, close }: { catalog: Catalog; close: () => v
 }
 
 export function StickerTray({ catalog, close }: { catalog: Catalog; close: () => void }) {
-  const { t } = useTranslation()
-  return <Tray items={catalog.stickers.map((id) => ({
-    kind: 'sticker', id, name: t(`stickers.${id}`, { defaultValue: t('sticker.fallback', { code: id }) }),
-  }))} catalog={catalog} close={close} />
+  const { t, i18n } = useTranslation()
+  const [active, setActive] = useState<string>()
+  const groups = catalog.sticker_groups ?? []
+  const group = groups.find(({ key }) => key === active) ?? groups[0]
+
+  return (
+    <>
+      {groups.length > 0 && (
+        <div className="tray-groups" role="group" aria-label={t('composer.stickers')}>
+          {groups.map(({ key }) => (
+            <button type="button" key={key} aria-pressed={group?.key === key} onClick={() => setActive(key)}>
+              {t(`sticker.groups.${key}`)}
+            </button>
+          ))}
+        </div>
+      )}
+      <Tray key={group?.key} items={(group?.stickers ?? catalog.stickers).map((id) => ({
+        kind: 'sticker', id, name: t(`stickers.${id}`, { defaultValue: stickerName(id, i18n.language) ?? t('sticker.fallback', { code: id }) }),
+      }))} catalog={catalog} close={close} />
+    </>
+  )
 }
 
 function Tray({ items, catalog, close }: { items: Item[]; catalog: Catalog; close: () => void }) {

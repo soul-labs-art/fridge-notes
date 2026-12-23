@@ -20,12 +20,14 @@
 .dtp {
   right: 14px;
   bottom: 62px;
-  z-index: 9;
+  z-index: 30;
   width: min(470px, calc(100 * var(--vw) - 28px));
 }
 
 .dtp__window {
   padding: 3px;
+  background: transparent;
+  box-shadow: none;
   color: #000;
   font: 12px/1.2 var(--font-w98);
 }
@@ -51,7 +53,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 8px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .dtp__options,
@@ -92,6 +94,7 @@
 }
 
 .dtp__row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -110,7 +113,10 @@
 }
 
 .dtp select {
-  min-width: 96px;
+  appearance: none;
+  min-width: 110px;
+  padding-right: 24px;
+  background: #fff linear-gradient(#c0c0c0, #c0c0c0) right 2px center / 20px 22px no-repeat;
   text-transform: capitalize;
 }
 
@@ -120,7 +126,7 @@
 }
 
 .dtp__year input {
-  width: 48px;
+  width: 52px;
   text-align: center;
 }
 
@@ -147,8 +153,8 @@
 }
 
 .dtp .sq {
-  min-width: 26px;
-  min-height: 26px;
+  min-width: 36px;
+  min-height: 28px;
   padding: 0;
   font: 700 16px/1 var(--font-w98);
 }
@@ -160,14 +166,16 @@
 
 .dtp__grid {
   width: max-content;
+  min-height: 194px;
   padding: 2px;
   background: #fff;
   box-shadow: var(--bevel-sunken);
 }
 
 .dtp__week {
+  position: relative;
   display: grid;
-  grid-template-columns: 30px repeat(7, 32px);
+  grid-template-columns: repeat(7, 32px);
 }
 
 .dtp__week--head span {
@@ -180,8 +188,31 @@
   text-transform: capitalize;
 }
 
-.dtp__week [role='rowheader'] {
+.dtp__week [role='rowheader'],
+.dtp__week-head,
+.dtp__month-step {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.dtp__week [role='rowheader']:focus-within,
+.dtp__month-step:focus-visible {
+  z-index: 1;
   display: grid;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+
+.dtp__week [role='rowheader']:focus-within {
+  right: calc(100% + 2px);
+}
+
+.dtp__month-step--next {
+  right: 0;
 }
 
 .wk {
@@ -226,7 +257,7 @@
 
 /* A day without notes is dimmed but still a fridge worth opening: it may hold older notes. */
 .dc--empty {
-  color: #6b6b6b;
+  color: #303030;
 }
 
 .dc--today {
@@ -286,7 +317,48 @@
 
 .dtp__foot {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
+}
+
+.dtp__foot .chunk {
+  min-height: 28px;
+  padding: 0 12px;
+  background: var(--w98-face);
+  box-shadow: var(--bevel-raised);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.dtp input[type='radio'] {
+  appearance: none;
+  position: static;
+  opacity: 1;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+  box-shadow: var(--bevel-sunken);
+}
+
+.dtp input[type='radio']:checked {
+  background: radial-gradient(#000 0 3px, #fff 3.5px);
+}
+
+@media (min-width: calc(1240px * 0.9)) and (min-height: calc(800px * 0.9)) {
+  .stage .dtp {
+    top: calc(288 * var(--collage-unit));
+    right: calc(27 * var(--collage-unit) + var(--collage-side));
+    bottom: auto;
+    width: 520px;
+    transform: scale(var(--collage-scale, 1)) rotate(-0.9deg);
+    transform-origin: top right;
+  }
+
+  .stage .dtp__window {
+    min-height: 426px;
+  }
 }
 
 @media (max-width: calc(700px * 0.9)) {
@@ -301,7 +373,7 @@
 
 /* ---- the memory banner ---- */
 
-/* Placed by TimeBanner (left, top, width): taped just inside the door's upper-left corner, under the date window. */
+/* Placed by TimeBanner (left, top, width): taped along the middle of the top of the door. */
 .membar {
   position: absolute;
   z-index: 6;
@@ -309,10 +381,8 @@
   gap: 6px;
   justify-items: start;
   padding: 12px 14px 10px;
-  background: var(--c-paper);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.3),
-    3px 5px 0 rgba(0, 0, 0, 0.35);
+  background: #f5f1e8;
+  box-shadow: 3px 5px 0 rgb(0 0 0 / 40%);
   color: var(--c-ink-deep);
   transform: rotate(-1.2deg);
 }
@@ -345,8 +415,8 @@
 
 .membar__stamp {
   padding: 1px 6px;
-  border: 2px solid var(--c-error);
-  color: var(--c-error);
+  border: 2px solid #7a1f1f;
+  color: #7a1f1f;
   font: 700 11px var(--font-w98);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -354,8 +424,11 @@
 }
 
 .membar__back {
-  min-height: 40px;
-  padding: 0 20px;
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--w98-face);
+  box-shadow: var(--bevel-raised);
+  outline: 2px solid #000;
   font-size: 14px;
 }
 

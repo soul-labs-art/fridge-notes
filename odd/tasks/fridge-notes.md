@@ -1,7 +1,7 @@
 # fridge-notes — communal fridge of anonymous notes
 
 A shared, anonymous fridge where anyone pins notes (text, drawing, stickers) in real time.
-Status: plan approved (L12). T1–T8 and T10 are implemented. The cumulative visitor counter, likes, sharing, and the browser test suite are implemented in the working tree. See L40–L41 for the current scope and verification.
+Status — the local application and the follow-up scope in S22–S32 are implemented. [The product and API guide](../../docs/flujo.md) describes the current behaviour. The implementation and browser tests use the approved [collage canvas](../../design/fridge-notes/05-collage.html) as the visual reference.
 
 ## Specs
 
@@ -58,13 +58,13 @@ Status: plan approved (L12). T1–T8 and T10 are implemented. The cumulative vis
 | T14 | S21 | Open Graph links and Playwright Chromium renderer for three PNG formats, with moderation-aware caching and an internal network | items 2 and 5 | working tree |
 | T15 | S21 | note and fridge share controls, format picker, native sharing, download and copying links | none | working tree |
 | T9 | S2, S4, S5 | about and credits page, 88×31 button, keyboard and Playwright checks with two browsers | none | working tree |
-| T16 | S21, S22 | writer: share cards (fridge moment and single note, 9:16/1:1/1.91:1) rendered like the canvas share artboards in `design/fridge-notes/05-collage.html`, no license/credit text on the cards, OG title/description in es/en | item 2 (renderer) | — |
-| T17 | S23, S24, S26 | writer: several text boxes per note (each with position, rotation, ink, font, size) through the API contract and storage (old single-`text` notes keep rendering), a visible rotate handle when placing a note, click outside the open composer collapses it | item 3 (note payload contract change, requested) | — |
-| T18 | S25 | writer: Win98-style hover/focus tooltips on every tool and button (es/en), like the canvas `data-tip` | none | — |
-| T19 | S27, S28, S29 | writer: past-view banner placed and styled like the canvas, legible pixelarticons pencil on "Nota nueva", default UI scale equivalent to 90% browser zoom with pointer math intact | none | — |
-| T20 | S5, S30 | writer: larger curated OpenMoji sticker catalog with categories, hand-drawn MIT doodle shapes from a library, smoother strokes (One Euro input filter + tuned perfect-freehand + RDP on save) | item 5 (new dependency) | — |
-| T21 | S6, S31 | writer: review and fix the fall animation and the ageing curve (L33, L34) | none | — |
-| T22 | S2, S12, S32 | writer: complete credits (perfect-freehand MIT, @fontsource OFL-1.1, shapes library), remove the unused 88×31 asset, run migrations automatically at api start, docs of the full flow | none | — |
+| T16 | S21, S22 | Three share artboards for a fridge moment and a single note, localized Open Graph and PNG attribution in metadata | item 2 (renderer) | implemented |
+| T17 | S23, S24, S26 | Multiple rotatable text boxes, compatibility for stored notes, placement rotation and outside-click minimization | item 3 (note payload contract change, requested) | `bf5b2fa` |
+| T18 | S25 | Win98-style hover/focus tooltips in Spanish and English | none | `2857f74` |
+| T19 | S27, S28, S29 | Centre the memory banner, fit the desktop calendar and editor to the canvas coordinates, improve the pencil and apply the 90% UI scale | none | implemented |
+| T20 | S5, S30 | 150 grouped OpenMoji stickers, 18 MIT doodle shapes and smoother strokes using a One Euro filter, perfect-freehand and RDP | none | implemented |
+| T21 | S6, S31 | Fall animation and ageing curve (L33, L34) | none | `2857f74` |
+| T22 | S2, S12, S32 | Credits in About, automatic migrations at API startup and a guide to the full flow | none | implemented |
 
 ## Log
 

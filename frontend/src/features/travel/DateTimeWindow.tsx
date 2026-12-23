@@ -41,6 +41,7 @@ function Properties() {
   const lang = i18n.language
   const at = useTimeTravel((s) => s.at)
   const kind = useTimeTravel((s) => s.kind)
+  const returnedToToday = useTimeTravel((s) => s.returnedToToday)
   const today = todayKey()
   const selected = dateOfAt(at)
   const [focus, setFocus] = useState(selected ?? today)
@@ -138,7 +139,7 @@ function Properties() {
             <fieldset className="gb">
               <legend>{t('travel.groupDate')}</legend>
               <div className="dtp__row">
-                <button type="button" className="sq" aria-label={t('travel.prevMonth')} data-tip={t('travel.prevMonth')} disabled={atFirstMonth} onClick={() => goTo(sameDayIn(focus, prevMonth, today), false)}>
+                <button type="button" className="sq dtp__month-step" aria-label={t('travel.prevMonth')} data-tip={t('travel.prevMonth')} disabled={atFirstMonth} onClick={() => goTo(sameDayIn(focus, prevMonth, today), false)}>
                   ‹
                 </button>
                 <select
@@ -178,16 +179,16 @@ function Properties() {
                     </button>
                   </span>
                 </span>
-                <button type="button" className="sq" aria-label={t('travel.nextMonth')} data-tip={t('travel.nextMonth')} disabled={atLastMonth} onClick={() => goTo(sameDayIn(focus, nextMonth, today), false)}>
+                <button type="button" className="sq dtp__month-step dtp__month-step--next" aria-label={t('travel.nextMonth')} data-tip={t('travel.nextMonth')} disabled={atLastMonth} onClick={() => goTo(sameDayIn(focus, nextMonth, today), false)}>
                   ›
                 </button>
               </div>
               <div ref={grid} className="dtp__grid" role="grid" aria-label={t('travel.grid')} onKeyDown={onGridKeyDown}>
                 <div className="dtp__week dtp__week--head" role="row">
-                  <span role="columnheader">{t('travel.weekHead')}</span>
-                  {weekdays.map((name) => (
-                    <span key={name} role="columnheader">
-                      {name}
+                  <span className="dtp__week-head" role="columnheader">{t('travel.weekHead')}</span>
+                  {weekdays.map((name, index) => (
+                    <span key={name} role="columnheader" aria-label={name}>
+                      {lang.startsWith('es') ? 'LMXJVSD'[index] : name.slice(0, 1)}
                     </span>
                   ))}
                 </div>
@@ -199,7 +200,7 @@ function Properties() {
                       <div role="rowheader">
                         <button
                           type="button"
-                          className="wk"
+                            className="wk"
                           aria-label={t('travel.weekButton', { n: isoWeek(anchor), date: longDate(t, lang, end) })}
                           aria-disabled={weekStart(anchor) > today}
                           onClick={() => weekStart(anchor) <= today && useTimeTravel.getState().goToWeek(anchor)}
@@ -213,7 +214,8 @@ function Properties() {
                         const count = counts.get(date)
                         const known = !future && count !== undefined
                         const name = known ? t('travel.dayName', { date: dayLabel(t, lang, date), notes: noteCount(t, count) }) : dayLabel(t, lang, date)
-                        const classes = ['dc', date === today && 'dc--today', date === selected && 'dc--selected', known && count === 0 && 'dc--empty']
+                        const active = date === (selected ?? today)
+                        const classes = ['dc', date === today && 'dc--today', active && 'dc--selected', known && count === 0 && 'dc--empty']
                         return (
                           <button
                             key={date}
@@ -222,7 +224,7 @@ function Properties() {
                             className={classes.filter(Boolean).join(' ')}
                             aria-label={name}
                             aria-disabled={future}
-                            aria-selected={date === selected}
+                            aria-selected={active}
                             aria-current={date === today ? 'date' : undefined}
                             tabIndex={date === focus ? 0 : -1}
                             onClick={() => travel(date)}
@@ -261,7 +263,7 @@ function Properties() {
               onClick={() => travel(next > today ? today : next)}>›</button>
           </div>
           <p className="dtp__status" role="status">
-            {at ? t('travel.hintTravelled') : t('travel.hint')}
+            {at ? t('travel.hintTravelled') : t(returnedToToday ? 'travel.hintToday' : 'travel.hint')}
           </p>
           <div className="dtp__foot">
             <button type="button" className="chunk" disabled={at === null} onClick={() => useTimeTravel.getState().backToToday()}>

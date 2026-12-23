@@ -20,6 +20,12 @@ export function About() {
           <li><a href="/collage/CREDITS.md">{t('credits.photos')}</a></li>
           <li><a href="https://pixelarticons.com/">Pixelarticons</a> · MIT</li>
           <li><a href="https://jdan.github.io/98.css/">98.css</a> · MIT</li>
+          <li>{t('credits.shapes')} <a href="https://github.com/oreo-design/doodle-icons">Oreo Doodle Icons</a> · <a href="/collage/DOODLE-ICONS-LICENSE.txt">MIT</a></li>
+          <li>{t('credits.drawing')} <a href="https://github.com/steveruizok/perfect-freehand">perfect-freehand</a> · MIT</li>
+          <li>
+            {t('credits.fonts')} Caveat, Gaegu, Patrick Hand, Reenie Beanie, Shadows Into Light
+            {' · '}<a href="https://openfontlicense.org/">SIL OFL 1.1</a>
+          </li>
         </ul>
         <a className="about__button" href="/">
           <img src="/fridge-notes-88x31.svg" width={88} height={31} alt={t('share.openFridge')} />

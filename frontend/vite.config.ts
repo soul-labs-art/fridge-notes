@@ -14,19 +14,26 @@ function shareMetadata(): Plugin {
       const at = url.pathname === '/' ? url.searchParams.get('at') : null
       if (!note && !at) return
       const query = new URLSearchParams(note ? { note } : { at: at! })
+      const lang = url.searchParams.get('lang')
+      if (lang) query.set('lang', lang)
       try {
         const response = await fetch(`${apiProxy}/api/fridges/global/share/metadata?${query}`, {
           signal: AbortSignal.timeout(4000),
         })
         if (!response.ok) return
         const meta = await response.json() as Record<string, string | number>
+        const image = new URL(String(meta.image))
+        const canonical = new URL(String(meta.url))
+        const locale = lang?.toLowerCase() === 'en' ? 'en' : 'es'
+        image.searchParams.set('lang', locale)
+        if (lang) canonical.searchParams.set('lang', locale)
         return [
           ...Object.entries({
             'og:type': 'website',
             'og:title': meta.title,
             'og:description': meta.description,
-            'og:url': meta.url,
-            'og:image': meta.image,
+            'og:url': canonical.href,
+            'og:image': image.href,
             'og:image:width': meta.width,
             'og:image:height': meta.height,
           }).map(([property, content]) => ({ tag: 'meta', attrs: { property, content: String(content) } })),

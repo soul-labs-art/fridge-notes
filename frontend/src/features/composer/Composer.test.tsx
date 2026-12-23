@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../../App'
 import type { NoteIn } from '../../api/types'
+import { useComposer } from '../../store/composer'
 import { CATALOG, created, makeNote, mockApi, notesBody, posted } from '../../test/fixtures'
 
 const CANVAS_RECT = { left: 0, top: 0, right: 360, bottom: 368, width: 360, height: 368, x: 0, y: 0, toJSON: () => ({}) }
@@ -214,7 +215,7 @@ describe('building the note', () => {
       texts: [{ body: 'Hola nevera', x: 0.3, y: 0.4, rotation: 0, color: 'blue', font: 'gaegu' }],
       drawing: {
         strokes: [
-          { points: [[0.1, 0.1], [0.25, 0.25], [0.5, 0.5]], color: 'blue' },
+          { points: [[0.1, 0.1], [0.5, 0.5]], color: 'blue' },
           { points: [[0.75, 0.75], [0.8, 0.8]], color: 'red' },
         ],
         shapes: [{ shape: 'star', x: 0.5, y: 0.5, size: 0.22, rotation: 0, color: 'red' }],
@@ -363,8 +364,9 @@ describe('limits from the catalog', () => {
     stroke([[0.1, 0.5], [0.2, 0.5], [0.3, 0.5], [0.4, 0.5]])
     stroke([[0.1, 0.8], [0.2, 0.8]])
 
+    expect(useComposer.getState().strokes.reduce((n, s) => n + s.points.length, 0)).toBe(6)
     const { strokes } = (await pinWithEnter(fetchMock)).drawing
-    expect(strokes.reduce((n, s) => n + s.points.length, 0)).toBe(6)
+    expect(strokes.reduce((n, s) => n + s.points.length, 0)).toBeLessThan(6)
     expect(strokes).toHaveLength(2)
   })
 
@@ -404,10 +406,12 @@ describe('eraser and undo', () => {
     fireEvent.pointerUp(canvas(), { pointerId: 1, ...at(0.2, 0.2) })
     const { drawing } = await pinWithEnter(fetchMock)
 
-    expect(drawing.strokes.map((s) => s.points)).toStrictEqual([
-      [[0.1, 0.5], [0.2, 0.5], [0.3, 0.5], [0.4, 0.5]],
-      [[0.6, 0.5], [0.7, 0.5], [0.8, 0.5], [0.9, 0.5]],
-    ])
+    expect(drawing.strokes).toHaveLength(2)
+    const [left, right] = drawing.strokes.map((s) => s.points)
+    expect(left[0]).toEqual([0.1, 0.5])
+    expect(left.at(-1)?.[0]).toBeLessThan(0.46)
+    expect(right[0][0]).toBeGreaterThan(0.54)
+    expect(right.at(-1)).toEqual([0.9, 0.5])
     expect(drawing.shapes).toHaveLength(1)
     expect(drawing.shapes[0]).toMatchObject({ shape: 'heart', x: 0.8, y: 0.8 })
   })
@@ -467,7 +471,7 @@ describe('eraser and undo', () => {
 
     const { strokes } = (await pinWithEnter(fetchMock)).drawing
     expect(strokes).toHaveLength(1)
-    expect(strokes[0].points).toHaveLength(9)
+    expect(strokes[0].points).toEqual([[0.1, 0.5], [0.9, 0.5]])
   })
 })
 
@@ -744,13 +748,13 @@ describe('stickers are OpenMoji images', () => {
     const note = await screen.findByRole('article')
     const images = Array.from(note.querySelectorAll('img'))
     expect(images.map((i) => i.getAttribute('src'))).toEqual(['/stickers/1F34E.svg', '/stickers/1F600.svg'])
-    expect(images.map((i) => i.getAttribute('alt'))).toEqual(['Red apple', 'Sticker 1F600'])
+    expect(images.map((i) => i.getAttribute('alt'))).toEqual(['Red apple', 'grinning face'])
     const first = images[0].closest<HTMLElement>('[data-sticker]')!
     expect(first.style.left).toBe('20%')
     expect(first.style.top).toBe('30%')
 
     fireEvent.click(screen.getByRole('button', { name: 'Español' }))
-    expect(Array.from(note.querySelectorAll('img')).map((i) => i.getAttribute('alt'))).toEqual(['Manzana roja', 'Sticker 1F600'])
+    expect(Array.from(note.querySelectorAll('img')).map((i) => i.getAttribute('alt'))).toEqual(['Manzana roja', 'Cara sonriente'])
   })
 
   it('lists the 40 catalog stickers in the picker and shows the chosen one on the note canvas', async () => {

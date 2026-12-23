@@ -1,6 +1,8 @@
 """Keys and limits a note may use. The single source of truth for validation and the API."""
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 from app.domain.entities import PaperShape
 
@@ -41,16 +43,14 @@ INKS = (
 )
 FONTS = ("caveat", "gaegu", "patrick-hand", "reenie-beanie", "shadows-into-light")
 PAPER_SHAPES = tuple(shape.value for shape in PaperShape)
-SHAPES = ("heart", "star", "flower", "sun", "cloud", "arrow", "circle", "smile")
-# OpenMoji hexcodes: fruit and vegetables, dairy and bakery, sweets, drinks and cutlery, cute.
-STICKERS = (
-    "1F34E", "1F34A", "1F34B", "1F34C", "1F349", "1F347", "1F353", "1F352", "1F351", "1F34D",
-    "1F955", "1F33D", "1F966", "1F345",
-    "1F9C0", "1F95A", "1F95B", "1F35E", "1F950", "1F355", "1F36A", "1F370", "1F9C1", "1F36B",
-    "1F36D", "1F366", "1F369", "1F36F",
-    "2615", "1F375", "1F9C3", "1F9CA", "1F374",
-    "1F431", "1F436", "1F430", "1F41D", "1F338", "1F308", "1F496",
-)  # fmt: skip
+_assets = json.loads(Path(__file__).with_name("catalog_assets.json").read_text(encoding="utf-8"))
+SHAPE_ICONS: dict[str, str] = {item["key"]: item["icon"] for item in _assets["shapes"]["shapes"]}
+SHAPES = tuple(SHAPE_ICONS)
+STICKER_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = tuple(
+    (group["key"], tuple(item["hexcode"] for item in group["stickers"]))
+    for group in _assets["stickers"]["groups"]
+)
+STICKERS = tuple(code for _, codes in STICKER_GROUPS for code in codes)
 
 PAPER_KEYS = frozenset(swatch.key for swatch in PAPERS)
 INK_KEYS = frozenset(swatch.key for swatch in INKS)

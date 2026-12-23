@@ -41,8 +41,8 @@ export function Composer() {
   return phase === 'closed' ? null : <ComposerWindow placing={phase === 'placing'} />
 }
 
-/** What is part of the open panel: the panel and everything it opens, tooltips, and any dialog above the page. */
-const PART_OF_PANEL = '.cmp, .tip, dialog[open]'
+/** Controls that keep the draft open, including both ways of interacting with the date window. */
+const KEEP_COMPOSER_OPEN = '.cmp, .tip, dialog[open], .dtp, #clock-button'
 
 /**
  * While the panel is open (not while the note is being placed): a press outside it puts it away to its tab, a click on
@@ -52,9 +52,9 @@ const PART_OF_PANEL = '.cmp, .tip, dialog[open]'
 function useCollapseOutside(active: boolean) {
   useEffect(() => {
     if (!active) return
-    const inside = (target: EventTarget | null) => target instanceof Element && target.closest(PART_OF_PANEL) !== null
+    const keepsOpen = (target: EventTarget | null) => target instanceof Element && target.closest(KEEP_COMPOSER_OPEN) !== null
     const onPointerDown = (event: PointerEvent) => {
-      if (event.button === 0 && !inside(event.target)) useComposer.getState().collapse()
+      if (event.button === 0 && !keepsOpen(event.target)) useComposer.getState().collapse()
     }
     const onKeyDown = (event: KeyboardEvent) => {
       const inDialog = event.target instanceof Element && event.target.closest('dialog[open]') !== null

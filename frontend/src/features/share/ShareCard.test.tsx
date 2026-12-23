@@ -1,0 +1,184 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import App from '../../App'
+import i18n from '../../i18n'
+import { HOURS, NOW, makeNote, mockApi } from '../../test/fixtures'
+
+const css = readFileSync('src/styles/share.css', 'utf8')
+const NOTE_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+
+const apple = { id: '1F34E', x: 0.7, y: 0.7, rotation: 0, scale: 1 }
+const notes = [
+  makeNote('a', HOURS, { like_count: 3, stickers: [apple], texts: [
+    { body: 'uno', x: 0.1, y: 0.1, rotation: 30, color: 'black', font: 'caveat' },
+    { body: 'dos', x: 0.1, y: 0.5, rotation: -12, color: 'red', font: 'gaegu' },
+  ] }),
+  makeNote('b', 2 * HOURS, { x: 0.2, y: 0.3, like_count: 2 }),
+]
+
+function openCard(path: string, options: Parameters<typeof mockApi>[0] = {}) {
+  history.replaceState(null, '', path)
+  mockApi({
+    shareView: () => ({ body: { at: NOW.toISOString(), notes: path.startsWith('/n/') ? [{ ...notes[1], id: NOTE_ID }] : notes } }),
+    visitors: () => ({ body: { date: '2026-12-22', count: 4218 } }),
+    ...options,
+  })
+  return render(<App />)
+}
+
+const card = () => document.querySelector<HTMLElement>('main.share-card')!
+const AT = encodeURIComponent(NOW.toISOString())
+
+describe('the share card looks like the canvas artboard (S22)', () => {
+  it.each(['story', 'square', 'wide'])('has the artboard\'s composition in %s', async (format) => {
+    openCard(`/_render/share?at=${AT}&format=${format}`)
+
+    await screen.findByText('2 notes')
+    const root = card()
+    expect(root.classList.contains(`share-card--${format}`)).toBe(true)
+    // A taped paper title with the site name, the picture of the fridge, an info window and the phrase.
+    const head = root.querySelector('.sc-head')!
+    expect(head.querySelectorAll('.sc-tp')).toHaveLength(2)
+    expect(within(head as HTMLElement).getByText('fridge-notes')).toBeTruthy()
+    expect(within(head as HTMLElement).getByRole('heading', { level: 1 }).textContent).toBe('A moment on the fridge')
+    expect(root.querySelector('.sc-hero .world')).not.toBeNull()
+    const win = root.querySelector('.sc-win') as HTMLElement
+    expect(win.querySelector('.sc-tb')?.textContent).toBe('fridge.txt')
+    expect(within(win).getByText('Made with love from an internet bench')).toBeTruthy()
+    expect(win.querySelector('svg')).not.toBeNull()
+  })
+
+  it('says how many notes, how many visits through that moment and how many hearts, with the date and time', async () => {
+    openCard(`/_render/share?at=${AT}&format=square`)
+
+    const win = (await screen.findByText('2 notes')).closest('.sc-win') as HTMLElement
+    const items = [...win.querySelectorAll('.sc-st li')].map((li) => li.textContent)
+
+    expect(items).toContain('2 notes')
+    expect(items).toContain('♥ 5')
+    await waitFor(() => expect(win.textContent).toContain('Total visits: 4218'))
+    const when = win.querySelector('time')!
+    expect(when.getAttribute('datetime')).toBe(NOW.toISOString())
+    expect(when.textContent).toMatch(/Dec 22, 2026.*UTC/)
+  })
+
+  it('speaks Spanish, with the phrase of the canvas', async () => {
+    await i18n.changeLanguage('es')
+    openCard(`/_render/share?at=${AT}&format=story`)
+
+    await screen.findByText('2 notas')
+    expect(screen.getByText('Hecho con amor desde un banco del internet')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Un momento en la heladera')
+    expect(card().querySelector('.sc-tb')?.textContent).toBe('heladera.txt')
+  })
+
+  it('shows a single note with its date, hearts, age and where it hangs on the fridge', async () => {
+    openCard(`/n/${NOTE_ID}`)
+
+    await screen.findByRole('article')
+    const win = card().querySelector('.sc-win') as HTMLElement
+    expect(win.querySelector('.sc-tb')?.textContent).toBe('note.txt')
+    expect([...win.querySelectorAll('.sc-st li')].map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/Dec 22, 2026.*UTC/), '♥ 2', '2 h ago',
+    ])
+    // The silhouette marks the note's place on the door: 20 % across and 30 % down.
+    const marker = card().querySelector('.sc-sil rect[data-note]')!
+    expect(Number(marker.getAttribute('x'))).toBeCloseTo(4 + 0.2 * 20, 1)
+    expect(Number(marker.getAttribute('y'))).toBeCloseTo(3 + 0.3 * 40, 1)
+    expect(card().querySelectorAll('.note')).toHaveLength(1)
+  })
+
+  it('draws notes with every rotated text box', async () => {
+    openCard(`/_render/share?at=${AT}&format=wide`)
+
+    await screen.findByText('2 notes')
+    const boxes = [...card().querySelectorAll<HTMLElement>('.note__text')]
+    expect(boxes.map((b) => [b.textContent, b.style.transform])).toContainEqual(['uno', 'rotate(30deg)'])
+    expect(boxes.map((b) => [b.textContent, b.style.transform])).toContainEqual(['dos', 'rotate(-12deg)'])
+  })
+
+  it('shows no licence or credit text, even with stickers on the fridge, in any language', async () => {
+    for (const lang of ['en', 'es']) {
+      await i18n.changeLanguage(lang)
+      const view = openCard(`/_render/share?at=${AT}&format=story`)
+      await screen.findByText(lang === 'en' ? '2 notes' : '2 notas')
+
+      expect(card().querySelectorAll('img[src^="/stickers/"]').length).toBeGreaterThan(0)
+      expect(card().textContent).not.toMatch(/CC BY|OpenMoji|licen[cs]|creative commons|credit|crédito/i)
+      expect(card().querySelector('.share-card__credit, a[href*="creativecommons"]')).toBeNull()
+      view.unmount()
+    }
+    expect(css).not.toMatch(/share-card__credit|CC BY|OpenMoji/)
+  })
+
+  it('is one fixed-size picture: the layout is in the card\'s own units and each format has its own', () => {
+    expect(css).toMatch(/\.share-card {[^}]*container-type: size/)
+    for (const format of ['story', 'square', 'wide']) expect(css).toContain(`.share-card--${format}`)
+    expect(css).toMatch(/\.sc-tp {[^}]*clip-path/)
+    expect(css).toMatch(/\.sc-head {[^}]*radial-gradient/)
+    expect(css).toMatch(/\.sc-hero \.world,[^{]*{[^}]*drop-shadow/)
+  })
+
+  it('picks the format by the window when the link is opened in a browser', async () => {
+    vi.stubGlobal('innerHeight', 2000)
+    vi.stubGlobal('innerWidth', 900)
+    openCard(`/n/${NOTE_ID}`)
+
+    await screen.findByRole('heading', { level: 1, name: 'A note from the fridge' })
+    expect(card().classList.contains('share-card--story')).toBe(true)
+  })
+})
+
+describe('the card says when it is ready to be photographed', () => {
+  const later = <T,>() => {
+    let resolve!: (value: T) => void
+    const promise = new Promise<T>((r) => (resolve = r))
+    return { promise, resolve }
+  }
+  const fonts = later<void>()
+  const images = later<void>()
+  const originalDecode = HTMLImageElement.prototype.decode
+
+  beforeEach(() => {
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { ready: fonts.promise, load: vi.fn(() => Promise.resolve([])) },
+    })
+    HTMLImageElement.prototype.decode = () => images.promise
+  })
+
+  afterEach(() => {
+    // @ts-expect-error jsdom has no document.fonts: put things back as they were.
+    delete document.fonts
+    HTMLImageElement.prototype.decode = originalDecode
+  })
+
+  it('sets data-ready only once the data is in, the fonts are ready and every image has decoded', async () => {
+    openCard(`/_render/share?at=${AT}&format=story`)
+    await screen.findByText('2 notes')
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+    expect(card().dataset.ready).toBeUndefined()
+
+    fonts.resolve()
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+    expect(card().dataset.ready).toBeUndefined()
+    expect(card().hasAttribute('data-share-ready')).toBe(false)
+
+    images.resolve()
+    await waitFor(() => expect(card().dataset.ready).toBe('true'))
+    // The renderer waits for this one too.
+    expect(card().hasAttribute('data-share-ready')).toBe(true)
+  })
+
+  it('does not call a card with nothing to show ready', async () => {
+    openCard(`/_render/share?at=${AT}&format=story`, { shareView: () => ({ status: 404, body: { error: { code: 'note_not_found' } } }) })
+
+    await screen.findByRole('alert')
+    await act(async () => { fonts.resolve(); images.resolve(); await new Promise((r) => setTimeout(r, 30)) })
+
+    expect(card().dataset.ready).toBeUndefined()
+  })
+})

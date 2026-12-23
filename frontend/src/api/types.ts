@@ -116,6 +116,7 @@ export interface Catalog {
   shapes: string[]
   /** OpenMoji hexcodes. */
   stickers: string[]
+  sticker_groups?: { key: string; stickers: string[] }[]
   limits: {
     text_max: number
     strokes_max: number

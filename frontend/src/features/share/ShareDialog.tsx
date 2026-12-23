@@ -13,18 +13,19 @@ export function ShareDialog() {
 }
 
 function ShareOptions({ target }: { target: ShareTarget }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [format, setFormat] = useState<ShareFormat>('story')
   const [notice, setNotice] = useState('')
   const frame = useRef<HTMLDialogElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLImageElement>(null)
-  const url = shareUrl(target)
-  const imagePath = shareImagePath(target, format)
+  const lang = i18n.resolvedLanguage ?? i18n.language
+  const url = shareUrl(target, lang)
+  const imagePath = shareImagePath(target, format, lang)
   const image = useQuery({
     queryKey: ['share-png', imagePath],
-    queryFn: async ({ signal }) => {
-      const response = await fetch(imagePath, { signal, cache: 'no-store' })
+    queryFn: async () => {
+      const response = await fetch(imagePath, { cache: 'no-store' })
       if (!response.ok) throw new Error('share_unavailable')
       return new File([await response.blob()], `fridge-notes-${format}.png`, { type: 'image/png' })
     },

@@ -3,6 +3,7 @@ import type { Catalog, DrawingShape, NoteIn, NoteText, Sticker, Stroke } from '.
 import { CANVAS } from '../fridge/drawing'
 import { fontFor } from '../fridge/fonts'
 import { safeRect } from '../fridge/paperShapes'
+import { simplifyInk } from './ink'
 
 export type Limits = Catalog['limits']
 export type Point = readonly [number, number]
@@ -173,7 +174,7 @@ export function erase(layers: Layers, c: Point, limits: Limits, radius: number):
   return changed ? { strokes, shapes } : null
 }
 
-const round = (points: Stroke['points']) => points.map(([x, y]) => [round4(x), round4(y)] as [number, number])
+const round = (points: Point[]) => points.map(([x, y]) => [round4(x), round4(y)] as [number, number])
 
 /** The exact body the API accepts: catalog keys, normalised numbers, no extra keys. */
 export function buildNoteIn(draft: Draft, door: Door): NoteIn {
@@ -191,7 +192,7 @@ export function buildNoteIn(draft: Draft, door: Door): NoteIn {
     rotation: round2(door.rotation),
     texts,
     drawing: {
-      strokes: draft.strokes.map((s) => ({ ...s, points: round(s.points) })),
+      strokes: draft.strokes.map((s) => ({ ...s, points: round(simplifyInk(s.points)) })),
       shapes: draft.shapes.map((s) => ({
         shape: s.shape,
         x: round4(s.x),

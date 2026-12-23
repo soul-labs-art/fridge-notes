@@ -45,9 +45,10 @@ export default function App() {
         {location.pathname === '/about' ? <About /> : target ? (
           <ShareCard
             target={target}
-            format={format === 'story' || format === 'square' ? format : 'wide'}
+            format={format === 'story' || format === 'square' || format === 'wide' ? format : undefined}
             slug={render ? params.get('slug') ?? 'global' : 'global'}
             render={render}
+            publicHost={render ? params.get('publicHost') ?? undefined : undefined}
           />
         ) : (
           <>

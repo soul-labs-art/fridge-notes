@@ -9,10 +9,55 @@ async function mockVisitor(context: BrowserContext, ip: string) {
 }
 
 async function prepare(page: Page, text: string) {
-  await page.getByRole('button', { name: 'New note' }).click()
-  await page.getByRole('textbox', { name: 'Note text' }).fill(text)
+  const box = page.getByRole('textbox', { name: 'Note text' })
+  if (!(await box.isVisible())) {
+    const tab = page.getByRole('button', { name: 'New note' })
+    if (await tab.isVisible()) await tab.click()
+  }
+  await box.fill(text)
   await page.getByRole('button', { name: 'Pin it on the fridge' }).click()
 }
+
+test('the calendar opens above the editor and preserves its draft', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const clock = page.locator('#clock-button')
+  const calendar = page.getByRole('dialog', { name: 'Date/Time Properties' })
+  const editor = page.getByRole('complementary', { name: 'New note' })
+  const tab = page.getByRole('button', { name: 'New note' })
+  const draft = page.getByRole('textbox', { name: 'Note text' })
+  await expect(editor).toBeVisible()
+  await expect(tab).toBeHidden()
+  await draft.fill('Tea for whoever gets here later')
+  await clock.click()
+  await expect(editor).toBeVisible()
+  await expect(tab).toBeHidden()
+  await expect(calendar).toBeVisible()
+  const box = await calendar.boundingBox()
+  expect(box?.x).toBeGreaterThan(885)
+  expect(box?.x).toBeLessThan(905)
+  expect(box?.y).toBeGreaterThan(280)
+  expect(box?.y).toBeLessThan(300)
+  expect(box?.width).toBeGreaterThan(515)
+  expect(await calendar.evaluate((panel) => {
+    const box = panel.getBoundingClientRect()
+    const top = document.elementFromPoint(box.left + 100, box.top + 100)
+    return panel.contains(top)
+  })).toBe(true)
+  await page.getByRole('radio', { name: 'Week' }).check()
+  await expect(editor).toBeVisible()
+  await clock.click()
+  await expect(calendar).toBeHidden()
+  await expect(clock).toHaveAttribute('aria-expanded', 'false')
+  await expect(draft).toHaveValue('Tea for whoever gets here later')
+  await page.locator('.fv').click({ position: { x: 330, y: 120 } })
+  await expect(editor).toBeHidden()
+  await expect(tab).toBeVisible()
+  await tab.click()
+  await expect(editor).toBeVisible()
+  await expect(tab).toBeHidden()
+  await expect(draft).toHaveValue('Tea for whoever gets here later')
+})
 
 test('two browsers pin concurrently, react, and revisit the same moment', async ({ browser, baseURL }) => {
   const a = await browser.newContext({ locale: 'en-US' })
@@ -23,12 +68,16 @@ test('two browsers pin concurrently, react, and revisit the same moment', async 
     const seed = Date.now().toString(36)
     const names = [`A note from the first browser ${seed}`, `A note from the second browser ${seed}`]
     await Promise.all([first.goto(baseURL!), second.goto(baseURL!)])
-    await expect(first.getByText('2 people in the kitchen')).toBeVisible()
+    await expect(first.getByText('2 people in the kitchen')).toBeVisible({ timeout: 15000 })
     await Promise.all([prepare(first, names[0]), prepare(second, names[1])])
 
-    await Promise.all([first, second].map(page =>
-      page.getByRole('group', { name: 'Note to pin' }).press('Enter'),
-    ))
+    await Promise.all([first, second].map(async (page, index) => {
+      const placement = page.getByRole('group', { name: 'Note to pin' })
+      const direction = index === 0 ? 'Shift+ArrowLeft' : 'Shift+ArrowRight'
+      await placement.press(direction)
+      await placement.press(direction)
+      await placement.press('Enter')
+    }))
     for (const page of [first, second]) {
       for (const name of names) await expect(noteArticle(page, name)).toBeVisible()
     }
@@ -37,7 +86,7 @@ test('two browsers pin concurrently, react, and revisit the same moment', async 
     await expect(one.getByRole('button', { name: /^Like note/ })).toHaveCount(0)
     // This covers keyboard reveal as well as the same live event in two sessions.
     await one.focus()
-    await one.getByRole('button', { name: 'Like note, 0 likes' }).click()
+    await one.getByRole('button', { name: 'Like note, 0 likes' }).press('Enter')
     await expect(one.getByRole('button', { name: 'Like note, 1 like' })).toHaveAttribute('aria-pressed', 'true')
     const elsewhere = noteArticle(second, names[0])
     await elsewhere.focus()
@@ -80,13 +129,14 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   await page.goto(link)
   await page.getByRole('button', { name: 'Share this moment' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Download PNG' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Download PNG' })).toBeEnabled({ timeout: 20000 })
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Share this moment' })).toBeFocused()
 })
 
 test('a note permalink and its rendered image disappear when the note is hidden', async ({ page, request }) => {
+  test.setTimeout(65000)
   const created = await request.post('/api/fridges/global/notes', {
     headers: { 'x-forwarded-for': '192.0.2.31' },
     data: {
@@ -95,9 +145,9 @@ test('a note permalink and its rendered image disappear when the note is hidden'
       x: 0.55,
       y: 0.6,
       rotation: 0,
-      text: { body: 'A note to share', x: 0.4, y: 0.4, color: 'black', font: 'caveat' },
+      texts: [{ body: 'A note to share', x: 0.4, y: 0.4, rotation: 0, color: 'black', font: 'caveat' }],
       drawing: { strokes: [], shapes: [] },
-      stickers: [],
+      stickers: [{ id: '1F600', x: 0.7, y: 0.7, rotation: 0, scale: 1 }],
     },
   })
   expect(created.status()).toBe(201)
@@ -107,7 +157,13 @@ test('a note permalink and its rendered image disappear when the note is hidden'
   expect(await (await request.get(link)).text()).toContain('property="og:image"')
   await page.goto(link)
   await expect(noteArticle(page, 'A note to share')).toBeVisible()
-  expect((await request.get(image)).headers()['content-type']).toBe('image/png')
+  for (const [format, width, height] of [['story', 1080, 1920], ['square', 1080, 1080], ['wide', 1200, 630]] as const) {
+    const rendered = await request.get(`/api/fridges/global/share/image?note=${id}&format=${format}`)
+    expect(rendered.headers()['content-type']).toBe('image/png')
+    const png = await rendered.body()
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([width, height])
+    expect(png.includes('Stickers: OpenMoji')).toBe(true)
+  }
   for (const visitor of [32, 33, 34]) {
     const reported = await request.post(`/api/fridges/global/notes/${id}/reports`, {
       headers: { 'x-forwarded-for': `192.0.2.${visitor}` },

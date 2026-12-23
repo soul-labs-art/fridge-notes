@@ -1,0 +1,37 @@
+"""T22 (S12): the api container migrates the database itself before it serves."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+DOCKERFILE = Path(__file__).resolve().parents[1] / "Dockerfile"
+STAGES = ("dev", "runtime")
+
+
+def command_of(stage: str) -> list[str]:
+    text = DOCKERFILE.read_text(encoding="utf-8")
+    blocks = re.split(r"(?m)^FROM .* AS ", text)[1:]
+    block = next(b for b in blocks if b.startswith(stage + "\n"))
+    cmds = re.findall(r"(?m)^CMD (\[.*\])$", block)
+    assert len(cmds) == 1, f"one CMD in the {stage} stage"
+    command: list[str] = json.loads(cmds[0])
+    return command
+
+
+@pytest.mark.parametrize("stage", STAGES)
+def test_the_container_migrates_and_then_replaces_the_shell_with_uvicorn(stage: str) -> None:
+    command = command_of(stage)
+
+    assert command[:2] == ["sh", "-c"] and len(command) == 3
+    script = command[2]
+    assert script.startswith("alembic upgrade head && exec uvicorn app.main:create_app --factory ")
+    assert "--host 0.0.0.0 --port 8000" in script
+    assert "--no-proxy-headers" in script
+    assert "--ws-max-size 1024" in script
+
+
+def test_only_the_dev_container_reloads() -> None:
+    assert "--reload" in command_of("dev")[2]
+    assert "--reload" not in command_of("runtime")[2]

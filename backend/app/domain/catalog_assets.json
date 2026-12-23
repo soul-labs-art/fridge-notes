@@ -1,0 +1,732 @@
+{
+  "stickers": {
+    "source": {
+      "package": "openmoji",
+      "version": "17.0.0",
+      "license": "CC-BY-SA-4.0"
+    },
+    "groups": [
+      {
+        "key": "food",
+        "stickers": [
+          {
+            "hexcode": "1F34E",
+            "annotation": "red apple"
+          },
+          {
+            "hexcode": "1F34F",
+            "annotation": "green apple"
+          },
+          {
+            "hexcode": "1F350",
+            "annotation": "pear"
+          },
+          {
+            "hexcode": "1F34A",
+            "annotation": "tangerine"
+          },
+          {
+            "hexcode": "1F34B",
+            "annotation": "lemon"
+          },
+          {
+            "hexcode": "1F34C",
+            "annotation": "banana"
+          },
+          {
+            "hexcode": "1F349",
+            "annotation": "watermelon"
+          },
+          {
+            "hexcode": "1F347",
+            "annotation": "grapes"
+          },
+          {
+            "hexcode": "1F353",
+            "annotation": "strawberry"
+          },
+          {
+            "hexcode": "1FAD0",
+            "annotation": "blueberries"
+          },
+          {
+            "hexcode": "1F348",
+            "annotation": "melon"
+          },
+          {
+            "hexcode": "1F352",
+            "annotation": "cherries"
+          },
+          {
+            "hexcode": "1F351",
+            "annotation": "peach"
+          },
+          {
+            "hexcode": "1F96D",
+            "annotation": "mango"
+          },
+          {
+            "hexcode": "1F34D",
+            "annotation": "pineapple"
+          },
+          {
+            "hexcode": "1F95D",
+            "annotation": "kiwi fruit"
+          },
+          {
+            "hexcode": "1F951",
+            "annotation": "avocado"
+          },
+          {
+            "hexcode": "1F345",
+            "annotation": "tomato"
+          },
+          {
+            "hexcode": "1F346",
+            "annotation": "eggplant"
+          },
+          {
+            "hexcode": "1F955",
+            "annotation": "carrot"
+          },
+          {
+            "hexcode": "1F33D",
+            "annotation": "ear of corn"
+          },
+          {
+            "hexcode": "1F966",
+            "annotation": "broccoli"
+          },
+          {
+            "hexcode": "1F952",
+            "annotation": "cucumber"
+          },
+          {
+            "hexcode": "1F344",
+            "annotation": "mushroom"
+          },
+          {
+            "hexcode": "1F9C4",
+            "annotation": "garlic"
+          },
+          {
+            "hexcode": "1F9C5",
+            "annotation": "onion"
+          },
+          {
+            "hexcode": "1F9C0",
+            "annotation": "cheese wedge"
+          },
+          {
+            "hexcode": "1F95A",
+            "annotation": "egg"
+          },
+          {
+            "hexcode": "1F35E",
+            "annotation": "bread"
+          },
+          {
+            "hexcode": "1F950",
+            "annotation": "croissant"
+          },
+          {
+            "hexcode": "1F956",
+            "annotation": "baguette bread"
+          },
+          {
+            "hexcode": "1F355",
+            "annotation": "pizza"
+          },
+          {
+            "hexcode": "1F354",
+            "annotation": "hamburger"
+          },
+          {
+            "hexcode": "1F35F",
+            "annotation": "french fries"
+          },
+          {
+            "hexcode": "1F32E",
+            "annotation": "taco"
+          },
+          {
+            "hexcode": "1F359",
+            "annotation": "rice ball"
+          },
+          {
+            "hexcode": "1F35C",
+            "annotation": "steaming bowl"
+          },
+          {
+            "hexcode": "1F363",
+            "annotation": "sushi"
+          },
+          {
+            "hexcode": "1F36A",
+            "annotation": "cookie"
+          },
+          {
+            "hexcode": "1F370",
+            "annotation": "shortcake"
+          },
+          {
+            "hexcode": "1F9C1",
+            "annotation": "cupcake"
+          },
+          {
+            "hexcode": "1F36B",
+            "annotation": "chocolate bar"
+          },
+          {
+            "hexcode": "1F36C",
+            "annotation": "candy"
+          },
+          {
+            "hexcode": "1F36D",
+            "annotation": "lollipop"
+          },
+          {
+            "hexcode": "1F366",
+            "annotation": "soft ice cream"
+          },
+          {
+            "hexcode": "1F369",
+            "annotation": "doughnut"
+          },
+          {
+            "hexcode": "1F36F",
+            "annotation": "honey pot"
+          },
+          {
+            "hexcode": "1F372",
+            "annotation": "pot of food"
+          }
+        ]
+      },
+      {
+        "key": "kitchen",
+        "stickers": [
+          {
+            "hexcode": "1F95B",
+            "annotation": "glass of milk"
+          },
+          {
+            "hexcode": "2615",
+            "annotation": "hot beverage"
+          },
+          {
+            "hexcode": "1F375",
+            "annotation": "teacup without handle"
+          },
+          {
+            "hexcode": "1F9C3",
+            "annotation": "beverage box"
+          },
+          {
+            "hexcode": "1F9CB",
+            "annotation": "bubble tea"
+          },
+          {
+            "hexcode": "1F9CA",
+            "annotation": "ice"
+          },
+          {
+            "hexcode": "1F374",
+            "annotation": "fork and knife"
+          },
+          {
+            "hexcode": "1F944",
+            "annotation": "spoon"
+          },
+          {
+            "hexcode": "1F37D",
+            "annotation": "fork and knife with plate"
+          },
+          {
+            "hexcode": "1F373",
+            "annotation": "cooking"
+          },
+          {
+            "hexcode": "1FAD6",
+            "annotation": "teapot"
+          },
+          {
+            "hexcode": "1F9C2",
+            "annotation": "salt"
+          },
+          {
+            "hexcode": "1FAD9",
+            "annotation": "jar"
+          },
+          {
+            "hexcode": "1FAD7",
+            "annotation": "pouring liquid"
+          },
+          {
+            "hexcode": "1F962",
+            "annotation": "chopsticks"
+          },
+          {
+            "hexcode": "1F37F",
+            "annotation": "popcorn"
+          }
+        ]
+      },
+      {
+        "key": "animals",
+        "stickers": [
+          {
+            "hexcode": "1F431",
+            "annotation": "cat face"
+          },
+          {
+            "hexcode": "1F436",
+            "annotation": "dog face"
+          },
+          {
+            "hexcode": "1F430",
+            "annotation": "rabbit face"
+          },
+          {
+            "hexcode": "1F41D",
+            "annotation": "honeybee"
+          },
+          {
+            "hexcode": "1F98A",
+            "annotation": "fox"
+          },
+          {
+            "hexcode": "1F43B",
+            "annotation": "bear"
+          },
+          {
+            "hexcode": "1F43C",
+            "annotation": "panda"
+          },
+          {
+            "hexcode": "1F428",
+            "annotation": "koala"
+          },
+          {
+            "hexcode": "1F42D",
+            "annotation": "mouse face"
+          },
+          {
+            "hexcode": "1F439",
+            "annotation": "hamster"
+          },
+          {
+            "hexcode": "1F438",
+            "annotation": "frog"
+          },
+          {
+            "hexcode": "1F427",
+            "annotation": "penguin"
+          },
+          {
+            "hexcode": "1F986",
+            "annotation": "duck"
+          },
+          {
+            "hexcode": "1F989",
+            "annotation": "owl"
+          },
+          {
+            "hexcode": "1F98B",
+            "annotation": "butterfly"
+          },
+          {
+            "hexcode": "1F41E",
+            "annotation": "lady beetle"
+          },
+          {
+            "hexcode": "1F422",
+            "annotation": "turtle"
+          },
+          {
+            "hexcode": "1F40C",
+            "annotation": "snail"
+          },
+          {
+            "hexcode": "1F41F",
+            "annotation": "fish"
+          },
+          {
+            "hexcode": "1F419",
+            "annotation": "octopus"
+          },
+          {
+            "hexcode": "1F994",
+            "annotation": "hedgehog"
+          },
+          {
+            "hexcode": "1F9A6",
+            "annotation": "otter"
+          }
+        ]
+      },
+      {
+        "key": "nature",
+        "stickers": [
+          {
+            "hexcode": "1F338",
+            "annotation": "cherry blossom"
+          },
+          {
+            "hexcode": "1F33B",
+            "annotation": "sunflower"
+          },
+          {
+            "hexcode": "1F337",
+            "annotation": "tulip"
+          },
+          {
+            "hexcode": "1F339",
+            "annotation": "rose"
+          },
+          {
+            "hexcode": "1F33A",
+            "annotation": "hibiscus"
+          },
+          {
+            "hexcode": "1F33C",
+            "annotation": "blossom"
+          },
+          {
+            "hexcode": "1F490",
+            "annotation": "bouquet"
+          },
+          {
+            "hexcode": "1FAB7",
+            "annotation": "lotus"
+          },
+          {
+            "hexcode": "1F331",
+            "annotation": "seedling"
+          },
+          {
+            "hexcode": "1F340",
+            "annotation": "four leaf clover"
+          },
+          {
+            "hexcode": "1F33F",
+            "annotation": "herb"
+          },
+          {
+            "hexcode": "1F343",
+            "annotation": "leaf fluttering in wind"
+          },
+          {
+            "hexcode": "1F342",
+            "annotation": "fallen leaf"
+          },
+          {
+            "hexcode": "1F341",
+            "annotation": "maple leaf"
+          },
+          {
+            "hexcode": "1F335",
+            "annotation": "cactus"
+          },
+          {
+            "hexcode": "1FAB4",
+            "annotation": "potted plant"
+          },
+          {
+            "hexcode": "1F332",
+            "annotation": "evergreen tree"
+          },
+          {
+            "hexcode": "1F334",
+            "annotation": "palm tree"
+          }
+        ]
+      },
+      {
+        "key": "sky",
+        "stickers": [
+          {
+            "hexcode": "1F308",
+            "annotation": "rainbow"
+          },
+          {
+            "hexcode": "2600",
+            "annotation": "sun"
+          },
+          {
+            "hexcode": "2601",
+            "annotation": "cloud"
+          },
+          {
+            "hexcode": "26C5",
+            "annotation": "sun behind cloud"
+          },
+          {
+            "hexcode": "1F319",
+            "annotation": "crescent moon"
+          },
+          {
+            "hexcode": "1F31B",
+            "annotation": "first quarter moon face"
+          },
+          {
+            "hexcode": "1F315",
+            "annotation": "full moon"
+          },
+          {
+            "hexcode": "2B50",
+            "annotation": "star"
+          },
+          {
+            "hexcode": "1F31F",
+            "annotation": "glowing star"
+          },
+          {
+            "hexcode": "2728",
+            "annotation": "sparkles"
+          },
+          {
+            "hexcode": "2604",
+            "annotation": "comet"
+          },
+          {
+            "hexcode": "1F30C",
+            "annotation": "milky way"
+          },
+          {
+            "hexcode": "2744",
+            "annotation": "snowflake"
+          },
+          {
+            "hexcode": "1F4A7",
+            "annotation": "droplet"
+          },
+          {
+            "hexcode": "26A1",
+            "annotation": "high voltage"
+          }
+        ]
+      },
+      {
+        "key": "hearts",
+        "stickers": [
+          {
+            "hexcode": "1F496",
+            "annotation": "sparkling heart"
+          },
+          {
+            "hexcode": "2764",
+            "annotation": "red heart"
+          },
+          {
+            "hexcode": "1F9E1",
+            "annotation": "orange heart"
+          },
+          {
+            "hexcode": "1F49B",
+            "annotation": "yellow heart"
+          },
+          {
+            "hexcode": "1F49A",
+            "annotation": "green heart"
+          },
+          {
+            "hexcode": "1F499",
+            "annotation": "blue heart"
+          },
+          {
+            "hexcode": "1F49C",
+            "annotation": "purple heart"
+          },
+          {
+            "hexcode": "1FA77",
+            "annotation": "pink heart"
+          },
+          {
+            "hexcode": "1FA75",
+            "annotation": "light blue heart"
+          },
+          {
+            "hexcode": "1F90D",
+            "annotation": "white heart"
+          },
+          {
+            "hexcode": "1F495",
+            "annotation": "two hearts"
+          },
+          {
+            "hexcode": "1F49D",
+            "annotation": "heart with ribbon"
+          }
+        ]
+      },
+      {
+        "key": "faces",
+        "stickers": [
+          {
+            "hexcode": "1F600",
+            "annotation": "grinning face"
+          },
+          {
+            "hexcode": "1F60A",
+            "annotation": "smiling face with smiling eyes"
+          },
+          {
+            "hexcode": "1F609",
+            "annotation": "winking face"
+          },
+          {
+            "hexcode": "1F60D",
+            "annotation": "smiling face with heart-eyes"
+          },
+          {
+            "hexcode": "1F970",
+            "annotation": "smiling face with hearts"
+          },
+          {
+            "hexcode": "1F929",
+            "annotation": "star-struck"
+          },
+          {
+            "hexcode": "1F917",
+            "annotation": "smiling face with open hands"
+          },
+          {
+            "hexcode": "1F979",
+            "annotation": "face holding back tears"
+          },
+          {
+            "hexcode": "1F634",
+            "annotation": "sleeping face"
+          },
+          {
+            "hexcode": "1F60C",
+            "annotation": "relieved face"
+          },
+          {
+            "hexcode": "1F643",
+            "annotation": "upside-down face"
+          }
+        ]
+      },
+      {
+        "key": "party",
+        "stickers": [
+          {
+            "hexcode": "1F389",
+            "annotation": "party popper"
+          },
+          {
+            "hexcode": "1F38A",
+            "annotation": "confetti ball"
+          },
+          {
+            "hexcode": "1F388",
+            "annotation": "balloon"
+          },
+          {
+            "hexcode": "1F381",
+            "annotation": "wrapped gift"
+          },
+          {
+            "hexcode": "1F380",
+            "annotation": "ribbon"
+          },
+          {
+            "hexcode": "1F382",
+            "annotation": "birthday cake"
+          },
+          {
+            "hexcode": "1F3B6",
+            "annotation": "musical notes"
+          },
+          {
+            "hexcode": "1F38F",
+            "annotation": "carp streamer"
+          }
+        ]
+      }
+    ]
+  },
+  "shapes": {
+    "source": {
+      "package": "@oreo-design/doodle-icons",
+      "version": "0.3.2",
+      "license": "MIT"
+    },
+    "shapes": [
+      {
+        "key": "heart",
+        "icon": "heart"
+      },
+      {
+        "key": "star",
+        "icon": "star"
+      },
+      {
+        "key": "flower",
+        "icon": "flower"
+      },
+      {
+        "key": "sun",
+        "icon": "sun"
+      },
+      {
+        "key": "cloud",
+        "icon": "clouds"
+      },
+      {
+        "key": "arrow",
+        "icon": "arrow-right"
+      },
+      {
+        "key": "circle",
+        "icon": "circle"
+      },
+      {
+        "key": "smile",
+        "icon": "smile"
+      },
+      {
+        "key": "leaf",
+        "icon": "leaf"
+      },
+      {
+        "key": "moon",
+        "icon": "moon"
+      },
+      {
+        "key": "rain",
+        "icon": "rain"
+      },
+      {
+        "key": "umbrella",
+        "icon": "umbrella"
+      },
+      {
+        "key": "fish",
+        "icon": "fish"
+      },
+      {
+        "key": "book",
+        "icon": "book"
+      },
+      {
+        "key": "snowflake",
+        "icon": "snowflake"
+      },
+      {
+        "key": "balloons",
+        "icon": "balloons"
+      },
+      {
+        "key": "hearts",
+        "icon": "hearts"
+      },
+      {
+        "key": "sunflower",
+        "icon": "sunflower"
+      }
+    ]
+  }
+}

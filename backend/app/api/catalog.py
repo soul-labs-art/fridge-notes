@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.schemas import CatalogOut, LimitsOut, SwatchOut
+from app.api.schemas import CatalogOut, LimitsOut, StickerGroupOut, SwatchOut
 from app.domain import catalog
 
 router = APIRouter(prefix="/api", tags=["catalog"])
@@ -15,6 +15,10 @@ async def get_catalog() -> CatalogOut:
         paper_shapes=list(catalog.PAPER_SHAPES),
         shapes=list(catalog.SHAPES),
         stickers=list(catalog.STICKERS),
+        sticker_groups=[
+            StickerGroupOut(key=key, stickers=list(stickers))
+            for key, stickers in catalog.STICKER_GROUPS
+        ],
         limits=LimitsOut(
             text_max=catalog.TEXT_MAX,
             strokes_max=catalog.STROKES_MAX,

@@ -90,18 +90,17 @@ export function hoverScale(zoom: number): number {
   return clamp(0.85 / zoom, 1.12, 2.2)
 }
 
-/** The memory banner is a paper cut-out this wide, taped near the top-left of the door (S27). */
-export const BANNER = { w: 340, edge: 8, inset: 0.08, over: 4 } as const
+/** The memory banner is a paper cut-out this wide, taped over the centre of the door (S27). */
+export const BANNER = { w: 400, edge: 8, over: 4 } as const
 
 /**
- * Where the memory banner goes on screen: just inside the door's upper-left corner, so its tape sits on the door's
- * top rim. It keeps its own size at any zoom and stays within the viewport when the door is panned away.
+ * Where the memory banner goes on screen: centred along the door's top rim. It keeps its own size at any zoom and stays within the viewport when the door is panned away.
  */
 export function bannerSpot(view: View, viewport: Viewport): { left: number; top: number; width: number } {
   const width = Math.max(0, Math.min(BANNER.w, viewport.w - 2 * BANNER.edge))
   return {
     width,
-    left: clamp(view.tx + (DOOR.x + DOOR.w * BANNER.inset) * view.zoom, BANNER.edge, Math.max(BANNER.edge, viewport.w - width - BANNER.edge)),
+    left: clamp(view.tx + (DOOR.x + DOOR.w / 2) * view.zoom - width / 2, BANNER.edge, Math.max(BANNER.edge, viewport.w - width - BANNER.edge)),
     top: Math.max(BANNER.edge, view.ty + DOOR.y * view.zoom + BANNER.over),
   }
 }

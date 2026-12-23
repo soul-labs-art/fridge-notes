@@ -1,0 +1,602 @@
+{
+  "1F34E": {
+    "en": "red apple",
+    "es": "Manzana roja"
+  },
+  "1F34F": {
+    "en": "green apple",
+    "es": "Manzana verde"
+  },
+  "1F350": {
+    "en": "pear",
+    "es": "Pera"
+  },
+  "1F34A": {
+    "en": "tangerine",
+    "es": "Mandarina"
+  },
+  "1F34B": {
+    "en": "lemon",
+    "es": "Limón"
+  },
+  "1F34C": {
+    "en": "banana",
+    "es": "Banano"
+  },
+  "1F349": {
+    "en": "watermelon",
+    "es": "Sandía"
+  },
+  "1F347": {
+    "en": "grapes",
+    "es": "Uvas"
+  },
+  "1F353": {
+    "en": "strawberry",
+    "es": "Fresa"
+  },
+  "1FAD0": {
+    "en": "blueberries",
+    "es": "Arándanos"
+  },
+  "1F348": {
+    "en": "melon",
+    "es": "Melón"
+  },
+  "1F352": {
+    "en": "cherries",
+    "es": "Cerezas"
+  },
+  "1F351": {
+    "en": "peach",
+    "es": "Durazno"
+  },
+  "1F96D": {
+    "en": "mango",
+    "es": "Mango"
+  },
+  "1F34D": {
+    "en": "pineapple",
+    "es": "Piña"
+  },
+  "1F95D": {
+    "en": "kiwi fruit",
+    "es": "Kiwi"
+  },
+  "1F951": {
+    "en": "avocado",
+    "es": "Aguacate"
+  },
+  "1F345": {
+    "en": "tomato",
+    "es": "Tomate"
+  },
+  "1F346": {
+    "en": "eggplant",
+    "es": "Berenjena"
+  },
+  "1F955": {
+    "en": "carrot",
+    "es": "Zanahoria"
+  },
+  "1F33D": {
+    "en": "ear of corn",
+    "es": "Maíz"
+  },
+  "1F966": {
+    "en": "broccoli",
+    "es": "Brócoli"
+  },
+  "1F952": {
+    "en": "cucumber",
+    "es": "Pepino"
+  },
+  "1F344": {
+    "en": "mushroom",
+    "es": "Hongo"
+  },
+  "1F9C4": {
+    "en": "garlic",
+    "es": "Ajo"
+  },
+  "1F9C5": {
+    "en": "onion",
+    "es": "Cebolla"
+  },
+  "1F9C0": {
+    "en": "cheese wedge",
+    "es": "Queso"
+  },
+  "1F95A": {
+    "en": "egg",
+    "es": "Huevo"
+  },
+  "1F35E": {
+    "en": "bread",
+    "es": "Pan"
+  },
+  "1F950": {
+    "en": "croissant",
+    "es": "Croissant"
+  },
+  "1F956": {
+    "en": "baguette bread",
+    "es": "Baguette"
+  },
+  "1F355": {
+    "en": "pizza",
+    "es": "Pizza"
+  },
+  "1F354": {
+    "en": "hamburger",
+    "es": "Hamburguesa"
+  },
+  "1F35F": {
+    "en": "french fries",
+    "es": "Papas fritas"
+  },
+  "1F32E": {
+    "en": "taco",
+    "es": "Taco"
+  },
+  "1F359": {
+    "en": "rice ball",
+    "es": "Bola de arroz"
+  },
+  "1F35C": {
+    "en": "steaming bowl",
+    "es": "Ramen"
+  },
+  "1F363": {
+    "en": "sushi",
+    "es": "Sushi"
+  },
+  "1F36A": {
+    "en": "cookie",
+    "es": "Galleta"
+  },
+  "1F370": {
+    "en": "shortcake",
+    "es": "Porción de torta"
+  },
+  "1F9C1": {
+    "en": "cupcake",
+    "es": "Cupcake"
+  },
+  "1F36B": {
+    "en": "chocolate bar",
+    "es": "Chocolate"
+  },
+  "1F36C": {
+    "en": "candy",
+    "es": "Caramelo"
+  },
+  "1F36D": {
+    "en": "lollipop",
+    "es": "Paleta"
+  },
+  "1F366": {
+    "en": "soft ice cream",
+    "es": "Helado"
+  },
+  "1F369": {
+    "en": "doughnut",
+    "es": "Dona"
+  },
+  "1F36F": {
+    "en": "honey pot",
+    "es": "Miel"
+  },
+  "1F372": {
+    "en": "pot of food",
+    "es": "Guiso"
+  },
+  "1F95B": {
+    "en": "glass of milk",
+    "es": "Leche"
+  },
+  "2615": {
+    "en": "hot beverage",
+    "es": "Café"
+  },
+  "1F375": {
+    "en": "teacup without handle",
+    "es": "Té"
+  },
+  "1F9C3": {
+    "en": "beverage box",
+    "es": "Jugo"
+  },
+  "1F9CB": {
+    "en": "bubble tea",
+    "es": "Té de burbujas"
+  },
+  "1F9CA": {
+    "en": "ice",
+    "es": "Hielo"
+  },
+  "1F374": {
+    "en": "fork and knife",
+    "es": "Cubiertos"
+  },
+  "1F944": {
+    "en": "spoon",
+    "es": "Cuchara"
+  },
+  "1F37D": {
+    "en": "fork and knife with plate",
+    "es": "Plato y cubiertos"
+  },
+  "1F373": {
+    "en": "cooking",
+    "es": "Sartén con huevo"
+  },
+  "1FAD6": {
+    "en": "teapot",
+    "es": "Tetera"
+  },
+  "1F9C2": {
+    "en": "salt",
+    "es": "Sal"
+  },
+  "1FAD9": {
+    "en": "jar",
+    "es": "Frasco"
+  },
+  "1FAD7": {
+    "en": "pouring liquid",
+    "es": "Vaso con tapa"
+  },
+  "1F962": {
+    "en": "chopsticks",
+    "es": "Palillos"
+  },
+  "1F37F": {
+    "en": "popcorn",
+    "es": "Palomitas"
+  },
+  "1F431": {
+    "en": "cat face",
+    "es": "Gato"
+  },
+  "1F436": {
+    "en": "dog face",
+    "es": "Perro"
+  },
+  "1F430": {
+    "en": "rabbit face",
+    "es": "Conejo"
+  },
+  "1F41D": {
+    "en": "honeybee",
+    "es": "Abeja"
+  },
+  "1F98A": {
+    "en": "fox",
+    "es": "Zorro"
+  },
+  "1F43B": {
+    "en": "bear",
+    "es": "Oso"
+  },
+  "1F43C": {
+    "en": "panda",
+    "es": "Panda"
+  },
+  "1F428": {
+    "en": "koala",
+    "es": "Koala"
+  },
+  "1F42D": {
+    "en": "mouse face",
+    "es": "Ratón"
+  },
+  "1F439": {
+    "en": "hamster",
+    "es": "Hámster"
+  },
+  "1F438": {
+    "en": "frog",
+    "es": "Rana"
+  },
+  "1F427": {
+    "en": "penguin",
+    "es": "Pingüino"
+  },
+  "1F986": {
+    "en": "duck",
+    "es": "Pato"
+  },
+  "1F989": {
+    "en": "owl",
+    "es": "Búho"
+  },
+  "1F98B": {
+    "en": "butterfly",
+    "es": "Mariposa"
+  },
+  "1F41E": {
+    "en": "lady beetle",
+    "es": "Mariquita"
+  },
+  "1F422": {
+    "en": "turtle",
+    "es": "Tortuga"
+  },
+  "1F40C": {
+    "en": "snail",
+    "es": "Caracol"
+  },
+  "1F41F": {
+    "en": "fish",
+    "es": "Pez"
+  },
+  "1F419": {
+    "en": "octopus",
+    "es": "Pulpo"
+  },
+  "1F994": {
+    "en": "hedgehog",
+    "es": "Erizo"
+  },
+  "1F9A6": {
+    "en": "otter",
+    "es": "Nutria"
+  },
+  "1F338": {
+    "en": "cherry blossom",
+    "es": "Flor de cerezo"
+  },
+  "1F33B": {
+    "en": "sunflower",
+    "es": "Girasol"
+  },
+  "1F337": {
+    "en": "tulip",
+    "es": "Tulipán"
+  },
+  "1F339": {
+    "en": "rose",
+    "es": "Rosa"
+  },
+  "1F33A": {
+    "en": "hibiscus",
+    "es": "Hibisco"
+  },
+  "1F33C": {
+    "en": "blossom",
+    "es": "Flor"
+  },
+  "1F490": {
+    "en": "bouquet",
+    "es": "Ramo"
+  },
+  "1FAB7": {
+    "en": "lotus",
+    "es": "Loto"
+  },
+  "1F331": {
+    "en": "seedling",
+    "es": "Brote"
+  },
+  "1F340": {
+    "en": "four leaf clover",
+    "es": "Trébol"
+  },
+  "1F33F": {
+    "en": "herb",
+    "es": "Hierba"
+  },
+  "1F343": {
+    "en": "leaf fluttering in wind",
+    "es": "Hojas al viento"
+  },
+  "1F342": {
+    "en": "fallen leaf",
+    "es": "Hojas caídas"
+  },
+  "1F341": {
+    "en": "maple leaf",
+    "es": "Hoja de arce"
+  },
+  "1F335": {
+    "en": "cactus",
+    "es": "Cactus"
+  },
+  "1FAB4": {
+    "en": "potted plant",
+    "es": "Planta en maceta"
+  },
+  "1F332": {
+    "en": "evergreen tree",
+    "es": "Pino"
+  },
+  "1F334": {
+    "en": "palm tree",
+    "es": "Palmera"
+  },
+  "1F308": {
+    "en": "rainbow",
+    "es": "Arcoíris"
+  },
+  "2600": {
+    "en": "sun",
+    "es": "Sol"
+  },
+  "2601": {
+    "en": "cloud",
+    "es": "Nube"
+  },
+  "26C5": {
+    "en": "sun behind cloud",
+    "es": "Sol con nube"
+  },
+  "1F319": {
+    "en": "crescent moon",
+    "es": "Luna creciente"
+  },
+  "1F31B": {
+    "en": "first quarter moon face",
+    "es": "Luna con cara"
+  },
+  "1F315": {
+    "en": "full moon",
+    "es": "Luna llena"
+  },
+  "2B50": {
+    "en": "star",
+    "es": "Estrella"
+  },
+  "1F31F": {
+    "en": "glowing star",
+    "es": "Estrella brillante"
+  },
+  "2728": {
+    "en": "sparkles",
+    "es": "Destellos"
+  },
+  "2604": {
+    "en": "comet",
+    "es": "Cometa"
+  },
+  "1F30C": {
+    "en": "milky way",
+    "es": "Vía Láctea"
+  },
+  "2744": {
+    "en": "snowflake",
+    "es": "Copo de nieve"
+  },
+  "1F4A7": {
+    "en": "droplet",
+    "es": "Gota de agua"
+  },
+  "26A1": {
+    "en": "high voltage",
+    "es": "Rayo"
+  },
+  "1F496": {
+    "en": "sparkling heart",
+    "es": "Corazón brillante"
+  },
+  "2764": {
+    "en": "red heart",
+    "es": "Corazón rojo"
+  },
+  "1F9E1": {
+    "en": "orange heart",
+    "es": "Corazón naranja"
+  },
+  "1F49B": {
+    "en": "yellow heart",
+    "es": "Corazón amarillo"
+  },
+  "1F49A": {
+    "en": "green heart",
+    "es": "Corazón verde"
+  },
+  "1F499": {
+    "en": "blue heart",
+    "es": "Corazón azul"
+  },
+  "1F49C": {
+    "en": "purple heart",
+    "es": "Corazón morado"
+  },
+  "1FA77": {
+    "en": "pink heart",
+    "es": "Corazón rosa"
+  },
+  "1FA75": {
+    "en": "light blue heart",
+    "es": "Corazón celeste"
+  },
+  "1F90D": {
+    "en": "white heart",
+    "es": "Corazón blanco"
+  },
+  "1F495": {
+    "en": "two hearts",
+    "es": "Dos corazones"
+  },
+  "1F49D": {
+    "en": "heart with ribbon",
+    "es": "Corazón con lazo"
+  },
+  "1F600": {
+    "en": "grinning face",
+    "es": "Cara sonriente"
+  },
+  "1F60A": {
+    "en": "smiling face with smiling eyes",
+    "es": "Sonrisa con mejillas"
+  },
+  "1F609": {
+    "en": "winking face",
+    "es": "Guiño"
+  },
+  "1F60D": {
+    "en": "smiling face with heart-eyes",
+    "es": "Ojos de corazón"
+  },
+  "1F970": {
+    "en": "smiling face with hearts",
+    "es": "Cara con corazones"
+  },
+  "1F929": {
+    "en": "star-struck",
+    "es": "Ojos de estrella"
+  },
+  "1F917": {
+    "en": "smiling face with open hands",
+    "es": "Abrazo"
+  },
+  "1F979": {
+    "en": "face holding back tears",
+    "es": "Emoción contenida"
+  },
+  "1F634": {
+    "en": "sleeping face",
+    "es": "Cara dormida"
+  },
+  "1F60C": {
+    "en": "relieved face",
+    "es": "Cara aliviada"
+  },
+  "1F643": {
+    "en": "upside-down face",
+    "es": "Cara al revés"
+  },
+  "1F389": {
+    "en": "party popper",
+    "es": "Confeti"
+  },
+  "1F38A": {
+    "en": "confetti ball",
+    "es": "Bola de confeti"
+  },
+  "1F388": {
+    "en": "balloon",
+    "es": "Globo"
+  },
+  "1F381": {
+    "en": "wrapped gift",
+    "es": "Regalo"
+  },
+  "1F380": {
+    "en": "ribbon",
+    "es": "Lazo"
+  },
+  "1F382": {
+    "en": "birthday cake",
+    "es": "Torta de cumpleaños"
+  },
+  "1F3B6": {
+    "en": "musical notes",
+    "es": "Notas musicales"
+  },
+  "1F38F": {
+    "en": "carp streamer",
+    "es": "Banderines de pez"
+  }
+}

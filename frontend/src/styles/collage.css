@@ -21,8 +21,16 @@
 }
 
 @media (min-width: calc(1240px * 0.9)) and (min-height: calc(800px * 0.9)) {
+  .stage {
+    /* A desktop view uses the coordinates of the original 1440 × 900 collage. */
+    --collage-unit: min(calc(100 * var(--vw) / 1440), calc(100 * var(--vh) / 900));
+    --collage-scale: calc(var(--collage-unit) / 1px);
+    --collage-side: max(0px, calc((100 * var(--vw) - 1440 * var(--collage-unit)) / 2));
+  }
+
   .stage--editor .fv {
-    right: 604px;
+    right: calc(604 * var(--collage-unit) + var(--collage-side));
+    left: var(--collage-side);
   }
 
   .stage--editor .stage__kraft {

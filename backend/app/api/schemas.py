@@ -353,6 +353,11 @@ class LimitsOut(BaseModel):
     rotation_max: int
 
 
+class StickerGroupOut(BaseModel):
+    key: str
+    stickers: list[str]
+
+
 class CatalogOut(BaseModel):
     papers: list[SwatchOut]
     inks: list[SwatchOut]
@@ -360,4 +365,5 @@ class CatalogOut(BaseModel):
     paper_shapes: list[str]
     shapes: list[str]
     stickers: list[str]
+    sticker_groups: list[StickerGroupOut]
     limits: LimitsOut

@@ -28,10 +28,12 @@ export const useShare = create<ShareState>((set) => {
 export const shareQuery = (target: ShareTarget): Record<string, string> =>
   'note' in target ? { note: target.note } : { at: target.at }
 
-export const shareUrl = (target: ShareTarget) => {
+export const shareUrl = (target: ShareTarget, lang?: string) => {
   const path = 'note' in target ? `/n/${encodeURIComponent(target.note)}` : `/?${new URLSearchParams(shareQuery(target))}`
-  return new URL(path, location.origin).href
+  const url = new URL(path, location.origin)
+  if (lang === 'es' || lang === 'en') url.searchParams.set('lang', lang)
+  return url.href
 }
 
-export const shareImagePath = (target: ShareTarget, format: ShareFormat) =>
-  `/api/fridges/global/share/image?${new URLSearchParams({ ...shareQuery(target), format })}`
+export const shareImagePath = (target: ShareTarget, format: ShareFormat, lang: string) =>
+  `/api/fridges/global/share/image?${new URLSearchParams({ ...shareQuery(target), format, lang })}`

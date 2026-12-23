@@ -387,16 +387,34 @@
 }
 
 @media (min-width: calc(1240px * 0.9)) and (min-height: calc(800px * 0.9)) {
+  .stage .brandp {
+    left: calc(24 * var(--collage-unit) + var(--collage-side));
+    top: calc(20 * var(--collage-unit));
+    scale: var(--collage-scale, 1);
+    transform-origin: top left;
+  }
+
   .stage--editor .brandp {
-    left: auto;
-    right: 276px;
+    left: calc(864 * var(--collage-unit) + var(--collage-side));
+  }
+
+  .stage .capp {
+    top: calc(22 * var(--collage-unit));
+    right: calc(22 * var(--collage-unit) + var(--collage-side));
+    scale: var(--collage-scale, 1);
+    transform-origin: top right;
+  }
+
+  .stage .under-wrap {
+    left: calc(24 * var(--collage-unit) + var(--collage-side));
+    top: calc(118 * var(--collage-unit));
+    scale: var(--collage-scale, 1);
+    transform-origin: top left;
   }
 
   .stage--editor .under-wrap {
-    left: auto;
-    top: auto;
-    right: 126px;
-    bottom: 80px;
+    left: calc(884 * var(--collage-unit) + var(--collage-side));
+    top: calc(702 * var(--collage-unit));
     width: 430px;
   }
 
@@ -404,16 +422,18 @@
     transform: rotate(-1.2deg);
   }
 
-  .stage .dtp {
-    top: min(292px, calc(100% - 430px));
-    right: 24px;
-    bottom: auto;
-    width: 520px;
-    transform: rotate(-0.9deg);
+  .stage .cmptab {
+    top: calc(116 * var(--collage-unit));
+    right: calc(30 * var(--collage-unit) + var(--collage-side));
+    scale: var(--collage-scale, 1);
+    transform-origin: top right;
   }
 
-  .stage .dtp__window {
-    min-height: 426px;
+  .stage .taskbar {
+    right: calc(8 * var(--collage-unit) + var(--collage-side));
+    bottom: calc(10 * var(--collage-unit));
+    scale: var(--collage-scale, 1);
+    transform-origin: bottom right;
   }
 }
 

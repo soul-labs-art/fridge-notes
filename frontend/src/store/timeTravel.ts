@@ -10,6 +10,7 @@ interface TimeTravelState {
   kind: 'day' | 'week'
   /** The date/time window is open. */
   open: boolean
+  returnedToToday: boolean
 
   /** One click on a day: the end of that UTC day. Today is the live fridge. */
   goToDay: (date: string) => void
@@ -28,6 +29,7 @@ const live = { at: null, kind: 'day' } as const
 export const useTimeTravel = create<TimeTravelState>((set) => ({
   ...live,
   open: false,
+  returnedToToday: false,
 
   goToDay: (date) => set(date >= todayKey() ? live : { at: endOfDay(date), kind: 'day' }),
   goToWeek: (date) => {
@@ -35,7 +37,7 @@ export const useTimeTravel = create<TimeTravelState>((set) => ({
     set(end >= todayKey() ? live : { at: endOfDay(end), kind: 'week' })
   },
   setAt: (at) => set(at ? { at, kind: 'day' } : live),
-  backToToday: () => set(live),
+  backToToday: () => set({ ...live, returnedToToday: true }),
   setOpen: (open) => set({ open }),
   hydrate: (search) => {
     const at = parseAt(new URLSearchParams(search).get('at'), Date.now())

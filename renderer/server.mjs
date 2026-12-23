@@ -1,7 +1,9 @@
 import { createServer } from 'node:http'
+import { crc32 } from 'node:zlib'
 import { chromium } from 'playwright-core'
 
 const origin = new URL(process.env.RENDER_WEB_ORIGIN || 'http://web:5173').origin
+const publicHost = new URL(process.env.RENDER_PUBLIC_ORIGIN || 'http://localhost:5173').host
 const formats = {
   story: { width: 1080, height: 1920 },
   square: { width: 1080, height: 1080 },
@@ -12,12 +14,24 @@ const SLUG = /^[a-z0-9-]{1,64}$/
 let browser
 let active = 0
 
+/** Keep the attribution with the PNG, outside the artwork itself. */
+function withStickerAttribution(png) {
+  const type = Buffer.from('iTXt')
+  const data = Buffer.from('Copyright\0\0\0\0\0Stickers: OpenMoji (https://openmoji.org/), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Unmodified artwork.')
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(data.length)
+  const checksum = Buffer.alloc(4)
+  checksum.writeUInt32BE(crc32(Buffer.concat([type, data])))
+  return Buffer.concat([png.subarray(0, -12), length, type, data, checksum, png.subarray(-12)])
+}
+
 createServer(async (request, response) => {
   const url = new URL(request.url, 'http://renderer')
   const format = url.searchParams.get('format')
   const slug = url.searchParams.get('slug')
   const at = url.searchParams.get('at')
   const note = url.searchParams.get('note')
+  const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'es'
   if (request.method !== 'GET' || url.pathname !== '/image') {
     response.writeHead(404).end()
     return
@@ -47,11 +61,12 @@ createServer(async (request, response) => {
     context = await chromiumBrowser.newContext({
       viewport: formats[format],
       deviceScaleFactor: 1,
+      locale: lang === 'en' ? 'en-US' : 'es',
       serviceWorkers: 'block',
       reducedMotion: 'reduce',
     })
     const target = new URL('/_render/share', origin)
-    target.search = new URLSearchParams({ slug, format, ...(at ? { at } : { note }) })
+    target.search = new URLSearchParams({ slug, format, lang, publicHost, ...(at ? { at } : { note }) })
     // A rendered card only needs the app's own scripts, assets and read-only data.
     await context.route('**/*', route => {
       const resource = new URL(route.request().url())
@@ -61,11 +76,12 @@ createServer(async (request, response) => {
     })
     const page = await context.newPage()
     await page.routeWebSocket('**/*', socket => socket.close())
-    await page.goto(target.href, { waitUntil: 'domcontentloaded', timeout: 10000 })
-    await page.locator('[data-share-ready]').waitFor({ timeout: 10000 })
-    await page.waitForLoadState('networkidle', { timeout: 4000 })
-    await page.evaluate(async () => { await document.fonts.ready })
-    const png = await page.screenshot({ type: 'png', animations: 'disabled', timeout: 5000 })
+    await page.goto(target.href, { waitUntil: 'domcontentloaded', timeout: 8000 })
+    // The card reports its own readiness after layout, fonts and image decoding.
+    await page.locator('[data-share-ready]').waitFor({ timeout: 15000 })
+    const screenshot = await page.screenshot({ type: 'png', animations: 'disabled', timeout: 5000 })
+    const includesStickers = await page.locator('.sc-hero img[src^="/stickers/"]').count()
+    const png = includesStickers ? withStickerAttribution(screenshot) : screenshot
     response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }).end(png)
   } catch (error) {
     console.error('Share render failed:', error.message)

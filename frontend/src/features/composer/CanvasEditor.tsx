@@ -13,6 +13,7 @@ import { PAPER_SHAPES, safeRect } from '../fridge/paperShapes'
 import { StickerImage } from '../fridge/Sticker'
 import { CANVAS_ID, capture, onCanvas } from './canvas'
 import { eraserRadius, NUDGE, type Point, SCALE_STEP, STAMP_SIZE, TURN, clamp, pixelGap, roomFor } from './draft'
+import { filterInk } from './ink'
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 
@@ -35,6 +36,8 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
   const stickers = useComposer((s) => s.stickers)
   const selection = useComposer((s) => s.selection)
   const gesture = useRef<'pen' | 'eraser' | 'text' | null>(null)
+  const pointer = useRef<number | null>(null)
+  const ink = useRef<ReturnType<typeof filterInk> | null>(null)
   /** The text box the text tool is placing. */
   const writing = useRef(0)
   const lastErase = useRef<Point>([0, 0])
@@ -57,7 +60,7 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     // Stickers stop their own presses, and text is edited in place: the tools never act on them.
-    if (event.button > 0 || (event.target as Element).closest('textarea')) return
+    if (event.button > 0 || pointer.current !== null || (event.target as Element).closest('textarea')) return
     const p = inside(onCanvas(event.clientX, event.clientY))
     if (!p) return
     const state = useComposer.getState()
@@ -66,6 +69,7 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
       case 'pen':
         event.preventDefault()
         gesture.current = state.startStroke(p, limits) ? 'pen' : null
+        ink.current = gesture.current ? filterInk(p, event.timeStamp) : null
         break
       case 'eraser':
         event.preventDefault()
@@ -83,21 +87,30 @@ export function CanvasEditor({ catalog }: { catalog: Catalog }) {
       default:
         state.select(null)
     }
+    if (gesture.current) pointer.current = event.pointerId
   }
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const p = inside(onCanvas(event.clientX, event.clientY))
     if (!p) return
     if (tool === 'eraser') setRing(p)
-    if (gesture.current === 'pen') useComposer.getState().extendStroke(p, limits)
+    if (pointer.current !== event.pointerId) return
+    if (gesture.current === 'pen' && ink.current) useComposer.getState().extendStroke(ink.current(p, event.timeStamp), limits)
     else if (gesture.current === 'eraser') eraseTo(p)
     else if (gesture.current === 'text') useComposer.getState().placeText(writing.current, p)
   }
 
-  const onPointerEnd = () => {
+  const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    if (pointer.current !== event.pointerId) return
+    if (gesture.current === 'pen' && event.type === 'pointerup') {
+      const end = inside(onCanvas(event.clientX, event.clientY))
+      if (end) useComposer.getState().extendStroke(end, limits)
+    }
     if (gesture.current === 'eraser') useComposer.getState().endErase()
     if (gesture.current === 'text') root.current?.querySelectorAll('textarea')[writing.current]?.focus()
     gesture.current = null
+    pointer.current = null
+    ink.current = null
   }
 
   const style: Vars = { '--paper': paperHex(palette, paper) }

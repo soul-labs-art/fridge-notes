@@ -10,6 +10,7 @@ from app.domain.errors import RateLimitedError
 
 MAX_IMAGE = 8_000_000
 PNG = b"\x89PNG\r\n\x1a\n"
+CardContents = tuple[tuple[UUID, int], ...]
 
 
 class RendererUnavailable(Exception):
@@ -21,17 +22,21 @@ class ShareImages:
 
     def __init__(self, renderer_url: str) -> None:
         self._renderer_url = renderer_url.rstrip("/")
-        self._cache: OrderedDict[str, tuple[tuple[UUID, ...], bytes]] = OrderedDict()
+        self._cache: OrderedDict[str, tuple[CardContents, bytes, float]] = OrderedDict()
         self._visitors: OrderedDict[bytes, tuple[float, int]] = OrderedDict()
         self._rendering = asyncio.Semaphore(2)
 
     def invalidate(self, note_id: UUID) -> None:
-        for key, (notes, _) in list(self._cache.items()):
-            if note_id in notes:
+        for key, (notes, _, _) in list(self._cache.items()):
+            if any(item_id == note_id for item_id, _ in notes):
                 del self._cache[key]
 
     async def image(
-        self, path: str, visitor: bytes, read_ids: Callable[[], Awaitable[tuple[UUID, ...]]]
+        self,
+        path: str,
+        visitor: bytes,
+        read_contents: Callable[[], Awaitable[CardContents]],
+        max_age: float = float("inf"),
     ) -> bytes:
         cutoff = monotonic()
         end, count = self._visitors.pop(visitor, (cutoff + 60, 0))
@@ -43,9 +48,9 @@ class ShareImages:
         if count >= 20:
             raise RateLimitedError(max(1, int(end - cutoff) + 1))
 
-        ids = await read_ids()
+        contents = await read_contents()
         cached = self._cache.pop(path, None)
-        if cached is not None and cached[0] == ids:
+        if cached is not None and cached[0] == contents and monotonic() < cached[2]:
             self._cache[path] = cached
             return cached[1]
         if not self._renderer_url:
@@ -54,9 +59,9 @@ class ShareImages:
             raise RateLimitedError(2)
         async with self._rendering:
             png = await asyncio.to_thread(self._render, path)
-        if await read_ids() != ids:
+        if await read_contents() != contents:
             raise RendererUnavailable
-        self._cache[path] = (ids, png)
+        self._cache[path] = (contents, png, cutoff + max_age)
         if len(self._cache) > 16:
             self._cache.popitem(last=False)
         return png

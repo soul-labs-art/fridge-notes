@@ -42,4 +42,7 @@ export function errorMessage(t: i18n['t'], error: unknown): string {
   return t('errors.unknown')
 }
 
-export default createI18n(detectLanguage(globalThis.navigator?.language))
+const sharedLanguage = new URLSearchParams(globalThis.location?.search).get('lang')
+export default createI18n(sharedLanguage === 'es' || sharedLanguage === 'en'
+  ? sharedLanguage
+  : detectLanguage(globalThis.navigator?.language))

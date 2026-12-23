@@ -1,5 +1,5 @@
 import type { DrawingShape, Stroke } from '../../api/types'
-import { CANVAS, STROKE_WIDTH, shapePath, strokePath } from './drawing'
+import { CANVAS, SHAPE_VIEWBOX, STROKE_WIDTH, shapePath, strokePath } from './drawing'
 import { type Palette, inkHex } from './palette'
 
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -18,12 +18,13 @@ export function DrawingLayer({ strokes, shapes, palette, className }: Props) {
       {shapes.map((s, i) => {
         const d = shapePath(s.shape)
         if (!d) return null
-        const scale = (s.size * CANVAS.w) / 2
+        const scale = (s.size * CANVAS.w) / SHAPE_VIEWBOX
+        const center = SHAPE_VIEWBOX / 2
         return (
           <path
             key={`shape-${i}`}
             d={d}
-            transform={`translate(${r2(s.x * CANVAS.w)} ${r2(s.y * CANVAS.h)}) rotate(${r2(s.rotation)}) scale(${r2(scale)})`}
+            transform={`translate(${r2(s.x * CANVAS.w)} ${r2(s.y * CANVAS.h)}) rotate(${r2(s.rotation)}) scale(${scale}) translate(${-center} ${-center})`}
             fill="none"
             stroke={inkHex(palette, s.color)}
             strokeWidth={STROKE_WIDTH / scale}
