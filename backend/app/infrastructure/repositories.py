@@ -1,11 +1,53 @@
 from dataclasses import replace
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.entities import Fridge, Note
+from app.domain.entities import Fridge, Note, NoteStatus
 from app.infrastructure.models import FridgeRow, NoteRow
+
+
+def _to_fridge(row: FridgeRow) -> Fridge:
+    return Fridge(
+        id=row.id,
+        slug=row.slug,
+        name=row.name,
+        capacity=row.capacity,
+        note_ttl=row.note_ttl,
+        created_at=row.created_at,
+    )
+
+
+def _to_note(row: NoteRow) -> Note:
+    return Note(
+        id=row.id,
+        fridge_id=row.fridge_id,
+        text=row.text,
+        paper=row.paper,
+        paper_shape=row.paper_shape,
+        x=row.x,
+        y=row.y,
+        rotation=row.rotation,
+        drawing=row.drawing,
+        stickers=row.stickers,
+        author_hash=row.author_hash,
+        status=row.status,
+        report_count=row.report_count,
+        created_at=row.created_at,
+        expires_at=row.expires_at,
+        fell_at=row.fell_at,
+        z=row.z,
+    )
+
+
+def _visible(fridge_id: UUID, now: datetime) -> list[ColumnElement[bool]]:
+    return [
+        NoteRow.fridge_id == fridge_id,
+        NoteRow.status == NoteStatus.VISIBLE,
+        NoteRow.expires_at > now,
+    ]
 
 
 class SqlAlchemyFridgeRepository:
@@ -14,16 +56,13 @@ class SqlAlchemyFridgeRepository:
 
     async def get_by_slug(self, slug: str) -> Fridge | None:
         row = await self._session.scalar(select(FridgeRow).where(FridgeRow.slug == slug))
-        if row is None:
-            return None
-        return Fridge(
-            id=row.id,
-            slug=row.slug,
-            name=row.name,
-            capacity=row.capacity,
-            note_ttl=row.note_ttl,
-            created_at=row.created_at,
+        return None if row is None else _to_fridge(row)
+
+    async def get_by_slug_for_update(self, slug: str) -> Fridge | None:
+        row = await self._session.scalar(
+            select(FridgeRow).where(FridgeRow.slug == slug).with_for_update()
         )
+        return None if row is None else _to_fridge(row)
 
 
 class SqlAlchemyNoteRepository:
@@ -55,24 +94,30 @@ class SqlAlchemyNoteRepository:
 
     async def get(self, note_id: UUID) -> Note | None:
         row = await self._session.get(NoteRow, note_id)
-        if row is None:
-            return None
-        return Note(
-            id=row.id,
-            fridge_id=row.fridge_id,
-            text=row.text,
-            paper=row.paper,
-            paper_shape=row.paper_shape,
-            x=row.x,
-            y=row.y,
-            rotation=row.rotation,
-            drawing=row.drawing,
-            stickers=row.stickers,
-            author_hash=row.author_hash,
-            status=row.status,
-            report_count=row.report_count,
-            created_at=row.created_at,
-            expires_at=row.expires_at,
-            fell_at=row.fell_at,
-            z=row.z,
+        return None if row is None else _to_note(row)
+
+    async def count_visible(self, fridge_id: UUID, now: datetime) -> int:
+        count = await self._session.scalar(
+            select(func.count()).select_from(NoteRow).where(*_visible(fridge_id, now))
         )
+        return count or 0
+
+    async def list_visible(self, fridge_id: UUID, now: datetime) -> list[Note]:
+        rows = await self._session.scalars(
+            select(NoteRow).where(*_visible(fridge_id, now)).order_by(NoteRow.z)
+        )
+        return [_to_note(row) for row in rows]
+
+    async def oldest_visible_ids(self, fridge_id: UUID, now: datetime, limit: int) -> list[UUID]:
+        ids = await self._session.scalars(
+            select(NoteRow.id).where(*_visible(fridge_id, now)).order_by(NoteRow.z).limit(limit)
+        )
+        return list(ids)
+
+    async def mark_fallen(self, note_ids: list[UUID], fell_at: datetime) -> None:
+        if note_ids:
+            await self._session.execute(
+                update(NoteRow)
+                .where(NoteRow.id.in_(note_ids))
+                .values(status=NoteStatus.FALLEN, fell_at=fell_at)
+            )

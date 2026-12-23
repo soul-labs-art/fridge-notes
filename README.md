@@ -47,6 +47,29 @@ Layout: `app/domain` ← `app/application` ← `app/infrastructure` and `app/api
 To change dependencies edit `backend/pyproject.toml` and refresh the lock file with `uv lock`
 inside `backend/`, then rebuild the image.
 
+## API
+
+Errors share one envelope: `{"error":{"code":"<snake_case>","field":"<json path>"}}`
+(`field` only when a request field is at fault). The frontend translates the codes.
+
+| Endpoint | Result |
+|----------|--------|
+| `GET /api/catalog` | Allowed paper/ink/font/shape/sticker keys and the limits (`text_max` 280, `strokes_max` 64, `points_max` 2000, `stickers_max` 12, `rotation_max` 12). The backend is the single source of truth. |
+| `GET /api/fridges/{slug}` | `{slug, name, capacity, note_ttl_seconds, visible_count}`; `404 fridge_not_found` for an unknown fridge. |
+| `GET /api/fridges/{slug}/notes` | `{at, notes}`: the current view (visible, not expired) ordered by z ascending. `?at=` (time travel) is not implemented yet and answers `422 invalid_note` with field `at`. |
+| `POST /api/fridges/{slug}/notes` | Pins a note and answers `201` with the note (`id`, `z`, `created_at`, `expires_at`, `like_count`, `liked` plus the payload). When the fridge is over capacity the oldest visible notes fall. |
+
+A pinned note is `{paper, paper_shape, x, y, rotation, text, drawing, stickers}`. Positions on the
+door and inside the note are normalised 0–1; `rotation` is −12…12; `text` is `{body, x, y, color,
+font}` or `null` (body 1–280 characters, plain text); `drawing` is `{strokes: [{points: [[x, y], …],
+color}], shapes: [{shape, x, y, size, rotation, color}]}`; `stickers` is `[{id, x, y, rotation,
+scale}]` (at most 12, `id` an OpenMoji hexcode from the catalog). A note must carry text, a stroke,
+a shape or a sticker. An invalid note answers `422 invalid_note` with the offending `field` (for
+example `text.body` or `stickers`) and stores nothing; an empty note reports `text`.
+
+The full HTTP/WebSocket contract (later endpoints included) is Log entry L39 in
+`odd/tasks/fridge-notes.md`.
+
 ## Frontend (`frontend/`)
 
 ```bash

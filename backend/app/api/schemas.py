@@ -1,0 +1,227 @@
+from datetime import datetime
+from typing import Annotated
+from uuid import UUID
+
+from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
+
+from app.application.pin_note import PinNoteCommand
+from app.domain import catalog
+from app.domain.entities import (
+    Drawing,
+    DrawingShape,
+    Note,
+    NoteText,
+    PaperShape,
+    StickerPlacement,
+    Stroke,
+)
+
+
+def _member_of(allowed: frozenset[str], label: str) -> AfterValidator:
+    def check(value: str) -> str:
+        if value not in allowed:
+            raise ValueError(f"unknown {label}")
+        return value
+
+    return AfterValidator(check)
+
+
+Paper = Annotated[str, _member_of(catalog.PAPER_KEYS, "paper")]
+Ink = Annotated[str, _member_of(catalog.INK_KEYS, "ink")]
+Font = Annotated[str, _member_of(catalog.FONT_KEYS, "font")]
+ShapeKey = Annotated[str, _member_of(catalog.SHAPE_KEYS, "shape")]
+StickerId = Annotated[str, _member_of(catalog.STICKER_IDS, "sticker")]
+# Positions are normalised to the door or to the note; NaN and infinity are never valid.
+Unit = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+Angle = Annotated[
+    float,
+    Field(ge=-catalog.OBJECT_ROTATION_MAX, le=catalog.OBJECT_ROTATION_MAX, allow_inf_nan=False),
+]
+
+
+class TextIn(BaseModel):
+    body: Annotated[str, Field(min_length=1, max_length=catalog.TEXT_MAX)]
+    x: Unit
+    y: Unit
+    color: Ink
+    font: Font
+
+
+class StrokeIn(BaseModel):
+    points: Annotated[
+        list[Annotated[list[Unit], Field(min_length=2, max_length=2)]],
+        Field(min_length=1, max_length=catalog.POINTS_MAX),
+    ]
+    color: Ink
+
+
+class ShapeIn(BaseModel):
+    shape: ShapeKey
+    x: Unit
+    y: Unit
+    size: Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)]
+    rotation: Angle
+    color: Ink
+
+
+class DrawingIn(BaseModel):
+    strokes: Annotated[list[StrokeIn], Field(max_length=catalog.STROKES_MAX)]
+    shapes: Annotated[list[ShapeIn], Field(max_length=catalog.DRAWING_SHAPES_MAX)]
+
+    @field_validator("strokes")
+    @classmethod
+    def _limit_points(cls, strokes: list[StrokeIn]) -> list[StrokeIn]:
+        if sum(len(stroke.points) for stroke in strokes) > catalog.POINTS_MAX:
+            raise ValueError("too many points")
+        return strokes
+
+
+class StickerIn(BaseModel):
+    id: StickerId
+    x: Unit
+    y: Unit
+    rotation: Angle
+    scale: Annotated[
+        float,
+        Field(ge=catalog.STICKER_SCALE_MIN, le=catalog.STICKER_SCALE_MAX, allow_inf_nan=False),
+    ]
+
+
+class NoteIn(BaseModel):
+    paper: Paper
+    paper_shape: PaperShape
+    x: Unit
+    y: Unit
+    rotation: Annotated[
+        float,
+        Field(ge=-catalog.ROTATION_MAX, le=catalog.ROTATION_MAX, allow_inf_nan=False),
+    ]
+    text: TextIn | None
+    drawing: DrawingIn
+    stickers: Annotated[list[StickerIn], Field(max_length=catalog.STICKERS_MAX)]
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> "NoteIn":
+        if (
+            self.text is None
+            and not self.drawing.strokes
+            and not self.drawing.shapes
+            and not self.stickers
+        ):
+            raise PydanticCustomError(
+                "empty_note", "a note must carry text, a stroke, a shape or a sticker"
+            )
+        return self
+
+    def to_command(self, fridge_slug: str) -> PinNoteCommand:
+        return PinNoteCommand(
+            fridge_slug=fridge_slug,
+            paper=self.paper,
+            paper_shape=self.paper_shape,
+            x=self.x,
+            y=self.y,
+            rotation=self.rotation,
+            text=None
+            if self.text is None
+            else NoteText(
+                body=self.text.body,
+                x=self.text.x,
+                y=self.text.y,
+                color=self.text.color,
+                font=self.text.font,
+            ),
+            drawing=Drawing(
+                strokes=[Stroke(points=s.points, color=s.color) for s in self.drawing.strokes],
+                shapes=[
+                    DrawingShape(
+                        shape=s.shape,
+                        x=s.x,
+                        y=s.y,
+                        size=s.size,
+                        rotation=s.rotation,
+                        color=s.color,
+                    )
+                    for s in self.drawing.shapes
+                ],
+            ),
+            stickers=[
+                StickerPlacement(id=s.id, x=s.x, y=s.y, rotation=s.rotation, scale=s.scale)
+                for s in self.stickers
+            ],
+        )
+
+
+class NoteOut(BaseModel):
+    """A note as visitors see it: never the author hash, status or report count."""
+
+    id: UUID
+    z: int
+    paper: str
+    paper_shape: PaperShape
+    x: float
+    y: float
+    rotation: float
+    text: NoteText | None
+    drawing: Drawing
+    stickers: list[StickerPlacement]
+    created_at: datetime
+    expires_at: datetime
+    like_count: int
+    liked: bool
+
+    @classmethod
+    def from_note(cls, note: Note) -> "NoteOut":
+        assert note.z is not None
+        return cls(
+            id=note.id,
+            z=note.z,
+            paper=note.paper,
+            paper_shape=note.paper_shape,
+            x=note.x,
+            y=note.y,
+            rotation=note.rotation,
+            text=note.text,
+            drawing=note.drawing,
+            stickers=note.stickers,
+            created_at=note.created_at,
+            expires_at=note.expires_at,
+            like_count=0,
+            liked=False,
+        )
+
+
+class NotesOut(BaseModel):
+    at: datetime
+    notes: list[NoteOut]
+
+
+class FridgeOut(BaseModel):
+    slug: str
+    name: str
+    capacity: int
+    note_ttl_seconds: int
+    visible_count: int
+
+
+class SwatchOut(BaseModel):
+    key: str
+    color: str
+
+
+class LimitsOut(BaseModel):
+    text_max: int
+    strokes_max: int
+    points_max: int
+    stickers_max: int
+    rotation_max: int
+
+
+class CatalogOut(BaseModel):
+    papers: list[SwatchOut]
+    inks: list[SwatchOut]
+    fonts: list[str]
+    paper_shapes: list[str]
+    shapes: list[str]
+    stickers: list[str]
+    limits: LimitsOut
