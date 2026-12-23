@@ -86,7 +86,7 @@ entry that many positions from the right (each trusted proxy appends the address
 further left are client-controlled and ignored). With fewer entries than hops, or an entry that is
 not an IP address, the socket peer is used. Leave it at `0` unless the api really sits behind that
 many proxies. The Vite dev proxy forwards `X-Forwarded-For`, so the `api` service in
-`docker-compose.yml` needs `TRUSTED_PROXY_HOPS: "1"`.
+`docker-compose.yml` sets `TRUSTED_PROXY_HOPS: "1"`.
 
 **Rate limits** (per visitor hash and fridge; env-overridable):
 
@@ -200,7 +200,7 @@ new, which resets the rate limits and lets earlier reporters report again.
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `TRUSTED_PROXY_HOPS` | `0` | Trusted reverse proxies in front of the api; above 0, `X-Forwarded-For` is read (see Moderation). `docker-compose.yml` must pass it to the `api` service (`"1"` behind the Vite dev proxy). |
+| `TRUSTED_PROXY_HOPS` | `0` | Trusted reverse proxies in front of the api; above 0, `X-Forwarded-For` is read (see Moderation). `docker-compose.yml` sets `"1"` for the `api` service behind the Vite dev proxy. |
 | `NOTE_INTERVAL_SECONDS` | `30` | Minimum seconds between two notes of one visitor. |
 | `NOTES_PER_HOUR` | `10` | Notes per visitor per hour. |
 | `REPORTS_PER_HOUR` | `20` | Reports per visitor per hour. |
