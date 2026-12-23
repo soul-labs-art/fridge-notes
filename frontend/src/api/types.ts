@@ -5,6 +5,7 @@ export type ErrorCode =
   | 'rate_limited'
   | 'text_rejected'
   | 'past_view_read_only'
+  | 'payload_too_large'
 
 export interface Stroke {
   points: [number, number][]
@@ -53,6 +54,18 @@ export interface Note {
   expires_at: string
   like_count: number
   liked: boolean
+}
+
+/** What the composer posts (L39). Paper and ink are catalog keys; the server rejects unknown keys and extra fields. */
+export interface NoteIn {
+  paper: string
+  paper_shape: string
+  x: number
+  y: number
+  rotation: number
+  text: NoteText | null
+  drawing: { strokes: Stroke[]; shapes: DrawingShape[] }
+  stickers: Sticker[]
 }
 
 export interface NotesResponse {

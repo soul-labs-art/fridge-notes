@@ -32,7 +32,8 @@ describe('shell', () => {
     expect(screen.getByRole('img', { name: 'Visitantes de hoy: —' })).toBeTruthy()
     expect(screen.getByText('— personas en la cocina')).toBeTruthy()
     const tab = screen.getByRole('button', { name: 'Nota nueva' })
-    expect(tab.hasAttribute('disabled')).toBe(true)
+    expect(tab.hasAttribute('disabled')).toBe(false)
+    expect(tab.getAttribute('aria-expanded')).toBe('false')
     await screen.findByText(/La heladera está vacía…/)
   })
 
@@ -94,7 +95,7 @@ describe('fridge states', () => {
 
   it('shows the empty state when every note has expired', async () => {
     mockApi({
-      notes: { body: notesBody([makeNote('old', 8 * DAYS, { text: { body: 'caducada', x: 0, y: 0, color: '#000', font: 'caveat' } })]) },
+      notes: { body: notesBody([makeNote('old', 8 * DAYS, { text: { body: 'caducada', x: 0, y: 0, color: 'black', font: 'caveat' } })]) },
     })
     render(<App />)
     setLanguage('es')
@@ -156,14 +157,14 @@ describe('notes', () => {
             x: 0.25,
             y: 0.10000000149011612,
             rotation: 5.300000190734863,
-            text: { body: 'Hola desde la cocina', x: 0.1, y: 0.1, color: '#1f4fd1', font: 'caveat' },
+            text: { body: 'Hola desde la cocina', x: 0.1, y: 0.1, color: 'blue', font: 'caveat' },
           }),
           makeNote('over', 2 * HOURS, {
             z: 9,
             x: 0.6000000238418579,
             y: 0.5,
             rotation: -7.5,
-            text: { body: 'Encima de todo', x: 0.1, y: 0.1, color: '#1f2937', font: 'gaegu' },
+            text: { body: 'Encima de todo', x: 0.1, y: 0.1, color: 'black', font: 'gaegu' },
           }),
         ]),
       },
@@ -193,7 +194,7 @@ describe('notes', () => {
     mockApi({
       notes: {
         body: notesBody([
-          makeNote('a', HOURS, { text: { body: 'Letra', x: 0.1, y: 0.1, color: '#000', font: slug } }),
+          makeNote('a', HOURS, { text: { body: 'Letra', x: 0.1, y: 0.1, color: 'black', font: slug } }),
         ]),
       },
     })
@@ -207,7 +208,7 @@ describe('notes', () => {
       notes: {
         body: notesBody([
           makeNote('a', HOURS, {
-            text: { body: 'Con letra', x: 0.2, y: 0.3, color: '#c0262d', font: 'reenie-beanie' },
+            text: { body: 'Con letra', x: 0.2, y: 0.3, color: 'red', font: 'reenie-beanie' },
           }),
         ]),
       },
@@ -226,7 +227,7 @@ describe('notes', () => {
       notes: {
         body: notesBody([
           makeNote('a', HOURS, {
-            text: { body: '<img src=x onerror=alert(1)>', x: 0.1, y: 0.1, color: '#000', font: 'caveat' },
+            text: { body: '<img src=x onerror=alert(1)>', x: 0.1, y: 0.1, color: 'black', font: 'caveat' },
           }),
         ]),
       },
@@ -246,12 +247,12 @@ describe('notes', () => {
         body: notesBody([
           makeNote('both', HOURS, {
             text: null,
-            drawing: { strokes: [{ points: [[0.1, 0.1], [0.5, 0.5]], color: '#c0262d' }], shapes: [] },
+            drawing: { strokes: [{ points: [[0.1, 0.1], [0.5, 0.5]], color: 'red' }], shapes: [] },
             stickers: [{ id: '1F600', x: 0.5, y: 0.5, rotation: 0, scale: 1 }],
           }),
           makeNote('draw', HOURS, {
             text: null,
-            drawing: { strokes: [{ points: [[0.1, 0.1], [0.5, 0.5]], color: '#c0262d' }], shapes: [] },
+            drawing: { strokes: [{ points: [[0.1, 0.1], [0.5, 0.5]], color: 'red' }], shapes: [] },
           }),
           makeNote('stick', HOURS, {
             text: null,
@@ -276,8 +277,8 @@ describe('notes', () => {
           makeNote('d', HOURS, {
             text: null,
             drawing: {
-              strokes: [{ points: [[0.1, 0.1], [0.3, 0.4], [0.5, 0.5]], color: '#c0262d' }],
-              shapes: [{ shape: 'heart', x: 0.5, y: 0.5, size: 0.3, rotation: 10, color: '#1f7a3a' }],
+              strokes: [{ points: [[0.1, 0.1], [0.3, 0.4], [0.5, 0.5]], color: 'red' }],
+              shapes: [{ shape: 'heart', x: 0.5, y: 0.5, size: 0.3, rotation: 10, color: 'green' }],
             },
           }),
         ]),
@@ -290,41 +291,18 @@ describe('notes', () => {
     expect(note.querySelectorAll('svg [stroke="#1f7a3a"]')).toHaveLength(1)
   })
 
-  it('renders a neutral placeholder per sticker while OpenMoji is not installed', async () => {
-    mockApi({
-      notes: {
-        body: notesBody([
-          makeNote('s', HOURS, {
-            stickers: [
-              { id: '1F600', x: 0.2, y: 0.3, rotation: 15, scale: 1.5 },
-              { id: '2764', x: 0.7, y: 0.6, rotation: 0, scale: 1 },
-            ],
-          }),
-        ]),
-      },
-    })
-    render(<App />)
-
-    const note = await screen.findByRole('article')
-    const stickers = note.querySelectorAll('[data-sticker]')
-    expect(Array.from(stickers).map((s) => s.getAttribute('data-sticker'))).toEqual(['1F600', '2764'])
-    expect((stickers[0] as HTMLElement).style.left).toBe('20%')
-    expect((stickers[0] as HTMLElement).style.top).toBe('30%')
-    expect(stickers[0].getAttribute('aria-hidden')).toBe('true')
-  })
-
   it('does not render expired notes and fades older ones more', async () => {
     mockApi({
       notes: {
         body: notesBody([
           makeNote('expired', 8 * DAYS, {
-            text: { body: 'ya caducó', x: 0.1, y: 0.1, color: '#000', font: 'caveat' },
+            text: { body: 'ya caducó', x: 0.1, y: 0.1, color: 'black', font: 'caveat' },
           }),
           makeNote('old', 5 * DAYS, {
-            text: { body: 'nota vieja', x: 0.1, y: 0.1, color: '#000', font: 'caveat' },
+            text: { body: 'nota vieja', x: 0.1, y: 0.1, color: 'black', font: 'caveat' },
           }),
           makeNote('fresh', HOURS, {
-            text: { body: 'nota nueva', x: 0.1, y: 0.1, color: '#000', font: 'caveat' },
+            text: { body: 'nota nueva', x: 0.1, y: 0.1, color: 'black', font: 'caveat' },
           }),
         ]),
       },
@@ -368,7 +346,7 @@ describe('notes', () => {
         body: notesBody([
           makeNote('heart', 2 * DAYS, {
             paper_shape: 'heart',
-            text: { body: 'con forma', x: 0.3, y: 0.4, color: '#000', font: 'caveat' },
+            text: { body: 'con forma', x: 0.3, y: 0.4, color: 'black', font: 'caveat' },
           }),
         ]),
       },

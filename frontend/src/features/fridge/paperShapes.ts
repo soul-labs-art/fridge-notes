@@ -35,3 +35,8 @@ export const PAPER_SHAPES: Record<string, PaperShape> = {
     magnet: [50, 6.5],
   },
 }
+
+/** Where text may sit on a paper shape: the silhouette's safe box, or the whole sheet with a small margin for square paper. */
+export function safeRect(paperShape: string): readonly [number, number, number, number] {
+  return Object.hasOwn(PAPER_SHAPES, paperShape) ? PAPER_SHAPES[paperShape].safe : [0.03, 0.03, 0.97, 0.97]
+}

@@ -1,6 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
 
-import { ApiError, getFridge, getNotes } from './client'
+import { ApiError, getCatalog, getFridge, getNotes } from './client'
 
 /** The only fridge for now. */
 export const FRIDGE_SLUG = 'global'
@@ -17,6 +17,12 @@ export function createQueryClient() {
   })
 }
 
-export const useFridge = () => useQuery({ queryKey: ['fridge', FRIDGE_SLUG], queryFn: () => getFridge(FRIDGE_SLUG) })
+export const fridgeKey = ['fridge', FRIDGE_SLUG] as const
+export const notesKey = ['notes', FRIDGE_SLUG] as const
 
-export const useNotes = () => useQuery({ queryKey: ['notes', FRIDGE_SLUG], queryFn: () => getNotes(FRIDGE_SLUG) })
+export const useFridge = () => useQuery({ queryKey: fridgeKey, queryFn: () => getFridge(FRIDGE_SLUG) })
+
+/** Keys, swatches and limits never change while the page is open: load once. */
+export const useCatalog = () => useQuery({ queryKey: ['catalog'], queryFn: getCatalog, staleTime: Infinity })
+
+export const useNotes = () => useQuery({ queryKey: notesKey, queryFn: () => getNotes(FRIDGE_SLUG) })

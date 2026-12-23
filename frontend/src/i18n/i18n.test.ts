@@ -11,6 +11,7 @@ const ERROR_CODES = [
   'rate_limited',
   'text_rejected',
   'past_view_read_only',
+  'payload_too_large',
 ] as const
 
 function keys(tree: Record<string, unknown>, prefix = ''): string[] {

@@ -1,4 +1,5 @@
 /** Vector drawing layer of a note: strokes and predefined shapes, in the 360x368 note canvas. */
+import { getStroke } from 'perfect-freehand'
 
 export const CANVAS = { w: 360, h: 368 } as const
 export const STROKE_WIDTH = 5
@@ -8,19 +9,22 @@ type Point = readonly [number, number]
 const r2 = (n: number) => Math.round(n * 100) / 100
 const line = (points: Point[]) => `M${points.map(([x, y]) => `${r2(x)} ${r2(y)}`).join('L')}`
 
-/** Smooth freehand path through normalised points (midpoint quadratic curves). */
+const FREEHAND = { size: STROKE_WIDTH + 1, thinning: 0.5, smoothing: 0.5, streamline: 0.5, last: true }
+
+/** Outline of a freehand stroke (perfect-freehand) through normalised points, as a closed path to fill. */
 export function strokePath(points: readonly Point[]): string {
-  const p = points.map(([x, y]) => [x * CANVAS.w, y * CANVAS.h] as const)
-  if (p.length === 0) return ''
-  if (p.length === 1) return `M${r2(p[0][0])} ${r2(p[0][1])}h0.01`
-  let d = `M${r2(p[0][0])} ${r2(p[0][1])}`
-  for (let i = 1; i < p.length - 1; i++) {
-    const mx = (p[i][0] + p[i + 1][0]) / 2
-    const my = (p[i][1] + p[i + 1][1]) / 2
-    d += `Q${r2(p[i][0])} ${r2(p[i][1])} ${r2(mx)} ${r2(my)}`
+  const outline = getStroke(
+    points.map(([x, y]) => [x * CANVAS.w, y * CANVAS.h]),
+    FREEHAND,
+  )
+  if (outline.length === 0) return ''
+  let d = `M${r2(outline[0][0])} ${r2(outline[0][1])}`
+  for (let i = 0; i < outline.length; i++) {
+    const [x0, y0] = outline[i]
+    const [x1, y1] = outline[(i + 1) % outline.length]
+    d += `Q${r2(x0)} ${r2(y0)} ${r2((x0 + x1) / 2)} ${r2((y0 + y1) / 2)}`
   }
-  const last = p[p.length - 1]
-  return `${d}L${r2(last[0])} ${r2(last[1])}`
+  return `${d}Z`
 }
 
 const TAU = Math.PI * 2

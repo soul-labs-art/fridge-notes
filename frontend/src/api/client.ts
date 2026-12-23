@@ -1,4 +1,4 @@
-import type { Catalog, Fridge, NotesResponse } from './types'
+import type { Catalog, Fridge, Note, NoteIn, NotesResponse } from './types'
 
 /** Codes the server documents, plus the two the client itself can produce. */
 export class ApiError extends Error {
@@ -17,6 +17,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Retry-After as a number of seconds; the HTTP-date form is not used by this API. */
+function retryAfterHeader(response: Response): number | undefined {
+  const value = response.headers.get('Retry-After')
+  return value !== null && /^\d+$/.test(value.trim()) ? Number(value) : undefined
+}
+
 async function errorFrom(response: Response): Promise<ApiError> {
   try {
     const body: unknown = await response.json()
@@ -26,13 +32,15 @@ async function errorFrom(response: Response): Promise<ApiError> {
         error.code,
         response.status,
         typeof error.field === 'string' ? error.field : undefined,
-        typeof error.retry_after === 'number' ? error.retry_after : undefined,
+        typeof error.retry_after === 'number' ? error.retry_after : retryAfterHeader(response),
       )
     }
   } catch {
     // Not JSON: fall through to the generic code.
   }
-  return new ApiError('unknown', response.status)
+  // A proxy in front of the API answers an oversized body with a bare 413.
+  const code = response.status === 413 ? 'payload_too_large' : 'unknown'
+  return new ApiError(code, response.status, undefined, retryAfterHeader(response))
 }
 
 async function get<T>(path: string): Promise<T> {
@@ -46,9 +54,27 @@ async function get<T>(path: string): Promise<T> {
   return (await response.json()) as T
 }
 
+async function post<T>(path: string, body: unknown): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError('network', 0)
+  }
+  if (!response.ok) throw await errorFrom(response)
+  return (await response.json()) as T
+}
+
 export const getFridge = (slug: string) => get<Fridge>(`/api/fridges/${encodeURIComponent(slug)}`)
 
 export const getNotes = (slug: string) =>
   get<NotesResponse>(`/api/fridges/${encodeURIComponent(slug)}/notes`)
 
 export const getCatalog = () => get<Catalog>('/api/catalog')
+
+export const postNote = (slug: string, note: NoteIn) =>
+  post<Note>(`/api/fridges/${encodeURIComponent(slug)}/notes`, note)

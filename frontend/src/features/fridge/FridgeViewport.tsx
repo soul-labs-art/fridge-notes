@@ -1,13 +1,16 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useFridge, useNotes } from '../../api/queries'
+import { useCatalog, useFridge, useNotes } from '../../api/queries'
 import { useNow } from '../../hooks/useNow'
 import { errorMessage } from '../../i18n'
 import { useFridgeView } from '../../store/fridgeView'
 import { isExpired } from './ageing'
+import { Placement } from '../composer/Placement'
 import { DoorScraps } from './DoorScraps'
-import { NOTE_SCALE, NoteView } from './NoteView'
+import { NOTE_SCALE } from './geometry'
+import { NoteView } from './NoteView'
+import { buildPalette } from './palette'
 import { DOOR, PAN_STEP, PAN_STEP_FAST, ZOOM_STEP, hoverScale } from './view'
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
@@ -27,6 +30,8 @@ export function FridgeViewport() {
   const { t } = useTranslation()
   const notesQuery = useNotes()
   const fridgeQuery = useFridge()
+  const catalogQuery = useCatalog()
+  const palette = useMemo(() => buildPalette(catalogQuery.data), [catalogQuery.data])
   const now = useNow()
   const ref = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture>({ pointers: new Map(), last: { x: 0, y: 0 }, moved: false })
@@ -74,8 +79,9 @@ export function FridgeViewport() {
   )
 
   const error = notesQuery.error ?? fridgeQuery.error
-  const loading = !error && notesQuery.isPending
-  const empty = !error && notesQuery.isSuccess && notes.length === 0
+  // Notes wait for the catalog so they never flash in the fallback colours; a failed catalog just keeps them.
+  const loading = !error && (notesQuery.isPending || catalogQuery.isPending)
+  const empty = !error && !loading && notesQuery.isSuccess && notes.length === 0
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const { key, ctrlKey, metaKey, altKey, shiftKey, target, currentTarget } = event
@@ -210,9 +216,9 @@ export function FridgeViewport() {
             {t('fridge.heading')}
           </h2>
           <DoorScraps />
-          {notes.map((note, rank) => (
-            <NoteView key={note.id} note={note} rank={rank} now={now} />
-          ))}
+          {!catalogQuery.isPending &&
+            notes.map((note, rank) => <NoteView key={note.id} note={note} rank={rank} now={now} palette={palette} />)}
+          <Placement rank={notes.length} now={now} palette={palette} />
         </section>
       </div>
       {loading && (

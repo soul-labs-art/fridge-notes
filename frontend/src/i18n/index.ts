@@ -29,6 +29,11 @@ export function errorMessage(t: i18n['t'], error: unknown): string {
     if (error.code === 'rate_limited' && error.retryAfter !== undefined) {
       return t('errors.rate_limited_in', { seconds: Math.ceil(error.retryAfter) })
     }
+    // Only the parts of a note a visitor can act on get their own message; any other field keeps the generic one.
+    const part = error.field?.split('.')[0]
+    if (error.code === 'invalid_note' && (part === 'text' || part === 'drawing' || part === 'stickers')) {
+      return t(`errors.invalid_note_field.${part}`)
+    }
     const key = `errors.${error.code}`
     return t(key, { defaultValue: t('errors.unknown') })
   }

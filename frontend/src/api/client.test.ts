@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { ApiError, getCatalog, getFridge, getNotes } from './client'
+import { ApiError, getCatalog, getFridge, getNotes, postNote } from './client'
+import type { NoteIn } from './types'
 
 function stubFetch(response: Response | Error) {
   const fetchMock = vi.fn(async () => {
@@ -37,6 +38,29 @@ describe('api client', () => {
     expect(error).toMatchObject({ code: 'rate_limited', field: 'text', retryAfter: 12, status: 429 })
   })
 
+  it('reads the Retry-After header when the envelope lacks retry_after, and prefers the envelope when it has one', async () => {
+    stubFetch(Response.json({ error: { code: 'rate_limited' } }, { status: 429, headers: { 'Retry-After': '9' } }))
+    expect(await getNotes('global').catch((e: unknown) => e)).toMatchObject({ code: 'rate_limited', retryAfter: 9 })
+
+    stubFetch(
+      Response.json({ error: { code: 'rate_limited', retry_after: 4 } }, { status: 429, headers: { 'Retry-After': '9' } }),
+    )
+    expect(await getNotes('global').catch((e: unknown) => e)).toMatchObject({ retryAfter: 4 })
+  })
+
+  it('ignores a Retry-After header that is not a number of seconds', async () => {
+    stubFetch(
+      Response.json(
+        { error: { code: 'rate_limited' } },
+        { status: 429, headers: { 'Retry-After': 'Wed, 21 Oct 2026 07:28:00 GMT' } },
+      ),
+    )
+
+    const error = await getNotes('global').catch((e: unknown) => e)
+
+    expect((error as { retryAfter?: number }).retryAfter).toBeUndefined()
+  })
+
   it('maps bodies that are not an error envelope to the unknown code', async () => {
     stubFetch(new Response('<html>bad gateway</html>', { status: 502 }))
 
@@ -52,6 +76,29 @@ describe('api client', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ code: 'network', status: 0 })
+  })
+
+  it('posts a note as JSON to the fridge and returns the created note', async () => {
+    const note = { paper: 'yellow', paper_shape: 'square', x: 0.5, y: 0.5, rotation: 0, text: null, drawing: { strokes: [], shapes: [] }, stickers: [] }
+    const fetchMock = stubFetch(Response.json({ ...note, id: 'n1' }, { status: 201 }))
+
+    const created = await postNote('global', note satisfies NoteIn)
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/fridges/global/notes')
+    expect(init.method).toBe('POST')
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json')
+    expect(JSON.parse(String(init.body))).toStrictEqual(note)
+    expect(created).toMatchObject({ id: 'n1' })
+  })
+
+  it('maps a 413 without an error envelope to payload_too_large, and a failed post to network', async () => {
+    const note: NoteIn = { paper: 'yellow', paper_shape: 'square', x: 0, y: 0, rotation: 0, text: null, drawing: { strokes: [], shapes: [] }, stickers: [] }
+    stubFetch(new Response('<html>413 Request Entity Too Large</html>', { status: 413 }))
+    expect(await postNote('global', note).catch((e: unknown) => e)).toMatchObject({ code: 'payload_too_large', status: 413 })
+
+    stubFetch(new TypeError('Failed to fetch'))
+    expect(await postNote('global', note).catch((e: unknown) => e)).toMatchObject({ code: 'network', status: 0 })
   })
 
   it('percent-encodes the slug', async () => {
