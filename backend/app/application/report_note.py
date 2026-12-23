@@ -4,7 +4,7 @@ from uuid import UUID
 
 from app.domain.errors import FridgeNotFoundError, NoteNotFoundError, RateLimitedError
 from app.domain.events import NoteHidden
-from app.domain.ports import ClientIdentity, EventBus, RateLimiter, UnitOfWorkFactory
+from app.domain.ports import ClientIdentity, RateLimiter, UnitOfWorkFactory
 
 
 @dataclass(frozen=True)
@@ -23,12 +23,10 @@ class ReportNote:
     def __init__(
         self,
         uow_factory: UnitOfWorkFactory,
-        events: EventBus,
         identity: ClientIdentity,
         rate_limiter: RateLimiter,
     ) -> None:
         self._uow_factory = uow_factory
-        self._events = events
         self._identity = identity
         self._rate_limiter = rate_limiter
 
@@ -55,7 +53,7 @@ class ReportNote:
             report_count = await uow.reports.count(note.id)
             hidden = report_count >= fridge.report_threshold
             await uow.notes.set_reports(note.id, report_count, hidden)
+            if hidden:
+                await uow.events.publish(NoteHidden(note.id, fridge.id))
             await uow.commit()
-        if hidden:
-            await self._events.publish(NoteHidden(note.id))
         return ReportResult(hidden)

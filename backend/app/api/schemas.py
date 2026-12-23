@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -53,8 +53,17 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+def _printable(body: str) -> str:
+    # PostgreSQL cannot store U+0000 in text/jsonb, and a note of blanks says nothing.
+    if "\x00" in body or not body.strip():
+        raise ValueError("text must be printable")
+    return body
+
+
 class TextIn(StrictModel):
-    body: Annotated[str, Field(min_length=1, max_length=catalog.TEXT_MAX)]
+    body: Annotated[
+        str, Field(min_length=1, max_length=catalog.TEXT_MAX), AfterValidator(_printable)
+    ]
     x: Unit
     y: Unit
     color: Ink
@@ -209,6 +218,49 @@ class NoteOut(BaseModel):
 class NotesOut(BaseModel):
     at: datetime
     notes: list[NoteOut]
+
+
+class NotePinnedMessage(BaseModel):
+    type: Literal["note.pinned"] = "note.pinned"
+    note: NoteOut
+
+
+class NoteFallenMessage(BaseModel):
+    type: Literal["note.fallen"] = "note.fallen"
+    id: UUID
+    fell_at: datetime
+    reason: Literal["capacity"]
+
+
+class NoteHiddenMessage(BaseModel):
+    type: Literal["note.hidden"] = "note.hidden"
+    id: UUID
+
+
+class PresenceMessage(BaseModel):
+    type: Literal["presence"] = "presence"
+    count: int
+
+
+class CursorOut(BaseModel):
+    """A ghost cursor: `id` is random per connection and says nothing about its owner."""
+
+    id: str
+    x: float
+    y: float
+
+
+class CursorsMessage(BaseModel):
+    type: Literal["cursors"] = "cursors"
+    cursors: list[CursorOut]
+
+
+class CursorIn(StrictModel):
+    """The only message a client sends over the socket; x and y are normalised to the fridge."""
+
+    type: Literal["cursor"]
+    x: Unit
+    y: Unit
 
 
 class ReportOut(BaseModel):

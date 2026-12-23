@@ -14,6 +14,7 @@ class NotePinned:
 @dataclass(frozen=True)
 class NoteFallen:
     note_id: UUID
+    fridge_id: UUID
     fell_at: datetime
     reason: Literal["capacity"] = "capacity"
 
@@ -21,6 +22,7 @@ class NoteFallen:
 @dataclass(frozen=True)
 class NoteHidden:
     note_id: UUID
+    fridge_id: UUID
 
 
 DomainEvent = NotePinned | NoteFallen | NoteHidden

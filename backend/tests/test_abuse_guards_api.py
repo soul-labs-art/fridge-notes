@@ -10,7 +10,7 @@ from httpx import AsyncClient, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from tests.conftest import IP_HASH_SECRET, BuildClient, FridgeFixture, MakeFridge
+from tests.conftest import IP_HASH_SECRET, BuildClient, EventLog, FridgeFixture, MakeFridge
 from tests.test_notes_api import count_notes, insert_note, note_in
 
 IP_A = "203.0.113.9"
@@ -147,7 +147,7 @@ async def test_trusted_proxy_hops_pick_the_entry_from_the_right(
 
 
 async def test_second_note_within_30_seconds_is_429_and_stores_nothing(
-    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: list[Any]
+    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: EventLog
 ) -> None:
     fridge = await make_fridge()
     assert (await pin(client, fridge, IP_A)).status_code == 201
@@ -156,6 +156,7 @@ async def test_second_note_within_30_seconds_is_429_and_stores_nothing(
 
     assert_rate_limited(limited, 1, 30)
     assert await count_notes(engine, fridge) == 1
+    await events.settle()
     assert len(events) == 1
     assert (await pin(client, fridge, IP_B)).status_code == 201
 
@@ -232,7 +233,7 @@ async def test_notes_older_than_an_hour_do_not_count(
 
 
 async def test_concurrent_pins_from_one_visitor_cannot_slip_past_the_limit(
-    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: list[Any]
+    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: EventLog
 ) -> None:
     fridge = await make_fridge()
 
@@ -240,6 +241,7 @@ async def test_concurrent_pins_from_one_visitor_cannot_slip_past_the_limit(
 
     assert sorted(r.status_code for r in responses) == [201] + [429] * 19
     assert await count_notes(engine, fridge) == 1
+    await events.settle()
     assert len(events) == 1
 
 
@@ -295,7 +297,7 @@ async def test_filtered_text_is_text_rejected_and_stores_nothing(
     client: AsyncClient,
     make_fridge: MakeFridge,
     engine: AsyncEngine,
-    events: list[Any],
+    events: EventLog,
     body: str,
 ) -> None:
     fridge = await make_fridge()
@@ -306,6 +308,7 @@ async def test_filtered_text_is_text_rejected_and_stores_nothing(
     assert response.status_code == 422
     assert response.json() == {"error": {"code": "text_rejected"}}
     assert await count_notes(engine, fridge) == 0
+    await events.settle()
     assert events == []
     # A rejected note stores nothing, so it does not use up the visitor's rate limit.
     assert (await pin(client, fridge, IP_A)).status_code == 201

@@ -1,6 +1,5 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
-from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -9,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.domain.events import NoteHidden
-from tests.conftest import BuildClient, FridgeFixture, MakeFridge
+from tests.conftest import BuildClient, EventLog, FridgeFixture, MakeFridge
 from tests.test_abuse_guards_api import assert_rate_limited, hash_of
 from tests.test_notes_api import insert_note, note_in
 
@@ -70,7 +69,7 @@ async def note_state(engine: AsyncEngine, note_id: str) -> tuple[str, int]:
 
 
 async def test_a_report_is_accepted_and_changes_nothing_else(
-    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: list[Any]
+    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: EventLog
 ) -> None:
     fridge = await make_fridge()
     note_id = await pinned_id(client, fridge)
@@ -95,6 +94,7 @@ async def test_a_report_is_accepted_and_changes_nothing_else(
         ).one()
     assert after == before
     assert (await client.get(f"/api/fridges/{fridge.slug}/notes")).json()["notes"] == listed_before
+    await events.settle()
     assert not any(isinstance(e, NoteHidden) for e in events)
 
 
@@ -114,7 +114,7 @@ async def test_a_duplicate_report_from_the_same_visitor_does_not_count_twice(
 
 
 async def test_the_third_distinct_report_hides_the_note_and_publishes_note_hidden(
-    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: list[Any]
+    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: EventLog
 ) -> None:
     fridge = await make_fridge()
     note_id = await pinned_id(client, fridge)
@@ -124,6 +124,7 @@ async def test_the_third_distinct_report_hides_the_note_and_publishes_note_hidde
     second = await report(client, fridge, note_id, ip(2))
     duplicate = await report(client, fridge, note_id, ip(2))
     assert [r.json() for r in (first, second, duplicate)] == [{"hidden": False}] * 3
+    await events.settle()
     assert not any(isinstance(e, NoteHidden) for e in events)
     third = await report(client, fridge, note_id, ip(3))
 
@@ -133,6 +134,7 @@ async def test_the_third_distinct_report_hides_the_note_and_publishes_note_hidde
     listed = (await client.get(f"/api/fridges/{fridge.slug}/notes")).json()["notes"]
     assert [n["id"] for n in listed] == [other_id]
     assert (await client.get(f"/api/fridges/{fridge.slug}")).json()["visible_count"] == 1
+    await events.settle()
     hidden = [e for e in events if isinstance(e, NoteHidden)]
     assert [str(e.note_id) for e in hidden] == [note_id]
 
@@ -174,7 +176,7 @@ async def test_reporting_a_note_that_is_not_on_the_fridge_is_404(
     client: AsyncClient,
     make_fridge: MakeFridge,
     engine: AsyncEngine,
-    events: list[Any],
+    events: EventLog,
     kind: str,
 ) -> None:
     fridge = await make_fridge()
@@ -200,6 +202,7 @@ async def test_reporting_a_note_that_is_not_on_the_fridge_is_404(
     if kind not in {"malformed", "unknown"}:
         assert await reports_of(engine, note_id) == []
         assert (await note_state(engine, note_id))[1] == 0
+    await events.settle()
     assert not any(isinstance(e, NoteHidden) for e in events)
 
 
@@ -247,7 +250,7 @@ async def test_the_report_limit_comes_from_settings(
 
 
 async def test_concurrent_reports_from_distinct_visitors_hide_the_note_exactly_once(
-    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: list[Any]
+    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: EventLog
 ) -> None:
     fridge = await make_fridge()
     note_id = await pinned_id(client, fridge)
@@ -263,6 +266,7 @@ async def test_concurrent_reports_from_distinct_visitors_hide_the_note_exactly_o
     }
     assert len(await reports_of(engine, note_id)) == 3
     assert await note_state(engine, note_id) == ("hidden", 3)
+    await events.settle()
     assert [str(e.note_id) for e in events if isinstance(e, NoteHidden)] == [note_id]
 
 

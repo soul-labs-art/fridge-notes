@@ -12,7 +12,7 @@ from app.domain.entities import (
 )
 from app.domain.errors import FridgeNotFoundError, RateLimitedError, TextRejectedError
 from app.domain.events import NoteFallen, NotePinned
-from app.domain.ports import ClientIdentity, EventBus, RateLimiter, TextFilter, UnitOfWorkFactory
+from app.domain.ports import ClientIdentity, RateLimiter, TextFilter, UnitOfWorkFactory
 
 
 @dataclass(frozen=True)
@@ -33,13 +33,11 @@ class PinNote:
     def __init__(
         self,
         uow_factory: UnitOfWorkFactory,
-        events: EventBus,
         identity: ClientIdentity,
         rate_limiter: RateLimiter,
         text_filter: TextFilter,
     ) -> None:
         self._uow_factory = uow_factory
-        self._events = events
         self._identity = identity
         self._rate_limiter = rate_limiter
         self._text_filter = text_filter
@@ -86,8 +84,10 @@ class PinNote:
                 await uow.notes.oldest_visible_ids(fridge.id, now, overflow) if overflow > 0 else []
             )
             await uow.notes.mark_fallen(fallen_ids, now)
+            # Announced inside the transaction and the fridge lock: delivery happens on commit,
+            # in commit order, so no one hears a note fall before it was pinned.
+            await uow.events.publish(NotePinned(note))
+            for note_id in fallen_ids:
+                await uow.events.publish(NoteFallen(note_id, fridge.id, now))
             await uow.commit()
-        await self._events.publish(NotePinned(note))
-        for note_id in fallen_ids:
-            await self._events.publish(NoteFallen(note_id, now))
         return note

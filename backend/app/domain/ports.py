@@ -1,7 +1,7 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta
 from types import TracebackType
-from typing import Protocol, Self
+from typing import Any, Protocol, Self
 from uuid import UUID
 
 from app.domain.entities import Fridge, Note
@@ -68,12 +68,19 @@ class ReportRepository(Protocol):
         ...
 
 
+class EventBus(Protocol):
+    async def publish(self, event: DomainEvent) -> None: ...
+
+
 class UnitOfWork(Protocol):
     """One transaction: leaving the block without commit() rolls everything back."""
 
     fridges: FridgeRepository
     notes: NoteRepository
     reports: ReportRepository
+    events: EventBus
+    """Events published here belong to this transaction: they are delivered, in commit order, when
+    it commits and never when it rolls back."""
 
     async def __aenter__(self) -> Self: ...
 
@@ -90,8 +97,10 @@ class UnitOfWork(Protocol):
 UnitOfWorkFactory = Callable[[], UnitOfWork]
 
 
-class EventBus(Protocol):
-    async def publish(self, event: DomainEvent) -> None: ...
+class LiveSignals(Protocol):
+    """Messages to every worker that are never stored (presence, ghost cursors): fire and forget."""
+
+    async def broadcast(self, signal: Mapping[str, Any]) -> None: ...
 
 
 class ClientIdentity(Protocol):

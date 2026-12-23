@@ -9,7 +9,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from tests.conftest import FridgeFixture, MakeFridge
+from tests.conftest import EventLog, FridgeFixture, MakeFridge
 
 NOTE_KEYS = {
     "id",
@@ -381,7 +381,7 @@ async def test_invalid_note_is_422_with_field_and_stores_nothing(
     client: AsyncClient,
     make_fridge: MakeFridge,
     engine: AsyncEngine,
-    events: list[Any],
+    events: EventLog,
     payload: dict[str, Any],
     field: str,
 ) -> None:
@@ -392,6 +392,7 @@ async def test_invalid_note_is_422_with_field_and_stores_nothing(
     assert response.status_code == 422
     assert response.json() == {"error": {"code": "invalid_note", "field": field}}
     assert await count_notes(engine, fridge) == 0
+    await events.settle()
     assert events == []
 
 
@@ -450,7 +451,7 @@ async def test_current_view_excludes_expired_fallen_hidden_and_orders_by_z(
 
 
 async def test_capacity_eviction_marks_oldest_fallen_and_publishes_events(
-    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: list[Any]
+    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: EventLog
 ) -> None:
     from app.domain.events import NoteFallen, NotePinned
 
@@ -460,6 +461,7 @@ async def test_capacity_eviction_marks_oldest_fallen_and_publishes_events(
         for _ in range(3)
     ]
     assert await count_notes(engine, fridge, "fallen") == 0
+    await events.settle()
     assert [type(e) for e in events] == [NotePinned] * 3
 
     before = datetime.now(UTC)
@@ -480,6 +482,7 @@ async def test_capacity_eviction_marks_oldest_fallen_and_publishes_events(
     assert [str(r.id) for r in rows] == [pinned[0]["id"]]
     fell_at = rows[0].fell_at
     assert before <= fell_at <= datetime.now(UTC)
+    await events.settle()
     assert [type(e) for e in events[3:]] == [NotePinned, NoteFallen]
     assert str(events[3].note.id) == fourth["id"]
     assert events[3].note.z == fourth["z"]
@@ -505,7 +508,7 @@ async def test_expired_notes_do_not_count_towards_capacity(
 
 
 async def test_concurrent_pins_never_exceed_capacity(
-    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: list[Any]
+    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine, events: EventLog
 ) -> None:
     from app.domain.events import NoteFallen, NotePinned
 
@@ -524,6 +527,7 @@ async def test_concurrent_pins_never_exceed_capacity(
     assert len(visible) == capacity
     newest = sorted(responses, key=lambda r: r.json()["z"])[-capacity:]
     assert [n["id"] for n in visible] == [r.json()["id"] for r in newest]
+    await events.settle()
     assert sum(isinstance(e, NotePinned) for e in events) == pins
     fallen = [e for e in events if isinstance(e, NoteFallen)]
     assert len({e.note_id for e in fallen}) == pins - capacity

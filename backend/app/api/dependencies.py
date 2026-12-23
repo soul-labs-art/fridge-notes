@@ -1,27 +1,24 @@
 from typing import Annotated, cast
 
 from fastapi import Depends, Request
+from starlette.requests import HTTPConnection
 
 from app.api.client_ip import client_ip
+from app.api.realtime import FridgeHub
 from app.application.get_fridge import GetFridge
 from app.application.list_notes import ListCurrentNotes
 from app.application.pin_note import PinNote
 from app.application.report_note import ReportNote
 from app.domain.ports import (
     ClientIdentity,
-    EventBus,
     RateLimiter,
     TextFilter,
     UnitOfWorkFactory,
 )
 
 
-def _uow_factory(request: Request) -> UnitOfWorkFactory:
-    return cast(UnitOfWorkFactory, request.app.state.uow_factory)
-
-
-def _event_bus(request: Request) -> EventBus:
-    return cast(EventBus, request.app.state.event_bus)
+def _uow_factory(connection: HTTPConnection) -> UnitOfWorkFactory:
+    return cast(UnitOfWorkFactory, connection.app.state.uow_factory)
 
 
 def _client_identity(request: Request) -> ClientIdentity:
@@ -33,7 +30,6 @@ def _text_filter(request: Request) -> TextFilter:
 
 
 UowFactory = Annotated[UnitOfWorkFactory, Depends(_uow_factory)]
-Events = Annotated[EventBus, Depends(_event_bus)]
 Identity = Annotated[ClientIdentity, Depends(_client_identity)]
 Filter = Annotated[TextFilter, Depends(_text_filter)]
 
@@ -56,21 +52,19 @@ def visitor_ip(request: Request) -> str:
 
 def pin_note(
     uow_factory: UowFactory,
-    events: Events,
     identity: Identity,
     rate_limiter: NoteRateLimiter,
     text_filter: Filter,
 ) -> PinNote:
-    return PinNote(uow_factory, events, identity, rate_limiter, text_filter)
+    return PinNote(uow_factory, identity, rate_limiter, text_filter)
 
 
 def report_note(
     uow_factory: UowFactory,
-    events: Events,
     identity: Identity,
     rate_limiter: ReportRateLimiter,
 ) -> ReportNote:
-    return ReportNote(uow_factory, events, identity, rate_limiter)
+    return ReportNote(uow_factory, identity, rate_limiter)
 
 
 def get_fridge(uow_factory: UowFactory) -> GetFridge:
@@ -79,3 +73,11 @@ def get_fridge(uow_factory: UowFactory) -> GetFridge:
 
 def list_current_notes(uow_factory: UowFactory) -> ListCurrentNotes:
     return ListCurrentNotes(uow_factory)
+
+
+def hub(connection: HTTPConnection) -> FridgeHub:
+    return cast(FridgeHub, connection.app.state.hub)
+
+
+def allowed_origins(connection: HTTPConnection) -> list[str]:
+    return cast(list[str], connection.app.state.cors_origins)
