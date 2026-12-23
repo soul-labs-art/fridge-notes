@@ -39,7 +39,6 @@ WORDS_EN = (
     "nigga",
     "faggot",
     "faggots",
-    "kike",
     "spic",
     "chink",
     "tranny",

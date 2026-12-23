@@ -10,7 +10,7 @@ from app.domain.ports import ClientIdentity, RateLimiter, UnitOfWorkFactory
 @dataclass(frozen=True)
 class ReportNoteCommand:
     fridge_slug: str
-    note_id: UUID
+    note_id: str
     client_ip: str = field(repr=False)
 
 
@@ -39,17 +39,22 @@ class ReportNote:
             if fridge is None:
                 raise FridgeNotFoundError(command.fridge_slug)
             now = datetime.now(UTC)
-            note = await uow.notes.get_visible(fridge.id, command.note_id, now)
+            try:
+                note_id = UUID(command.note_id)
+            except ValueError:  # no note has an id that is no UUID
+                raise NoteNotFoundError(command.note_id) from None
+            note = await uow.notes.get_visible(fridge.id, note_id, now)
             if note is None:
-                raise NoteNotFoundError(str(command.note_id))
+                raise NoteNotFoundError(command.note_id)
+            if await uow.reports.has_reported(note.id, reporter_hash):
+                return ReportResult(hidden=False)  # nothing is stored, so no limit applies
             earlier = await uow.reports.reported_since(
                 fridge.id, reporter_hash, now - self._rate_limiter.window
             )
             retry_after = self._rate_limiter.retry_after(earlier, now)
             if retry_after is not None:
                 raise RateLimitedError(retry_after)
-            if not await uow.reports.add(note.id, reporter_hash, now):
-                return ReportResult(hidden=False)  # already reported by this visitor
+            await uow.reports.add(note.id, reporter_hash, now)
             report_count = await uow.reports.count(note.id)
             hidden = report_count >= fridge.report_threshold
             await uow.notes.set_reports(note.id, report_count, hidden)

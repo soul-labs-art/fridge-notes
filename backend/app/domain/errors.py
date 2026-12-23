@@ -12,6 +12,13 @@ class NoteNotFoundError(Exception):
         self.note_id = note_id
 
 
+class FutureInstantError(Exception):
+    """The fridge has no memory of what has not happened yet."""
+
+    def __init__(self) -> None:
+        super().__init__("that instant is in the future")
+
+
 class RateLimitedError(Exception):
     def __init__(self, retry_after: int) -> None:
         super().__init__(f"rate limited, retry in {retry_after}s")

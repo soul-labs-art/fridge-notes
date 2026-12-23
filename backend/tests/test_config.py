@@ -77,6 +77,28 @@ def test_abuse_guard_defaults_and_env_overrides(monkeypatch: pytest.MonkeyPatch)
     assert overridden.reports_per_hour == 7
 
 
+def test_retention_defaults_and_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = Settings(database_url=DB_URL, ip_hash_secret=SECRET, _env_file=None)
+
+    assert settings.retention_days == 30
+    assert settings.retention_scrub_interval_seconds == 3600
+
+    monkeypatch.setenv("RETENTION_DAYS", "7")
+    monkeypatch.setenv("RETENTION_SCRUB_INTERVAL_SECONDS", "60")
+    overridden = Settings(database_url=DB_URL, ip_hash_secret=SECRET, _env_file=None)
+    assert overridden.retention_days == 7
+    assert overridden.retention_scrub_interval_seconds == 60
+
+
+@pytest.mark.parametrize("name", ["retention_days", "retention_scrub_interval_seconds"])
+@pytest.mark.parametrize("value", [0, -1])
+def test_rejects_non_positive_retention_settings(name: str, value: int) -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(database_url=DB_URL, ip_hash_secret=SECRET, **{name: value})
+
+    assert [error["loc"] for error in exc_info.value.errors()] == [(name,)]
+
+
 @pytest.mark.parametrize(
     "name", ["trusted_proxy_hops", "note_interval_seconds", "notes_per_hour", "reports_per_hour"]
 )

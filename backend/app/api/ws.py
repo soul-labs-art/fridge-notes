@@ -68,7 +68,7 @@ async def fridge_socket(
         return
     await websocket.accept()
     try:
-        summary = await use_case.execute(slug)
+        summary = await use_case.execute(dependencies.valid_slug(slug))
     except FridgeNotFoundError:
         # Accepted first so that a browser can read the code (a refused handshake hides it).
         await websocket.close(CLOSE_FRIDGE_NOT_FOUND)

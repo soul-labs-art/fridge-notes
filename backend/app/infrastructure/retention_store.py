@@ -1,0 +1,40 @@
+from datetime import datetime
+from typing import Any, cast
+
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.engine import CursorResult
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.domain.entities import ScrubCounts
+from app.infrastructure.models import NoteReportRow, NoteRow
+
+# Every worker runs the scrub; the one holding this PostgreSQL advisory lock is the only one at it.
+RETENTION_LOCK_KEY = 0x6672_6964_6765_0001
+
+
+class PgRetentionStore:
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    async def scrub(self, cutoff: datetime) -> ScrubCounts | None:
+        async with self._session_factory() as session:
+            # Held until this transaction ends, so a crashed worker can never keep it.
+            if not await session.scalar(select(func.pg_try_advisory_xact_lock(RETENTION_LOCK_KEY))):
+                return None
+            # Both statements are idempotent: a row that was already scrubbed no longer matches.
+            authors = cast(
+                CursorResult[Any],
+                await session.execute(
+                    update(NoteRow)
+                    .where(NoteRow.author_hash.is_not(None), NoteRow.created_at < cutoff)
+                    .values(author_hash=None)
+                ),
+            )
+            reports = cast(
+                CursorResult[Any],
+                await session.execute(
+                    delete(NoteReportRow).where(NoteReportRow.created_at < cutoff)
+                ),
+            )
+            await session.commit()
+        return ScrubCounts(authors.rowcount, reports.rowcount)

@@ -1,3 +1,4 @@
+import re
 from typing import Annotated, cast
 
 from fastapi import Depends, Request
@@ -5,16 +6,28 @@ from starlette.requests import HTTPConnection
 
 from app.api.client_ip import client_ip
 from app.api.realtime import FridgeHub
+from app.application.get_calendar import GetCalendar
 from app.application.get_fridge import GetFridge
-from app.application.list_notes import ListCurrentNotes
+from app.application.list_notes import ListCurrentNotes, ListNotesAsOf
 from app.application.pin_note import PinNote
 from app.application.report_note import ReportNote
+from app.domain.errors import FridgeNotFoundError
 from app.domain.ports import (
     ClientIdentity,
     RateLimiter,
     TextFilter,
     UnitOfWorkFactory,
 )
+
+_SLUG = re.compile(r"[a-z0-9-]{1,64}")
+
+
+def valid_slug(slug: str) -> str:
+    """The slug of a fridge that can exist; anything else (a NUL, say, which the database cannot
+    even be asked about) names no fridge."""
+    if not _SLUG.fullmatch(slug):
+        raise FridgeNotFoundError(slug)
+    return slug
 
 
 def _uow_factory(connection: HTTPConnection) -> UnitOfWorkFactory:
@@ -73,6 +86,14 @@ def get_fridge(uow_factory: UowFactory) -> GetFridge:
 
 def list_current_notes(uow_factory: UowFactory) -> ListCurrentNotes:
     return ListCurrentNotes(uow_factory)
+
+
+def list_notes_as_of(uow_factory: UowFactory) -> ListNotesAsOf:
+    return ListNotesAsOf(uow_factory)
+
+
+def get_calendar(uow_factory: UowFactory) -> GetCalendar:
+    return GetCalendar(uow_factory)
 
 
 def hub(connection: HTTPConnection) -> FridgeHub:

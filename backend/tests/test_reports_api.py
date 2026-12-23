@@ -234,6 +234,28 @@ async def test_the_twenty_first_report_within_an_hour_is_429_and_stores_nothing(
     assert (await report(client, fridge, twenty_first, ip(2))).status_code == 202
 
 
+async def test_a_duplicate_report_is_202_even_when_the_reporter_is_at_the_hourly_limit(
+    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine
+) -> None:
+    fridge = await make_fridge()
+    for i in range(19):
+        note_id = await insert_note(engine, fridge)
+        await seed_report(engine, note_id, hash_of(ip(1)), 3000 - 50 * i)
+    reported = await insert_note(engine, fridge)
+    another = await insert_note(engine, fridge)
+    assert (await report(client, fridge, reported, ip(1))).status_code == 202  # the 20th
+
+    duplicate = await report(client, fridge, reported, ip(1))
+    limited = await report(client, fridge, another, ip(1))
+
+    assert (duplicate.status_code, duplicate.json()) == (202, {"hidden": False})
+    assert "retry-after" not in duplicate.headers
+    assert await reports_of(engine, reported) == [hash_of(ip(1))]
+    assert await note_state(engine, reported) == ("visible", 1)
+    assert_rate_limited(limited, 1, 3600)
+    assert await reports_of(engine, another) == []
+
+
 async def test_the_report_limit_comes_from_settings(
     build_client: BuildClient, make_fridge: MakeFridge, engine: AsyncEngine
 ) -> None:

@@ -1,4 +1,5 @@
-from datetime import datetime
+import unicodedata
+from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -53,9 +54,15 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+def _invisible(char: str) -> bool:
+    # Whitespace, and format characters such as U+200B, U+200C, U+200D, U+2060 and U+FEFF.
+    return char.isspace() or unicodedata.category(char) == "Cf"
+
+
 def _printable(body: str) -> str:
-    # PostgreSQL cannot store U+0000 in text/jsonb, and a note of blanks says nothing.
-    if "\x00" in body or not body.strip():
+    # PostgreSQL cannot store U+0000 in text/jsonb, and a note of blanks or of invisible
+    # characters says nothing.
+    if "\x00" in body or all(_invisible(char) for char in body):
         raise ValueError("text must be printable")
     return body
 
@@ -218,6 +225,16 @@ class NoteOut(BaseModel):
 class NotesOut(BaseModel):
     at: datetime
     notes: list[NoteOut]
+
+
+class CalendarDayOut(BaseModel):
+    date: date
+    note_count: int
+    visitors: int
+
+
+class CalendarOut(BaseModel):
+    days: list[CalendarDayOut]
 
 
 class NotePinnedMessage(BaseModel):

@@ -16,9 +16,11 @@ from app.api.fridges import router as fridges_router
 from app.api.health import router as health_router
 from app.api.realtime import FridgeHub, RealtimeTimings
 from app.api.ws import router as ws_router
+from app.application.scrub_retention import ScrubRetention
 from app.config import Settings, get_settings
 from app.infrastructure.client_identity import HmacClientIdentity
 from app.infrastructure.event_bus import InProcessEventBus
+from app.infrastructure.periodic_job import PeriodicJob
 from app.infrastructure.pg_listener import PgNotificationListener, asyncpg_dsn
 from app.infrastructure.pg_notify import (
     EVENTS_CHANNEL,
@@ -27,6 +29,7 @@ from app.infrastructure.pg_notify import (
     PgLiveSignals,
 )
 from app.infrastructure.rate_limiter import RateRule, SlidingWindowRateLimiter
+from app.infrastructure.retention_store import PgRetentionStore
 from app.infrastructure.text_filter import WordlistTextFilter
 from app.infrastructure.unit_of_work import SqlAlchemyUnitOfWork
 
@@ -39,7 +42,8 @@ def create_app(settings: Settings | None = None, timings: RealtimeTimings | None
     settings = settings or get_settings()
     database_url = settings.database_url.get_secret_value()
     engine = create_async_engine(database_url)
-    uow_factory = partial(SqlAlchemyUnitOfWork, async_sessionmaker(engine, expire_on_commit=False))
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    uow_factory = partial(SqlAlchemyUnitOfWork, sessions)
     # Events cross workers through PostgreSQL; this bus only hands them to this worker's sockets.
     event_bus = InProcessEventBus()
     hub = FridgeHub(PgLiveSignals(engine), timings or RealtimeTimings())
@@ -54,6 +58,13 @@ def create_app(settings: Settings | None = None, timings: RealtimeTimings | None
         on_lost=hub.listener_lost,
     )
 
+    # Every worker runs this; the store's advisory lock lets only one of them scrub at a time.
+    retention_job = PeriodicJob(
+        "retention scrub",
+        ScrubRetention(PgRetentionStore(sessions), timedelta(days=settings.retention_days)).execute,
+        settings.retention_scrub_interval_seconds,
+    )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await listener.start()
@@ -62,9 +73,11 @@ def create_app(settings: Settings | None = None, timings: RealtimeTimings | None
         except TimeoutError:
             logger.warning("the listener is not connected yet; realtime starts when it is")
         await hub.start()
+        await retention_job.start()
         try:
             yield
         finally:
+            await retention_job.stop()
             await hub.stop()
             await listener.stop()
             await engine.dispose()

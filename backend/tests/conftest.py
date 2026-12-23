@@ -55,7 +55,10 @@ async def engine(database_url: str) -> AsyncIterator[AsyncEngine]:
 
 
 def make_settings(database_url: str, **overrides: Any) -> Settings:
-    return Settings(database_url=database_url, ip_hash_secret=IP_HASH_SECRET, **overrides)
+    # No proxy is trusted unless a test says so, whatever TRUSTED_PROXY_HOPS the environment sets
+    # (docker-compose.yml sets 1 for the dev proxy).
+    settings = {"trusted_proxy_hops": 0} | overrides
+    return Settings(database_url=database_url, ip_hash_secret=IP_HASH_SECRET, **settings)
 
 
 @pytest.fixture

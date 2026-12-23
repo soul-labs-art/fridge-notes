@@ -85,6 +85,7 @@ async def insert_note(
     status: str = "visible",
     created_at: datetime | None = None,
     expires_at: datetime | None = None,
+    fell_at: datetime | None = None,
     author_hash: bytes | None = None,
 ) -> str:
     note_id = uuid4()
@@ -93,10 +94,11 @@ async def insert_note(
         await conn.execute(
             text(
                 "INSERT INTO notes (id, fridge_id, text, paper, paper_shape, x, y, rotation, "
-                "drawing, stickers, author_hash, status, report_count, created_at, expires_at) "
+                "drawing, stickers, author_hash, status, report_count, created_at, expires_at, "
+                "fell_at) "
                 "VALUES (:id, :fridge_id, NULL, 'yellow', 'square', 0.5, 0.5, 0, "
                 "CAST('{\"strokes\":[],\"shapes\":[]}' AS jsonb), CAST('[]' AS jsonb), "
-                ":author_hash, CAST(:status AS note_status), 0, :created_at, :expires_at)"
+                ":author_hash, CAST(:status AS note_status), 0, :created_at, :expires_at, :fell_at)"
             ),
             {
                 "id": note_id,
@@ -105,6 +107,7 @@ async def insert_note(
                 "author_hash": author_hash,
                 "created_at": created_at or now,
                 "expires_at": expires_at or now + timedelta(days=1),
+                "fell_at": fell_at,
             },
         )
     return str(note_id)
@@ -410,18 +413,6 @@ async def test_malformed_json_is_invalid_note_without_field(
     assert response.status_code == 422
     assert response.json() == {"error": {"code": "invalid_note"}}
     assert await count_notes(engine, fridge) == 0
-
-
-@pytest.mark.parametrize("at", ["2026-01-01T00:00:00Z", ""])
-async def test_as_of_view_is_not_available_yet(
-    client: AsyncClient, make_fridge: MakeFridge, at: str
-) -> None:
-    fridge = await make_fridge()
-
-    response = await client.get(f"/api/fridges/{fridge.slug}/notes", params={"at": at})
-
-    assert response.status_code == 422
-    assert response.json() == {"error": {"code": "invalid_note", "field": "at"}}
 
 
 async def test_current_view_excludes_expired_fallen_hidden_and_orders_by_z(

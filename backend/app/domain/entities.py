@@ -56,6 +56,14 @@ class StickerPlacement(TypedDict):
 
 
 @dataclass(frozen=True)
+class ScrubCounts:
+    """What one retention scrub forgot."""
+
+    authors_cleared: int
+    reports_deleted: int
+
+
+@dataclass(frozen=True)
 class Fridge:
     id: UUID
     slug: str

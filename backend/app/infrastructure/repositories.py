@@ -1,9 +1,9 @@
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, Date, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -111,6 +111,36 @@ class SqlAlchemyNoteRepository:
         )
         return [_to_note(row) for row in rows]
 
+    async def list_as_of(self, fridge_id: UUID, at: datetime) -> list[Note]:
+        rows = await self._session.scalars(
+            select(NoteRow)
+            .where(
+                NoteRow.fridge_id == fridge_id,
+                NoteRow.status != NoteStatus.HIDDEN,
+                NoteRow.created_at <= at,
+                NoteRow.expires_at > at,
+                or_(NoteRow.fell_at.is_(None), NoteRow.fell_at > at),
+            )
+            .order_by(NoteRow.z)
+        )
+        return [_to_note(row) for row in rows]
+
+    async def count_pinned_per_day(
+        self, fridge_id: UUID, start: datetime, end: datetime
+    ) -> dict[date, int]:
+        day = func.timezone("UTC", NoteRow.created_at).cast(Date)
+        rows = await self._session.execute(
+            select(day, func.count())
+            .where(
+                NoteRow.fridge_id == fridge_id,
+                NoteRow.status != NoteStatus.HIDDEN,
+                NoteRow.created_at >= start,
+                NoteRow.created_at < end,
+            )
+            .group_by(day)
+        )
+        return {pinned_on: count for pinned_on, count in rows}
+
     async def oldest_visible_ids(self, fridge_id: UUID, now: datetime, limit: int) -> list[UUID]:
         ids = await self._session.scalars(
             select(NoteRow.id).where(*_visible(fridge_id, now)).order_by(NoteRow.z).limit(limit)
@@ -153,6 +183,14 @@ class SqlAlchemyNoteRepository:
 class SqlAlchemyReportRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def has_reported(self, note_id: UUID, reporter_hash: bytes) -> bool:
+        found = await self._session.scalar(
+            select(NoteReportRow.note_id).where(
+                NoteReportRow.note_id == note_id, NoteReportRow.reporter_hash == reporter_hash
+            )
+        )
+        return found is not None
 
     async def add(self, note_id: UUID, reporter_hash: bytes, created_at: datetime) -> bool:
         inserted = await self._session.scalar(

@@ -51,7 +51,8 @@ inside `backend/`, then rebuild the image.
 ## API
 
 Errors share one envelope: `{"error":{"code":"<snake_case>","field":"<json path>"}}`
-(`field` only when a request field is at fault). The frontend translates the codes. Codes: `invalid_note`
+(`field` only when a request field is at fault; for the history endpoints it is the query parameter, `at`
+or `month`). The frontend translates the codes. Codes: `invalid_note`
 (422), `fridge_not_found` and `note_not_found` (404), `rate_limited` (429), `text_rejected` (422) and
 `payload_too_large` (413: a pin whose request body exceeds 64 KiB, refused before it is parsed).
 
@@ -59,7 +60,8 @@ Errors share one envelope: `{"error":{"code":"<snake_case>","field":"<json path>
 |----------|--------|
 | `GET /api/catalog` | Allowed paper/ink/font/shape/sticker keys and the limits (`text_max` 280, `strokes_max` 64, `points_max` 2000, `stickers_max` 12, `rotation_max` 12). The backend is the single source of truth. |
 | `GET /api/fridges/{slug}` | `{slug, name, capacity, note_ttl_seconds, visible_count}`; `404 fridge_not_found` for an unknown fridge. |
-| `GET /api/fridges/{slug}/notes` | `{at, notes}`: the current view (visible, not expired) ordered by z ascending. `?at=` (time travel) is not implemented yet and answers `422 invalid_note` with field `at`. |
+| `GET /api/fridges/{slug}/notes` | `{at, notes}`: the current view (visible, not expired) ordered by z ascending. With `?at=<ISO-8601 with time zone>` it is the fridge as it was at that instant (see History below); `at` is then echoed in UTC. |
+| `GET /api/fridges/{slug}/calendar?month=YYYY-MM` | `{days:[{date, note_count, visitors}]}`: every UTC day of the month up to today (see History below). |
 | `POST /api/fridges/{slug}/notes` | Pins a note and answers `201` with the note (`id`, `z`, `created_at`, `expires_at`, `like_count`, `liked` plus the payload). When the fridge is over capacity the oldest visible notes fall. Subject to the rate limit and the text filter below; a body over 64 KiB answers `413 payload_too_large`. |
 | `POST /api/fridges/{slug}/notes/{id}/reports` | Reports a note (no body) and answers `202 {"hidden": bool}`. See Moderation below. |
 | `GET /ws/fridges/{slug}` (WebSocket) | Live notes, presence and ghost cursors. See Realtime below. |
@@ -73,7 +75,7 @@ a shape or a sticker. An invalid note answers `422 invalid_note` with the offend
 example `text.body` or `stickers`) and stores nothing; an empty note reports `text`. The body takes
 exactly these keys and types: an unknown key (at any depth, e.g. `author_hash`) or a value of the
 wrong type (`"x": "0.5"`) is also `422 invalid_note` with its dotted `field`. `text.body` may not contain
-U+0000 and may not be only whitespace (`422 invalid_note`, field `text.body`); the body of a pin is
+U+0000 and may not be only whitespace or invisible format characters such as U+200B, U+200C, U+200D, U+2060 or U+FEFF (`422 invalid_note`, field `text.body`); text that shows anything else is accepted, invisible characters included; the body of a pin is
 capped at 64 KiB (`413 payload_too_large`, see above). Both store nothing.
 
 ### Moderation: visitor identity, rate limits, text filter, reports
@@ -108,15 +110,68 @@ answers `429` with a `Retry-After` header and `{"error":{"code":"rate_limited","
 stores nothing. It is a best-effort first line next to reports, not a guarantee.
 
 **Reports.** `POST /api/fridges/{slug}/notes/{id}/reports` takes no body. One report counts per visitor
-and note: repeating it answers `202` with the current state and counts nothing. When the distinct
+and note: repeating it answers `202` with the current state and counts nothing (it is checked before the hourly report limit, so a visitor at the limit still gets `202` for a note they already reported; nothing is stored). When the distinct
 reports reach the fridge's `report_threshold` (column on `fridges`, default 3) the note becomes
 `hidden`, `notes.report_count` is updated and `note.hidden` `{id}` is announced to every socket of the fridge,
 on commit (see Realtime). Hidden notes appear in no view. Reporting a hidden, fallen or expired note (or an id that
-is not a note of that fridge) answers `404 note_not_found`; an unknown fridge answers
-`404 fridge_not_found`. Reports never change the note's content. Reports of one fridge take the fridge
+is not a note of that fridge, including one that is no UUID) answers `404 note_not_found`; an unknown fridge answers
+`404 fridge_not_found`, and the fridge is checked first, so a malformed id on an unknown fridge is `fridge_not_found`. Reports never change the note's content. Reports of one fridge take the fridge
 row lock, so concurrent reports hide a note exactly once and the report limit cannot be raced.
 Migration `0002` adds `note_reports`, `fridges.report_threshold` and the two indexes behind the
 limits; downgrading it drops the stored reports.
+
+**Fridge slugs.** A slug is `[a-z0-9-]{1,64}`. Any other value (a NUL, uppercase, spaces, non-ASCII, over 64 characters) names no fridge: every HTTP route answers `404 fridge_not_found` and the WebSocket closes with `4404`, without asking the database.
+
+**Proxy headers.** Both Dockerfile `CMD`s start uvicorn with `--no-proxy-headers`, so uvicorn never rewrites the
+client address from `X-Forwarded-For`: only the app's `TRUSTED_PROXY_HOPS` logic decides client identity.
+
+**Text filter nicknames.** "Kike" is a common Spanish nickname and is not in the word list.
+
+## History: time travel and calendar
+
+Nothing is snapshotted: notes are immutable and never deleted, so the fridge at any instant is rebuilt from
+the table (`created_at`, `fell_at`, `expires_at`, `status`).
+
+`GET /api/fridges/{slug}/notes?at=<ISO-8601>` returns the fridge exactly as it was at instant T: notes with
+`created_at ≤ T`, not fallen by then (`fell_at` null or `> T`), not expired by then (`expires_at > T`) and
+**never hidden** (a note hidden by reports leaves every view, past ones too, retroactively). Same `Note`
+shape and z order as the current view; the response `at` is T in UTC. An instant before the fridge existed
+is an empty list. `at` must name its time zone (`Z` or an offset; encode `+` as `%2B` in a URL). A missing
+zone, an unparsable value, an instant in the future (or one UTC cannot represent) answers
+`422 {"error":{"code":"invalid_note","field":"at"}}` and changes nothing. Validation of `at` and `month`
+comes before the fridge lookup, so a bad value on an unknown fridge is `422`.
+
+`GET /api/fridges/{slug}/calendar?month=YYYY-MM` returns `{"days":[{"date":"YYYY-MM-DD","note_count":n,"visitors":0}]}`
+for every UTC day of the month up to today (the whole month for past months, days 1..today for the
+current one). `note_count` is the notes pinned that UTC day and not hidden (fallen and expired notes count:
+they were pinned that day). `visitors` is always `0` until T11 fills it. A malformed month (anything but
+`YYYY-MM`) or a future one answers `422 invalid_note` with field `month`; an unknown fridge, `404`.
+
+Migration `0003` adds `ix_notes_fridge_status_expires_at (fridge_id, status, expires_at)` and
+`ix_notes_fridge_created_at (fridge_id, created_at)`. Because notes are never deleted any more, expired
+notes keep `status = 'visible'` forever, so the old `(fridge_id, status, created_at)` index could not bound
+the current view. On a synthetic 500k-note table, `EXPLAIN ANALYZE`: current view 59.9 ms (bitmap scan of all
+54k `visible` rows of the fridge) → 1.1 ms (950 rows); as-of 2 h ago 40.6 ms (sequential scan) → 24.1 ms;
+calendar month 59.9 ms → 14.1 ms; as-of 200 days ago 58.8 ms → 51.7 ms. The last is bounded by design: without
+an upper bound on a note's lifetime, old instants must read every note created before them.
+
+## Retention
+
+Notes are kept forever; who pinned and who reported is not (L22, L27). A job started in the app lifespan,
+once at startup and then every `RETENTION_SCRUB_INTERVAL_SECONDS` (default 3600), runs two idempotent statements
+in one transaction:
+
+- `notes.author_hash = NULL` for notes created more than `RETENTION_DAYS` (default 30) ago, whatever their status;
+- `DELETE FROM note_reports` for reports made more than `RETENTION_DAYS` ago (their `reporter_hash` is an IP
+  hash). `notes.report_count` and `status` stay as they are.
+
+Every worker runs the job, but the transaction first takes `pg_try_advisory_xact_lock`, so only one worker scrubs
+at a time and the others skip that round (released automatically on commit, rollback or crash). Each run logs
+its counts (`retention scrub: N author hashes cleared, M reports deleted`, or that it was skipped); a failing
+run is logged with its traceback and retried at the next interval, it never stops the app. The rate limits read
+only the last hour, so they are unaffected. Nulling a hash is irreversible. Keep `RETENTION_DAYS`
+above the longest fridge `note_ttl`: a report is recounted from the rows that remain, so scrubbing the reports of a
+note that can still be reported would lower its count.
 
 The full HTTP/WebSocket contract (later endpoints included) is Log entry L39 in
 `odd/tasks/fridge-notes.md`.
@@ -150,7 +205,7 @@ per socket without telling the client.
 | `4403` | `Origin` not allowed. Sent before the handshake completes, so a real server answers HTTP 403. |
 | `4404` | Unknown fridge (the socket is accepted first so that browsers can read the code). |
 | `1003` | Binary frame. |
-| `1009` | Frame over 1 KiB. uvicorn buffers a whole message before the app sees it; start it with `--ws-max-size 1024` to cut that off earlier too. |
+| `1009` | Frame over 1 KiB. uvicorn buffers a whole message before the app sees it, so both Dockerfile `CMD`s (dev and prod) start it with `--ws-max-size 1024` to cut oversize frames before they are buffered. |
 | `1012` | This worker lost its database listener. Events may have been missed: reconnect and reload the fridge (`GET …/notes`). |
 | `1013` | The client reads slower than events arrive (256 queued messages); reconnect and reload. |
 
@@ -204,3 +259,5 @@ new, which resets the rate limits and lets earlier reporters report again.
 | `NOTE_INTERVAL_SECONDS` | `30` | Minimum seconds between two notes of one visitor. |
 | `NOTES_PER_HOUR` | `10` | Notes per visitor per hour. |
 | `REPORTS_PER_HOUR` | `20` | Reports per visitor per hour. |
+| `RETENTION_DAYS` | `30` | Age after which `notes.author_hash` is nulled and `note_reports` rows are deleted (see Retention). |
+| `RETENTION_SCRUB_INTERVAL_SECONDS` | `3600` | How often each worker tries the retention scrub (it also runs once at startup). |

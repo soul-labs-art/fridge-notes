@@ -41,6 +41,8 @@ class NoteRow(Base):
     __table_args__ = (
         Index("ix_notes_fridge_status_created_at", "fridge_id", "status", "created_at"),
         Index("ix_notes_author_hash_created_at", "author_hash", "created_at"),
+        Index("ix_notes_fridge_status_expires_at", "fridge_id", "status", "expires_at"),
+        Index("ix_notes_fridge_created_at", "fridge_id", "created_at"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)

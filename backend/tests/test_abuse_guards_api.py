@@ -325,6 +325,7 @@ ACCEPTED = [
     "Tengo 4 gatos, 3 perros y 5 años. Hello 2026!",
     "Se me acabó la gasolina",
     "Te quiero mucho, bonita 🌸",
+    "Gracias, Kike",
 ]
 
 

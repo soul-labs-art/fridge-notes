@@ -1,10 +1,10 @@
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from types import TracebackType
 from typing import Any, Protocol, Self
 from uuid import UUID
 
-from app.domain.entities import Fridge, Note
+from app.domain.entities import Fridge, Note, ScrubCounts
 from app.domain.events import DomainEvent
 
 
@@ -33,6 +33,17 @@ class NoteRepository(Protocol):
         """The visible, non-expired notes of a fridge ordered by z ascending."""
         ...
 
+    async def list_as_of(self, fridge_id: UUID, at: datetime) -> list[Note]:
+        """The fridge as it was at the instant `at`, ordered by z ascending: notes pinned by then
+        that had not fallen, not expired and are not hidden (hidden notes appear in no view)."""
+        ...
+
+    async def count_pinned_per_day(
+        self, fridge_id: UUID, start: datetime, end: datetime
+    ) -> dict[date, int]:
+        """Notes pinned in [start, end) per UTC day, hidden ones excluded; empty days are absent."""
+        ...
+
     async def oldest_visible_ids(self, fridge_id: UUID, now: datetime, limit: int) -> list[UUID]:
         """Ids of the oldest visible, non-expired notes (lowest z first)."""
         ...
@@ -55,6 +66,8 @@ class NoteRepository(Protocol):
 
 
 class ReportRepository(Protocol):
+    async def has_reported(self, note_id: UUID, reporter_hash: bytes) -> bool: ...
+
     async def add(self, note_id: UUID, reporter_hash: bytes, created_at: datetime) -> bool:
         """Record a report; False when this reporter already reported the note."""
         ...
@@ -65,6 +78,15 @@ class ReportRepository(Protocol):
         self, fridge_id: UUID, reporter_hash: bytes, since: datetime
     ) -> list[datetime]:
         """When this reporter reported notes of the fridge since the given instant."""
+        ...
+
+
+class RetentionStore(Protocol):
+    """Forgets who pinned and who reported once that is older than the retention period."""
+
+    async def scrub(self, cutoff: datetime) -> ScrubCounts | None:
+        """Clear the author hash of notes created before `cutoff` and delete the reports made
+        before it; notes and report counts stay. None when another worker is already scrubbing."""
         ...
 
 
