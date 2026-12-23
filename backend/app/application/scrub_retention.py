@@ -8,9 +8,9 @@ logger = logging.getLogger(__name__)
 
 
 class ScrubRetention:
-    """Forget who pinned and who reported once that is older than the retention period (L22).
+    """Forget who pinned, reported and visited once that is older than the retention period (L22).
 
-    Notes are never deleted: only the pseudonym that links them to a visitor goes away.
+    Notes and the daily visitor totals are never deleted: only the pseudonyms go away.
     """
 
     def __init__(self, store: RetentionStore, retention: timedelta) -> None:
@@ -27,4 +27,6 @@ class ScrubRetention:
                 counts.authors_cleared,
                 counts.reports_deleted,
             )
+            logger.info("retention scrub: %d visitor hashes deleted", counts.visits_deleted)
+            logger.info("retention scrub: %d liker hashes cleared", counts.likes_cleared)
         return counts

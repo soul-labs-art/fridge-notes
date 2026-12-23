@@ -31,6 +31,7 @@ class FridgeFixture:
     note_ttl: timedelta
 
 
+Clock = Callable[[], datetime]
 MakeFridge = Callable[..., Awaitable[FridgeFixture]]
 BuildClient = Callable[..., Awaitable[AsyncClient]]
 
@@ -96,8 +97,10 @@ async def build_client(database_url: str) -> AsyncIterator[BuildClient]:
     """Start another app with its own settings, reached from the given socket peer."""
     async with AsyncExitStack() as stack:
 
-        async def build(peer: str = "127.0.0.1", **settings: Any) -> AsyncClient:
-            app = create_app(make_settings(database_url, **settings))
+        async def build(
+            peer: str = "127.0.0.1", clock: Clock | None = None, **settings: Any
+        ) -> AsyncClient:
+            app = create_app(make_settings(database_url, **settings), clock=clock)
             await stack.enter_async_context(app.router.lifespan_context(app))
             transport = ASGITransport(app=app, client=(peer, 50000))
             return await stack.enter_async_context(
@@ -129,6 +132,10 @@ async def insert_fridge(engine: AsyncEngine, capacity: int, note_ttl: timedelta)
 async def delete_fridges(engine: AsyncEngine, fridge_ids: list[UUID]) -> None:
     async with engine.begin() as conn:
         for fridge_id in fridge_ids:
+            for table in ("fridge_visits", "fridge_visitor_totals"):
+                await conn.execute(
+                    text(f"DELETE FROM {table} WHERE fridge_id = :id"), {"id": fridge_id}
+                )
             await conn.execute(
                 text(
                     "DELETE FROM note_reports WHERE note_id IN "
@@ -247,11 +254,14 @@ def workers(database_url: str) -> Iterator[Workers]:
     """
     with ExitStack() as stack:
 
-        def start(timings: dict[str, float] | None = None, **settings: Any) -> TestClient:
+        def start(
+            timings: dict[str, float] | None = None, clock: Clock | None = None, **settings: Any
+        ) -> TestClient:
             settings = {"trusted_proxy_hops": 1} | settings
             app = create_app(
                 make_settings(database_url, **settings),
                 RealtimeTimings(**(FAST_TIMINGS | (timings or {}))),
+                clock,
             )
             return stack.enter_context(TestClient(app))
 

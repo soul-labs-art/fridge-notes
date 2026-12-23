@@ -4,7 +4,7 @@ from types import TracebackType
 from typing import Any, Protocol, Self
 from uuid import UUID
 
-from app.domain.entities import Fridge, Note, ScrubCounts
+from app.domain.entities import Fridge, LikeStats, Note, ScrubCounts, VisitOutcome
 from app.domain.events import DomainEvent
 
 
@@ -23,6 +23,10 @@ class NoteRepository(Protocol):
 
     async def get(self, note_id: UUID) -> Note | None:
         """Retrieve a stored note by identity, irrespective of its fridge visibility."""
+        ...
+
+    async def get_public(self, fridge_id: UUID, note_id: UUID) -> Note | None:
+        """Return a note from this fridge if it has never been hidden."""
         ...
 
     async def count_visible(self, fridge_id: UUID, now: datetime) -> int:
@@ -81,12 +85,48 @@ class ReportRepository(Protocol):
         ...
 
 
+class LikeRepository(Protocol):
+    async def stats(
+        self,
+        note_ids: Sequence[UUID],
+        *,
+        liker_hash: bytes | None = None,
+        at: datetime | None = None,
+    ) -> dict[UUID, LikeStats]: ...
+
+    async def changed_since(
+        self, fridge_id: UUID, liker_hash: bytes, since: datetime
+    ) -> list[datetime]: ...
+
+    async def set_liked(
+        self, note_id: UUID, liker_hash: bytes, at: datetime, liked: bool
+    ) -> bool: ...
+
+
+class VisitorRepository(Protocol):
+    async def record(self, fridge_id: UUID, at: datetime, visitor_hash: bytes) -> VisitOutcome:
+        """Count a visitor on a UTC day: once per visitor, however often they come. Safe across
+        concurrent transactions; the caller owns the transaction."""
+        ...
+
+    async def count(self, fridge_id: UUID, day: date) -> int: ...
+
+    async def cumulative_count(self, fridge_id: UUID, at: datetime | None = None) -> int:
+        """The lifetime total, optionally through the given UTC instant."""
+        ...
+
+    async def counts(self, fridge_id: UUID, first: date, last: date) -> dict[date, int]:
+        """The totals of the days in [first, last] that had visitors; quiet days are absent."""
+        ...
+
+
 class RetentionStore(Protocol):
-    """Forgets who pinned and who reported once that is older than the retention period."""
+    """Forgets who pinned, reported and visited once that is older than the retention period."""
 
     async def scrub(self, cutoff: datetime) -> ScrubCounts | None:
-        """Clear the author hash of notes created before `cutoff` and delete the reports made
-        before it; notes and report counts stay. None when another worker is already scrubbing."""
+        """Clear the author hash of notes created before `cutoff`, delete the reports made before
+        it and the visitor hashes of the days wholly before it; notes, report counts and daily
+        visitor totals stay. None when another worker is already scrubbing."""
         ...
 
 
@@ -100,6 +140,8 @@ class UnitOfWork(Protocol):
     fridges: FridgeRepository
     notes: NoteRepository
     reports: ReportRepository
+    visitors: VisitorRepository
+    likes: LikeRepository
     events: EventBus
     """Events published here belong to this transaction: they are delivered, in commit order, when
     it commits and never when it rolls back."""
@@ -117,6 +159,8 @@ class UnitOfWork(Protocol):
 
 
 UnitOfWorkFactory = Callable[[], UnitOfWork]
+Clock = Callable[[], datetime]
+"""The current instant, timezone-aware; injected where a test has to move time."""
 
 
 class LiveSignals(Protocol):

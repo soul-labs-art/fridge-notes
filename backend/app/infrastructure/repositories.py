@@ -1,5 +1,6 @@
+from collections.abc import Sequence
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime, time
 from typing import Any
 from uuid import UUID
 
@@ -7,8 +8,17 @@ from sqlalchemy import ColumnElement, Date, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.entities import Fridge, Note, NoteStatus
-from app.infrastructure.models import FridgeRow, NoteReportRow, NoteRow
+from app.domain.entities import Fridge, LikeStats, Note, NoteStatus, VisitOutcome
+from app.infrastructure.models import (
+    FridgeRow,
+    FridgeVisitLifetimeTotalRow,
+    FridgeVisitorTotalRow,
+    FridgeVisitRow,
+    FridgeVisitTimeRow,
+    NoteLikeRow,
+    NoteReportRow,
+    NoteRow,
+)
 
 
 def _to_fridge(row: FridgeRow) -> Fridge:
@@ -71,6 +81,16 @@ class SqlAlchemyFridgeRepository:
 class SqlAlchemyNoteRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def get_public(self, fridge_id: UUID, note_id: UUID) -> Note | None:
+        row = await self._session.scalar(
+            select(NoteRow).where(
+                NoteRow.id == note_id,
+                NoteRow.fridge_id == fridge_id,
+                NoteRow.status != NoteStatus.HIDDEN,
+            )
+        )
+        return None if row is None else _to_note(row)
 
     async def add(self, note: Note) -> Note:
         row = NoteRow(
@@ -220,3 +240,155 @@ class SqlAlchemyReportRepository:
             )
         )
         return list(times)
+
+
+class SqlAlchemyLikeRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def stats(
+        self,
+        note_ids: Sequence[UUID],
+        *,
+        liker_hash: bytes | None = None,
+        at: datetime | None = None,
+    ) -> dict[UUID, LikeStats]:
+        if not note_ids:
+            return {}
+        active = NoteLikeRow.removed_at.is_(None)
+        query = select(
+            NoteLikeRow.note_id,
+            func.count(),
+            func.bool_or(NoteLikeRow.liker_hash == liker_hash),
+        ).where(NoteLikeRow.note_id.in_(note_ids))
+        if at is None:
+            query = query.where(active)
+        else:
+            query = query.where(
+                NoteLikeRow.created_at <= at, or_(active, NoteLikeRow.removed_at > at)
+            )
+        rows = await self._session.execute(query.group_by(NoteLikeRow.note_id))
+        return {
+            note_id: LikeStats(count, liker_hash is not None and bool(liked))
+            for note_id, count, liked in rows
+        }
+
+    async def changed_since(
+        self, fridge_id: UUID, liker_hash: bytes, since: datetime
+    ) -> list[datetime]:
+        changed: list[datetime] = []
+        for timestamp in (NoteLikeRow.created_at, NoteLikeRow.removed_at):
+            rows = await self._session.scalars(
+                select(timestamp)
+                .join(NoteRow, NoteRow.id == NoteLikeRow.note_id)
+                .where(
+                    NoteRow.fridge_id == fridge_id,
+                    NoteLikeRow.liker_hash == liker_hash,
+                    timestamp > since,
+                )
+            )
+            changed.extend(at for at in rows if at is not None)
+        return changed
+
+    async def set_liked(self, note_id: UUID, liker_hash: bytes, at: datetime, liked: bool) -> bool:
+        if liked:
+            await self._session.execute(
+                insert(NoteLikeRow).values(note_id=note_id, liker_hash=liker_hash, created_at=at)
+            )
+            return True
+        removed = await self._session.scalar(
+            update(NoteLikeRow)
+            .where(
+                NoteLikeRow.note_id == note_id,
+                NoteLikeRow.liker_hash == liker_hash,
+                NoteLikeRow.removed_at.is_(None),
+            )
+            .values(removed_at=at)
+            .returning(NoteLikeRow.id)
+        )
+        return removed is not None
+
+
+class SqlAlchemyVisitorRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def record(self, fridge_id: UUID, at: datetime, visitor_hash: bytes) -> VisitOutcome:
+        # The total moves only when the visit row was new, in this same transaction. A concurrent
+        # transaction inserting the same visitor waits here until this one ends, then does nothing.
+        inserted = await self._session.scalar(
+            insert(FridgeVisitRow)
+            .values(fridge_id=fridge_id, day=at.date(), visitor_hash=visitor_hash)
+            .on_conflict_do_nothing()
+            .returning(FridgeVisitRow.fridge_id)
+        )
+        if inserted is None:
+            return VisitOutcome(await self.cumulative_count(fridge_id), new=False)
+        await self._session.execute(
+            insert(FridgeVisitorTotalRow)
+            .values(fridge_id=fridge_id, day=at.date(), count=1)
+            .on_conflict_do_update(
+                index_elements=["fridge_id", "day"],
+                set_={"count": FridgeVisitorTotalRow.count + 1},
+            )
+        )
+        await self._session.execute(
+            insert(FridgeVisitTimeRow)
+            .values(fridge_id=fridge_id, visited_at=at, count=1)
+            .on_conflict_do_update(
+                index_elements=["fridge_id", "visited_at"],
+                set_={"count": FridgeVisitTimeRow.count + 1},
+            )
+        )
+        total = await self._session.scalar(
+            insert(FridgeVisitLifetimeTotalRow)
+            .values(fridge_id=fridge_id, count=1)
+            .on_conflict_do_update(
+                index_elements=["fridge_id"],
+                set_={"count": FridgeVisitLifetimeTotalRow.count + 1},
+            )
+            .returning(FridgeVisitLifetimeTotalRow.count)
+        )
+        assert total is not None
+        return VisitOutcome(total, new=True)
+
+    async def count(self, fridge_id: UUID, day: date) -> int:
+        count = await self._session.scalar(
+            select(FridgeVisitorTotalRow.count).where(
+                FridgeVisitorTotalRow.fridge_id == fridge_id, FridgeVisitorTotalRow.day == day
+            )
+        )
+        return count or 0
+
+    async def cumulative_count(self, fridge_id: UUID, at: datetime | None = None) -> int:
+        if at is None:
+            count = await self._session.scalar(
+                select(FridgeVisitLifetimeTotalRow.count).where(
+                    FridgeVisitLifetimeTotalRow.fridge_id == fridge_id
+                )
+            )
+            return count or 0
+
+        day = at.date()
+        prior_days = select(func.coalesce(func.sum(FridgeVisitorTotalRow.count), 0)).where(
+            FridgeVisitorTotalRow.fridge_id == fridge_id, FridgeVisitorTotalRow.day < day
+        )
+        same_day = select(func.coalesce(func.sum(FridgeVisitTimeRow.count), 0)).where(
+            FridgeVisitTimeRow.fridge_id == fridge_id,
+            FridgeVisitTimeRow.visited_at >= datetime.combine(day, time.min, UTC),
+            FridgeVisitTimeRow.visited_at <= at,
+        )
+        count = await self._session.scalar(
+            select(prior_days.scalar_subquery() + same_day.scalar_subquery())
+        )
+        return count or 0
+
+    async def counts(self, fridge_id: UUID, first: date, last: date) -> dict[date, int]:
+        rows = await self._session.execute(
+            select(FridgeVisitorTotalRow.day, FridgeVisitorTotalRow.count).where(
+                FridgeVisitorTotalRow.fridge_id == fridge_id,
+                FridgeVisitorTotalRow.day >= first,
+                FridgeVisitorTotalRow.day <= last,
+            )
+        )
+        return {day: count for day, count in rows}

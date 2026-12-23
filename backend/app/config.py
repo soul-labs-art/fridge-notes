@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     note_interval_seconds: int = Field(default=30, ge=1)
     notes_per_hour: int = Field(default=10, ge=1)
     reports_per_hour: int = Field(default=20, ge=1)
+    likes_per_hour: int = Field(default=60, ge=1)
+    share_renderer_url: str = ""
+    public_origin: str = "http://localhost:5173"
     # Who pinned or reported is forgotten after this many days; notes themselves are kept forever.
     retention_days: int = Field(default=30, ge=1)
     retention_scrub_interval_seconds: int = Field(default=3600, ge=1)

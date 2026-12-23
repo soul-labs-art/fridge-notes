@@ -61,6 +61,21 @@ def sticker(**overrides: Any) -> dict[str, Any]:
     return {"id": "1F34E", "x": 0.5, "y": 0.5, "rotation": 0.0, "scale": 1.0} | overrides
 
 
+async def test_keeps_text_and_brush_sizes_when_a_note_is_pinned(
+    client: AsyncClient, make_fridge: MakeFridge
+) -> None:
+    fridge = await make_fridge()
+    path = f"/api/fridges/{fridge.slug}/notes"
+    draft = note_in()
+    draft["text"]["size"] = 32
+    draft["drawing"]["strokes"][0]["size"] = 10
+    response = await client.post(path, json=draft)
+    assert response.status_code == 201
+    note = (await client.get(path)).json()["notes"][0]
+    assert note["text"]["size"] == 32
+    assert note["drawing"]["strokes"][0]["size"] == 10
+
+
 def empty_drawing() -> dict[str, Any]:
     return {"strokes": [], "shapes": []}
 

@@ -25,8 +25,13 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173"]}
       WATCHFILES_FORCE_POLLING: "true"
       TRUSTED_PROXY_HOPS: "1"
+      SHARE_RENDERER_URL: http://renderer:3030
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:5173}
     volumes:
       - ./backend:/app
+    networks:
+      - default
+      - render
     depends_on:
       db:
         condition: service_healthy
@@ -51,6 +56,22 @@ services:
     volumes:
       - ./frontend:/app
       - web-node-modules:/app/node_modules
+    networks:
+      - default
+      - render
+
+  renderer:
+    build: ./renderer
+    environment:
+      RENDER_WEB_ORIGIN: http://web:5173
+    networks:
+      - render
+    shm_size: 256mb
+    init: true
+
+networks:
+  render:
+    internal: true
 
 volumes:
   db-data:

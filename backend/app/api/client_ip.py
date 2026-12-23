@@ -1,9 +1,9 @@
 import ipaddress
 
-from fastapi import Request
+from starlette.requests import HTTPConnection
 
 
-def client_ip(request: Request, trusted_proxy_hops: int) -> str:
+def client_ip(request: HTTPConnection, trusted_proxy_hops: int) -> str:
     """The visitor's IP: the socket peer, or with trusted proxies the X-Forwarded-For entry
     `trusted_proxy_hops` positions from the right (each trusted proxy appends the address it saw,
     so everything further left is client-controlled and never trusted)."""

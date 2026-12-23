@@ -64,8 +64,8 @@ def test_presence_is_counted_per_fridge(workers: Workers, new_fridge: NewFridge)
         in_garage.recv_presence(1)
 
         # Neither count moved: nothing but silence after the greetings.
-        assert in_kitchen.collect(0.6, ignore=()) == []
-        assert in_garage.collect(0.1, ignore=()) == []
+        assert in_kitchen.collect(0.6, ignore=("visitors",)) == []
+        assert in_garage.collect(0.1, ignore=("visitors",)) == []
 
 
 def test_the_count_of_a_crashed_worker_disappears_after_the_ttl(
@@ -96,8 +96,8 @@ def test_heartbeats_keep_a_live_workers_count_past_the_ttl(
         on_b.recv_presence(2)
 
         # 2.5 s is more than twice the ttl: without heartbeats the count would flap.
-        assert on_a.collect(2.5, ignore=()) == []
-        assert on_b.collect(0.1, ignore=()) == []
+        assert on_a.collect(2.5, ignore=("visitors",)) == []
+        assert on_b.collect(0.1, ignore=("visitors",)) == []
 
 
 def _notify_live(client: TestClient, database_url: str, payload: str) -> None:

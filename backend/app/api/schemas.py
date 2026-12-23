@@ -18,6 +18,7 @@ from app.domain import catalog
 from app.domain.entities import (
     Drawing,
     DrawingShape,
+    LikeStats,
     Note,
     NoteText,
     PaperShape,
@@ -75,6 +76,13 @@ class TextIn(StrictModel):
     y: Unit
     color: Ink
     font: Font
+    size: Annotated[int, Field(ge=16, le=48)] | None = None
+
+    def to_text(self) -> NoteText:
+        text = NoteText(body=self.body, x=self.x, y=self.y, color=self.color, font=self.font)
+        if self.size is not None:
+            text["size"] = self.size
+        return text
 
 
 class StrokeIn(StrictModel):
@@ -83,6 +91,13 @@ class StrokeIn(StrictModel):
         Field(min_length=1, max_length=catalog.POINTS_MAX),
     ]
     color: Ink
+    size: Literal[3, 6, 10] | None = None
+
+    def to_stroke(self) -> Stroke:
+        stroke = Stroke(points=self.points, color=self.color)
+        if self.size is not None:
+            stroke["size"] = self.size
+        return stroke
 
 
 class ShapeIn(StrictModel):
@@ -153,17 +168,9 @@ class NoteIn(StrictModel):
             x=self.x,
             y=self.y,
             rotation=self.rotation,
-            text=None
-            if self.text is None
-            else NoteText(
-                body=self.text.body,
-                x=self.text.x,
-                y=self.text.y,
-                color=self.text.color,
-                font=self.text.font,
-            ),
+            text=None if self.text is None else self.text.to_text(),
             drawing=Drawing(
-                strokes=[Stroke(points=s.points, color=s.color) for s in self.drawing.strokes],
+                strokes=[stroke.to_stroke() for stroke in self.drawing.strokes],
                 shapes=[
                     DrawingShape(
                         shape=s.shape,
@@ -202,8 +209,9 @@ class NoteOut(BaseModel):
     liked: bool
 
     @classmethod
-    def from_note(cls, note: Note) -> "NoteOut":
+    def from_note(cls, note: Note, likes: LikeStats | None = None) -> "NoteOut":
         assert note.z is not None
+        likes = likes or LikeStats()
         return cls(
             id=note.id,
             z=note.z,
@@ -217,8 +225,8 @@ class NoteOut(BaseModel):
             stickers=note.stickers,
             created_at=note.created_at,
             expires_at=note.expires_at,
-            like_count=0,
-            liked=False,
+            like_count=likes.count,
+            liked=likes.liked,
         )
 
 
@@ -254,8 +262,30 @@ class NoteHiddenMessage(BaseModel):
     id: UUID
 
 
+class NoteLikesMessage(BaseModel):
+    type: Literal["note.likes"] = "note.likes"
+    id: UUID
+    like_count: int
+
+
+class LikesOut(BaseModel):
+    like_count: int
+    liked: bool
+
+
 class PresenceMessage(BaseModel):
     type: Literal["presence"] = "presence"
+    count: int
+
+
+class VisitorsMessage(BaseModel):
+    type: Literal["visitors"] = "visitors"
+    date: date
+    count: int
+
+
+class VisitorsOut(BaseModel):
+    date: date
     count: int
 
 

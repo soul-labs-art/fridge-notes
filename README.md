@@ -14,7 +14,8 @@ Backend: FastAPI + SQLAlchemy (async) + PostgreSQL. Frontend: React + TypeScript
 
 ```bash
 cp env.example .env       # then replace every placeholder (IP_HASH_SECRET, POSTGRES_PASSWORD)
-docker compose up --build
+docker compose up --build -d --wait
+docker compose exec api alembic upgrade head
 ```
 
 | Service | URL / port                              |
@@ -22,6 +23,7 @@ docker compose up --build
 | web     | http://localhost:5173                   |
 | api     | not published (internal to Compose; reached via `/api` on the web URL) |
 | db      | `localhost:5433` (container port 5432)  |
+| renderer | internal Chromium service for share cards |
 
 The api reports healthy once it answers `/health`; check with `docker compose ps` and wait for
 `healthy` before calling it. The api is not published on a host port because it trusts the Vite dev
@@ -64,14 +66,17 @@ or `month`). The frontend translates the codes. Codes: `invalid_note`
 | `GET /api/fridges/{slug}` | `{slug, name, capacity, note_ttl_seconds, visible_count}`; `404 fridge_not_found` for an unknown fridge. |
 | `GET /api/fridges/{slug}/notes` | `{at, notes}`: the current view (visible, not expired) ordered by z ascending. With `?at=<ISO-8601 with time zone>` it is the fridge as it was at that instant (see History below); `at` is then echoed in UTC. |
 | `GET /api/fridges/{slug}/calendar?month=YYYY-MM` | `{days:[{date, note_count, visitors}]}`: every UTC day of the month up to today (see History below). |
+| `GET /api/fridges/{slug}/visitors?date=YYYY-MM-DD` | `{date, count}`: the distinct visitors of that UTC day (today by default); see Visitors below. |
 | `POST /api/fridges/{slug}/notes` | Pins a note and answers `201` with the note (`id`, `z`, `created_at`, `expires_at`, `like_count`, `liked` plus the payload). When the fridge is over capacity the oldest visible notes fall. Subject to the rate limit and the text filter below; a body over 64 KiB answers `413 payload_too_large`. |
 | `POST /api/fridges/{slug}/notes/{id}/reports` | Reports a note (no body) and answers `202 {"hidden": bool}`. See Moderation below. |
 | `GET /ws/fridges/{slug}` (WebSocket) | Live notes, presence and ghost cursors. See Realtime below. |
 
 A pinned note is `{paper, paper_shape, x, y, rotation, text, drawing, stickers}`. Positions on the
 door and inside the note are normalised 0–1; `rotation` is −12…12; `text` is `{body, x, y, color,
-font}` or `null` (body 1–280 characters, plain text); `drawing` is `{strokes: [{points: [[x, y], …],
-color}], shapes: [{shape, x, y, size, rotation, color}]}`; `stickers` is `[{id, x, y, rotation,
+font}` or `null` (body 1–280 characters, plain text). Text may include a `size` from 16 to 48
+canvas pixels. `drawing` is `{strokes: [{points: [[x, y], …], color}], shapes:
+[{shape, x, y, size, rotation, color}]}`. A stroke may include a brush `size` of 3, 6 or 10.
+Omitting either size uses the standard rendering. `stickers` is `[{id, x, y, rotation,
 scale}]` (at most 12, `id` an OpenMoji hexcode from the catalog). A note must carry text, a stroke,
 a shape or a sticker. An invalid note answers `422 invalid_note` with the offending `field` (for
 example `text.body` or `stickers`) and stores nothing; an empty note reports `text`. The body takes
@@ -140,13 +145,14 @@ the table (`created_at`, `fell_at`, `expires_at`, `status`).
 shape and z order as the current view; the response `at` is T in UTC. An instant before the fridge existed
 is an empty list. `at` must name its time zone (`Z` or an offset; encode `+` as `%2B` in a URL). A missing
 zone, an unparsable value, an instant in the future (or one UTC cannot represent) answers
-`422 {"error":{"code":"invalid_note","field":"at"}}` and changes nothing. Validation of `at` and `month`
-comes before the fridge lookup, so a bad value on an unknown fridge is `422`.
+`422 {"error":{"code":"invalid_note","field":"at"}}` and changes nothing; so does any control character in
+it (a NUL included: it would otherwise cut the value short). Validation of `at`, `month` and `date` comes
+before the fridge lookup, so a bad value on an unknown fridge is `422`.
 
 `GET /api/fridges/{slug}/calendar?month=YYYY-MM` returns `{"days":[{"date":"YYYY-MM-DD","note_count":n,"visitors":0}]}`
 for every UTC day of the month up to today (the whole month for past months, days 1..today for the
 current one). `note_count` is the notes pinned that UTC day and not hidden (fallen and expired notes count:
-they were pinned that day). `visitors` is always `0` until T11 fills it. A malformed month (anything but
+they were pinned that day). `visitors` is that day's visitor total (see Visitors below; `0` for a quiet day). A malformed month (anything but
 `YYYY-MM`) or a future one answers `422 invalid_note` with field `month`; an unknown fridge, `404`.
 
 Migration `0003` adds `ix_notes_fridge_status_expires_at (fridge_id, status, expires_at)` and
@@ -157,19 +163,53 @@ the current view. On a synthetic 500k-note table, `EXPLAIN ANALYZE`: current vie
 calendar month 59.9 ms → 14.1 ms; as-of 200 days ago 58.8 ms → 51.7 ms. The last is bounded by design: without
 an upper bound on a note's lifetime, old instants must read every note created before them.
 
+## Visitors
+
+The counter displays **lifetime visits per fridge**, with no cookies. A client contributes at most
+one visit to the total per UTC day. A visit is a WebSocket
+connect to `/ws/fridges/{slug}` (the page always opens one); a refused handshake or an unknown fridge counts
+nothing. The visitor is the same HMAC client hash as everywhere else (see Moderation: the raw IP is never stored),
+so the count follows `TRUSTED_PROXY_HOPS`.
+
+Two tables (migration `0004`): `fridge_visits (fridge_id, day, visitor_hash)` with the hash of each visitor of
+the day, and `fridge_visitor_totals (fridge_id, day, count)`. In one transaction a connect inserts its visit row
+with `ON CONFLICT DO NOTHING` and, only if the row was new, increments the day's total (`ON CONFLICT DO UPDATE`),
+so any number of simultaneous connects, on any number of workers, count each visitor once; the total's row lock
+also serialises increments, so the announced counts only ever rise. A new UTC day starts at 0. **Totals are kept
+forever**; the hash rows are deleted by the retention scrub (below) once their day is wholly older than
+`RETENTION_DAYS`.
+
+Migration `0005` adds `fridge_visit_lifetime_totals` for the live counter and `fridge_visit_times` for
+historical queries. Each new visit updates both in the same transaction as the daily total. The
+timeline stores only timestamps and counts, with no link to the client hash. Previously recorded
+daily totals are credited at the end of that day (or at migration time for the current day), since
+older data does not contain individual visit times.
+
+**Live.** When a visit raises the lifetime total, `{"type":"visitors","date":"YYYY-MM-DD","count":n}` is announced
+inside that transaction through `fridge_events` (so it reaches every socket of the fridge on every worker on
+commit) and nothing is sent when the count did not change. A socket that connects is greeted with the current
+`visitors` message right after `presence`. The cumulative count only rises, including across UTC midnight.
+
+`GET /api/fridges/{slug}/visitors` answers `{"date","count"}` with the lifetime total. Add
+`?at=<ISO-8601>` to count through that instant, including visits at the instant itself. The format and
+future-time validation match the notes endpoint. The `?date=YYYY-MM-DD` form continues to return the
+daily total used by the calendar. Use only one filter at a time. Unknown fridges return `404`.
+
 ## Retention
 
-Notes are kept forever; who pinned and who reported is not (L22, L27). A job started in the app lifespan,
-once at startup and then every `RETENTION_SCRUB_INTERVAL_SECONDS` (default 3600), runs two idempotent statements
+Notes, visitor totals and the anonymous visit timeline are kept forever. A job started in the app lifespan,
+once at startup and then every `RETENTION_SCRUB_INTERVAL_SECONDS` (default 3600), runs three idempotent statements
 in one transaction:
 
 - `notes.author_hash = NULL` for notes created more than `RETENTION_DAYS` (default 30) ago, whatever their status;
 - `DELETE FROM note_reports` for reports made more than `RETENTION_DAYS` ago (their `reporter_hash` is an IP
-  hash). `notes.report_count` and `status` stay as they are.
+  hash). `notes.report_count` and `status` stay as they are;
+- `DELETE FROM fridge_visits` for days wholly older than `RETENTION_DAYS` (the visitor hashes; the day's total in
+  `fridge_visitor_totals` stays).
 
 Every worker runs the job, but the transaction first takes `pg_try_advisory_xact_lock`, so only one worker scrubs
 at a time and the others skip that round (released automatically on commit, rollback or crash). Each run logs
-its counts (`retention scrub: N author hashes cleared, M reports deleted`, or that it was skipped); a failing
+its counts (`retention scrub: N author hashes cleared, M reports deleted`, then `retention scrub: K visitor hashes deleted`, or that it was skipped); a failing
 run is logged with its traceback and retried at the next interval, it never stops the app. The rate limits read
 only the last hour, so they are unaffected. Nulling a hash is irreversible. Keep `RETENTION_DAYS`
 above the longest fridge `note_ttl`: a report is recounted from the rows that remain, so scrubbing the reports of a
@@ -177,6 +217,26 @@ note that can still be reported would lower its count.
 
 The full HTTP/WebSocket contract (later endpoints included) is Log entry L39 in
 `odd/tasks/fridge-notes.md`.
+
+## Likes and sharing
+
+`PUT /api/fridges/{slug}/notes/{id}/like` adds a like. `DELETE` removes it. Both requests
+are idempotent and return `{like_count, liked}`. A personal change is limited to 60 per hour by
+default (`LIKES_PER_HOUR`). Other sessions get the aggregate count through `note.likes`.
+History shows the count at the selected instant. Migration `0006` keeps the anonymous
+intervals when a note was liked, and the retention job clears the liker identity after
+`RETENTION_DAYS` from the last change.
+
+The share window creates a fridge link to `/?at=<ISO>` or a note link to `/n/<id>`. Both link
+types can be copied, and both offer PNGs in story (1080×1920), square (1080×1080) and wide
+(1200×630) formats. Browsers with file sharing can open their native share sheet. Vite adds
+Open Graph metadata to the local links using `PUBLIC_ORIGIN`. A social site needs to be able to
+reach that origin to fetch the preview.
+
+The renderer is only reachable by Docker services on the internal render network. It loads
+a dedicated read-only route in Chromium, and requests to other origins are blocked. The API
+caches cards with bounded memory and checks the currently visible set before returning a card
+from the cache. When moderation hides a note, the API drops any cached card that included it.
 
 ## Realtime: WebSocket, presence and ghost cursors
 
@@ -192,6 +252,7 @@ PostgreSQL `LISTEN/NOTIFY`, so a socket hears the whole fridge whichever worker 
 | `{"type":"note.pinned","note":{…}}` | A note was pinned; `note` is exactly the `Note` of `GET …/notes`. |
 | `{"type":"note.fallen","id","fell_at","reason":"capacity"}` | The oldest note fell because the fridge was full. Always after the `note.pinned` of the note that made it fall. Expiry falls are never sent: clients schedule them from `expires_at`. |
 | `{"type":"note.hidden","id"}` | A note reached the report threshold. |
+| `{"type":"visitors","date","count"}` | Lifetime visits, right after the first `presence` and whenever the count rises. See Visitors. |
 | `{"type":"cursors","cursors":[{"id","x","y"}]}` | Other visitors' ghost cursors (never your own). |
 
 **Client → server:** only `{"type":"cursor","x":0..1,"y":0..1}` (fridge-normalised, exactly those
@@ -246,6 +307,22 @@ npm run dev        # dev server on :5173 (docker compose already runs it)
 npm run lint       # ESLint
 npm test           # Vitest
 npm run build      # type check + production build
+```
+
+### Browser tests
+
+With the normal local stack stopped and from the repository root, use a separate project for
+the disposable test database. This override simulates two network identities for concurrent
+posting. Use it only with the Playwright stack, which remains on loopback.
+
+```bash
+docker compose -p fridge-notes-e2e -f docker-compose.yml -f compose.e2e.yml up --build -d --wait
+docker compose -p fridge-notes-e2e -f docker-compose.yml -f compose.e2e.yml exec api alembic upgrade head
+cd frontend
+npx playwright install chromium
+npm run test:e2e
+cd ..
+docker compose -p fridge-notes-e2e -f docker-compose.yml -f compose.e2e.yml down -v
 ```
 
 ## Configuration

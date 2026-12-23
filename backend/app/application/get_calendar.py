@@ -32,8 +32,8 @@ class GetCalendar:
             if fridge is None:
                 raise FridgeNotFoundError(slug)
             counts = await uow.notes.count_pinned_per_day(fridge.id, start, end)
-        # Visitors per day arrive with T11; the field is part of the contract already.
+            visitors = await uow.visitors.counts(fridge.id, month, last)
         return [
-            CalendarDay(day, counts.get(day, 0), visitors=0)
+            CalendarDay(day, counts.get(day, 0), visitors.get(day, 0))
             for day in (month + timedelta(days=n) for n in range(last.day))
         ]

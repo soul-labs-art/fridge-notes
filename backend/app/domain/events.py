@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -25,4 +25,20 @@ class NoteHidden:
     fridge_id: UUID
 
 
-DomainEvent = NotePinned | NoteFallen | NoteHidden
+@dataclass(frozen=True)
+class VisitorsCounted:
+    """A new visit raised the fridge's lifetime total."""
+
+    fridge_id: UUID
+    day: date
+    count: int
+
+
+@dataclass(frozen=True)
+class NoteLikes:
+    note_id: UUID
+    fridge_id: UUID
+    count: int
+
+
+DomainEvent = NotePinned | NoteFallen | NoteHidden | NoteLikes | VisitorsCounted

@@ -12,6 +12,7 @@ import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import Annotated, Literal, Protocol
 from uuid import UUID
 
@@ -22,11 +23,21 @@ from app.api.schemas import (
     CursorsMessage,
     NoteFallenMessage,
     NoteHiddenMessage,
+    NoteLikesMessage,
     NoteOut,
     NotePinnedMessage,
     PresenceMessage,
+    VisitorsMessage,
 )
-from app.domain.events import DomainEvent, NoteFallen, NoteHidden, NotePinned
+from app.domain.entities import DayVisitors
+from app.domain.events import (
+    DomainEvent,
+    NoteFallen,
+    NoteHidden,
+    NoteLikes,
+    NotePinned,
+    VisitorsCounted,
+)
 from app.domain.ports import LiveSignals
 
 logger = logging.getLogger(__name__)
@@ -93,6 +104,8 @@ class Connection:
         self._writer: asyncio.Task[None] | None = None
         self._closer: asyncio.Task[None] | None = None
         self._dropped = False
+        # The newest (day, count) this socket was told; older or equal ones are never sent again.
+        self.visitors_seen: int | None = None
 
     def start(self) -> None:
         self._writer = asyncio.create_task(self._write())
@@ -187,6 +200,8 @@ class FridgeHub:
         self._connections: dict[UUID, dict[str, Connection]] = {}
         # What the other workers last told us: fridge -> worker -> (sockets, when we heard it).
         self._remote: dict[UUID, dict[str, tuple[int, float]]] = {}
+        # The largest lifetime visit count this worker heard of for each fridge.
+        self._visitors: dict[UUID, tuple[date, int]] = {}
         self._pushed: dict[UUID, int] = {}  # the presence count each fridge's sockets last got
         self._pending: dict[UUID, dict[str, tuple[float, float]]] = {}  # cursors not yet sent
         self._batch: asyncio.Task[None] | None = None
@@ -205,13 +220,21 @@ class FridgeHub:
 
     # -- sockets ------------------------------------------------------------------------------
 
-    async def join(self, fridge_id: UUID, websocket: SocketLike) -> Connection:
+    async def join(
+        self, fridge_id: UUID, websocket: SocketLike, visitors: DayVisitors | None = None
+    ) -> Connection:
         connection = Connection(
             websocket, fridge_id, CursorThrottle(self._timings.cursor_min_interval)
         )
         self._connections.setdefault(fridge_id, {})[connection.id] = connection
         connection.start()
         self._refresh_presence(fridge_id, force=True)
+        # Right after presence, with no await in between. A visit another worker announced after
+        # `visitors` was read but before this socket joined is not lost: this worker kept it.
+        if visitors is not None:
+            self._note_visitors(fridge_id, visitors.date, visitors.count)
+        if fridge_id in self._visitors:
+            self._send_visitors(connection, *self._visitors[fridge_id])
         await self._announce(fridge_id)
         return connection
 
@@ -250,6 +273,11 @@ class FridgeHub:
 
     async def on_event(self, event: DomainEvent) -> None:
         match event:
+            case VisitorsCounted():
+                self._note_visitors(event.fridge_id, event.day, event.count)
+                for connection in list(self._connections.get(event.fridge_id, {}).values()):
+                    self._send_visitors(connection, event.day, event.count)
+                return
             case NotePinned(note=note):
                 fridge_id = note.fridge_id
                 message = NotePinnedMessage(note=NoteOut.from_note(note)).model_dump_json()
@@ -261,7 +289,24 @@ class FridgeHub:
             case NoteHidden():
                 fridge_id = event.fridge_id
                 message = NoteHiddenMessage(id=event.note_id).model_dump_json()
+            case NoteLikes():
+                fridge_id = event.fridge_id
+                message = NoteLikesMessage(
+                    id=event.note_id, like_count=event.count
+                ).model_dump_json()
         self._fan_out(fridge_id, message)
+
+    def _note_visitors(self, fridge_id: UUID, day: date, count: int) -> None:
+        latest = self._visitors.get(fridge_id)
+        if latest is None or count > latest[1]:
+            self._visitors[fridge_id] = (day, count)
+
+    @staticmethod
+    def _send_visitors(connection: Connection, day: date, count: int) -> None:
+        if connection.visitors_seen is not None and count <= connection.visitors_seen:
+            return  # nothing new for this socket
+        connection.visitors_seen = count
+        connection.push(VisitorsMessage(date=day, count=count).model_dump_json())
 
     async def handle_signal(self, payload: str) -> None:
         try:

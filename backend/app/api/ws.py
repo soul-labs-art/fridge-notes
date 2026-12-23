@@ -17,6 +17,7 @@ from app.api.realtime import (
     FridgeHub,
 )
 from app.api.schemas import CursorIn
+from app.application.count_visit import CountVisit, CountVisitCommand
 from app.application.get_fridge import GetFridge
 from app.domain.errors import FridgeNotFoundError
 
@@ -59,6 +60,8 @@ async def fridge_socket(
     slug: str,
     hub: Annotated[FridgeHub, Depends(dependencies.hub)],
     use_case: Annotated[GetFridge, Depends(dependencies.get_fridge)],
+    count_visit: Annotated[CountVisit, Depends(dependencies.count_visit)],
+    client_ip: Annotated[str, Depends(dependencies.visitor_ip)],
     allowed_origins: Annotated[list[str], Depends(dependencies.allowed_origins)],
 ) -> None:
     if not origin_allowed(
@@ -73,7 +76,8 @@ async def fridge_socket(
         # Accepted first so that a browser can read the code (a refused handshake hides it).
         await websocket.close(CLOSE_FRIDGE_NOT_FOUND)
         return
-    connection = await hub.join(summary.fridge.id, websocket)
+    visitors = await count_visit.execute(CountVisitCommand(summary.fridge.id, client_ip))
+    connection = await hub.join(summary.fridge.id, websocket, visitors)
     try:
         await _serve(websocket, connection, hub)
     finally:

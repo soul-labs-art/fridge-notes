@@ -1,8 +1,9 @@
 import re
+import unicodedata
 from datetime import UTC, date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.api import dependencies
 from app.api.errors import ApiError
@@ -10,16 +11,21 @@ from app.api.schemas import (
     CalendarDayOut,
     CalendarOut,
     FridgeOut,
+    LikesOut,
     NoteIn,
     NoteOut,
     NotesOut,
     ReportOut,
+    VisitorsOut,
 )
 from app.application.get_calendar import GetCalendar
 from app.application.get_fridge import GetFridge
+from app.application.get_visitors import GetVisitors
+from app.application.like_note import LikeNote
 from app.application.list_notes import ListCurrentNotes, ListNotesAsOf
 from app.application.pin_note import PinNote
 from app.application.report_note import ReportNote, ReportNoteCommand
+from app.domain.entities import LikeStats
 from app.domain.errors import FutureInstantError
 
 router = APIRouter(
@@ -29,17 +35,31 @@ router = APIRouter(
 )
 
 _MONTH = re.compile(r"([0-9]{4})-(0[1-9]|1[0-2])")
+_DAY = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
 
 
 def _parse_at(raw: str) -> datetime:
     """An ISO-8601 instant that names its time zone, as UTC."""
     try:
+        if any(unicodedata.category(char) == "Cc" for char in raw):
+            raise ValueError("control character")  # fromisoformat stops reading at a NUL
         at = datetime.fromisoformat(raw)
         if at.utcoffset() is None:
             raise ValueError("no time zone")
         return at.astimezone(UTC)
     except (ValueError, OverflowError):  # unparsable, naive, or outside the years UTC can hold
         raise ApiError(422, "invalid_note", field="at") from None
+
+
+def _parse_day(raw: str) -> date:
+    """`YYYY-MM-DD`, nothing looser."""
+    found = _DAY.fullmatch(raw)
+    try:
+        if found is None:
+            raise ValueError("not YYYY-MM-DD")
+        return date(int(found[1]), int(found[2]), int(found[3]))
+    except ValueError:
+        raise ApiError(422, "invalid_note", field="date") from None
 
 
 def _parse_month(raw: str) -> date:
@@ -71,19 +91,28 @@ async def get_fridge(
 @router.get("/{slug}/notes")
 async def list_notes(
     slug: str,
+    response: Response,
     current: Annotated[ListCurrentNotes, Depends(dependencies.list_current_notes)],
     past: Annotated[ListNotesAsOf, Depends(dependencies.list_notes_as_of)],
+    identity: dependencies.Identity,
+    client_ip: Annotated[str, Depends(dependencies.visitor_ip)],
     at: Annotated[str | None, Query()] = None,
 ) -> NotesOut:
     if at is None:
-        view = await current.execute(slug)
+        response.headers["Cache-Control"] = "private, no-store"
+        view = await current.execute(slug, identity.hash(client_ip))
     else:
         instant = _parse_at(at)
         try:
             view = await past.execute(slug, instant)
         except FutureInstantError:
             raise ApiError(422, "invalid_note", field="at") from None
-    return NotesOut(at=view.at, notes=[NoteOut.from_note(note) for note in view.notes])
+    return NotesOut(
+        at=view.at,
+        notes=[
+            NoteOut.from_note(note, view.likes.get(note.id, LikeStats())) for note in view.notes
+        ],
+    )
 
 
 @router.get("/{slug}/calendar")
@@ -105,6 +134,24 @@ async def get_calendar(
     )
 
 
+@router.get("/{slug}/visitors")
+async def get_visitors(
+    slug: str,
+    use_case: Annotated[GetVisitors, Depends(dependencies.get_visitors)],
+    on: Annotated[str | None, Query(alias="date")] = None,
+    at: Annotated[str | None, Query()] = None,
+) -> VisitorsOut:
+    if on is not None and at is not None:
+        raise ApiError(422, "invalid_note", field="at")
+    day = None if on is None else _parse_day(on)
+    instant = None if at is None else _parse_at(at)
+    try:
+        result = await use_case.execute(slug, day, instant)
+    except FutureInstantError:
+        raise ApiError(422, "invalid_note", field="at" if at is not None else "date") from None
+    return VisitorsOut(date=result.date, count=result.count)
+
+
 @router.post("/{slug}/notes", status_code=201)
 async def pin_note(
     slug: str,
@@ -113,6 +160,22 @@ async def pin_note(
     client_ip: Annotated[str, Depends(dependencies.visitor_ip)],
 ) -> NoteOut:
     return NoteOut.from_note(await use_case.execute(note.to_command(slug, client_ip)))
+
+
+@router.put("/{slug}/notes/{note_id}/like")
+@router.delete("/{slug}/notes/{note_id}/like")
+async def set_note_like(
+    slug: str,
+    note_id: str,
+    request: Request,
+    use_case: Annotated[LikeNote, Depends(dependencies.like_note)],
+    client_ip: Annotated[str, Depends(dependencies.visitor_ip)],
+    at: Annotated[str | None, Query()] = None,
+) -> LikesOut:
+    if at is not None:
+        raise ApiError(409, "past_view_read_only")
+    result = await use_case.execute(slug, note_id, client_ip, request.method == "PUT")
+    return LikesOut(like_count=result.count, liked=result.liked)
 
 
 @router.post("/{slug}/notes/{note_id}/reports", status_code=202)

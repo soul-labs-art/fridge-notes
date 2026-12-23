@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from enum import StrEnum
-from typing import TypedDict
+from typing import Literal, NotRequired, TypedDict
 from uuid import UUID
 
 
@@ -26,11 +26,13 @@ class NoteText(TypedDict):
     y: float
     color: str
     font: str
+    size: NotRequired[int]
 
 
 class Stroke(TypedDict):
     points: list[list[float]]
     color: str
+    size: NotRequired[Literal[3, 6, 10]]
 
 
 class DrawingShape(TypedDict):
@@ -61,6 +63,30 @@ class ScrubCounts:
 
     authors_cleared: int
     reports_deleted: int
+    visits_deleted: int = 0
+    likes_cleared: int = 0
+
+
+@dataclass(frozen=True)
+class LikeStats:
+    count: int = 0
+    liked: bool = False
+
+
+@dataclass(frozen=True)
+class DayVisitors:
+    """A visit count with the UTC date of its reference point."""
+
+    date: date
+    count: int
+
+
+@dataclass(frozen=True)
+class VisitOutcome:
+    """The lifetime total and whether this visit was the visitor's first of the day."""
+
+    count: int
+    new: bool
 
 
 @dataclass(frozen=True)

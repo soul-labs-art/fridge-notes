@@ -6,14 +6,18 @@ from starlette.requests import HTTPConnection
 
 from app.api.client_ip import client_ip
 from app.api.realtime import FridgeHub
+from app.application.count_visit import CountVisit
 from app.application.get_calendar import GetCalendar
 from app.application.get_fridge import GetFridge
+from app.application.get_visitors import GetVisitors
+from app.application.like_note import LikeNote
 from app.application.list_notes import ListCurrentNotes, ListNotesAsOf
 from app.application.pin_note import PinNote
 from app.application.report_note import ReportNote
 from app.domain.errors import FridgeNotFoundError
 from app.domain.ports import (
     ClientIdentity,
+    Clock,
     RateLimiter,
     TextFilter,
     UnitOfWorkFactory,
@@ -34,8 +38,8 @@ def _uow_factory(connection: HTTPConnection) -> UnitOfWorkFactory:
     return cast(UnitOfWorkFactory, connection.app.state.uow_factory)
 
 
-def _client_identity(request: Request) -> ClientIdentity:
-    return cast(ClientIdentity, request.app.state.client_identity)
+def _client_identity(connection: HTTPConnection) -> ClientIdentity:
+    return cast(ClientIdentity, connection.app.state.client_identity)
 
 
 def _text_filter(request: Request) -> TextFilter:
@@ -55,12 +59,16 @@ def _report_rate_limiter(request: Request) -> RateLimiter:
     return cast(RateLimiter, request.app.state.report_rate_limiter)
 
 
+def _like_rate_limiter(request: Request) -> RateLimiter:
+    return cast(RateLimiter, request.app.state.like_rate_limiter)
+
+
 NoteRateLimiter = Annotated[RateLimiter, Depends(_note_rate_limiter)]
 ReportRateLimiter = Annotated[RateLimiter, Depends(_report_rate_limiter)]
 
 
-def visitor_ip(request: Request) -> str:
-    return client_ip(request, request.app.state.trusted_proxy_hops)
+def visitor_ip(connection: HTTPConnection) -> str:
+    return client_ip(connection, connection.app.state.trusted_proxy_hops)
 
 
 def pin_note(
@@ -80,6 +88,14 @@ def report_note(
     return ReportNote(uow_factory, identity, rate_limiter)
 
 
+def like_note(
+    uow_factory: UowFactory,
+    identity: Identity,
+    rate_limiter: Annotated[RateLimiter, Depends(_like_rate_limiter)],
+) -> LikeNote:
+    return LikeNote(uow_factory, identity, rate_limiter)
+
+
 def get_fridge(uow_factory: UowFactory) -> GetFridge:
     return GetFridge(uow_factory)
 
@@ -94,6 +110,16 @@ def list_notes_as_of(uow_factory: UowFactory) -> ListNotesAsOf:
 
 def get_calendar(uow_factory: UowFactory) -> GetCalendar:
     return GetCalendar(uow_factory)
+
+
+def get_visitors(uow_factory: UowFactory) -> GetVisitors:
+    return GetVisitors(uow_factory)
+
+
+def count_visit(
+    connection: HTTPConnection, uow_factory: UowFactory, identity: Identity
+) -> CountVisit:
+    return CountVisit(uow_factory, identity, cast(Clock, connection.app.state.clock))
 
 
 def hub(connection: HTTPConnection) -> FridgeHub:

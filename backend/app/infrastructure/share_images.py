@@ -1,0 +1,73 @@
+import asyncio
+from collections import OrderedDict
+from collections.abc import Awaitable, Callable
+from time import monotonic
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+from uuid import UUID
+
+from app.domain.errors import RateLimitedError
+
+MAX_IMAGE = 8_000_000
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+class RendererUnavailable(Exception):
+    pass
+
+
+class ShareImages:
+    """Small bounded cache and admission limits for the optional renderer."""
+
+    def __init__(self, renderer_url: str) -> None:
+        self._renderer_url = renderer_url.rstrip("/")
+        self._cache: OrderedDict[str, tuple[tuple[UUID, ...], bytes]] = OrderedDict()
+        self._visitors: OrderedDict[bytes, tuple[float, int]] = OrderedDict()
+        self._rendering = asyncio.Semaphore(2)
+
+    def invalidate(self, note_id: UUID) -> None:
+        for key, (notes, _) in list(self._cache.items()):
+            if note_id in notes:
+                del self._cache[key]
+
+    async def image(
+        self, path: str, visitor: bytes, read_ids: Callable[[], Awaitable[tuple[UUID, ...]]]
+    ) -> bytes:
+        cutoff = monotonic()
+        end, count = self._visitors.pop(visitor, (cutoff + 60, 0))
+        if end <= cutoff:
+            end, count = cutoff + 60, 0
+        self._visitors[visitor] = (end, count + 1)
+        if len(self._visitors) > 4096:
+            self._visitors.popitem(last=False)
+        if count >= 20:
+            raise RateLimitedError(max(1, int(end - cutoff) + 1))
+
+        ids = await read_ids()
+        cached = self._cache.pop(path, None)
+        if cached is not None and cached[0] == ids:
+            self._cache[path] = cached
+            return cached[1]
+        if not self._renderer_url:
+            raise RendererUnavailable
+        if self._rendering.locked():
+            raise RateLimitedError(2)
+        async with self._rendering:
+            png = await asyncio.to_thread(self._render, path)
+        if await read_ids() != ids:
+            raise RendererUnavailable
+        self._cache[path] = (ids, png)
+        if len(self._cache) > 16:
+            self._cache.popitem(last=False)
+        return png
+
+    def _render(self, path: str) -> bytes:
+        request = Request(self._renderer_url + "/image?" + path, headers={"Accept": "image/png"})
+        try:
+            with urlopen(request, timeout=25) as response:
+                png = bytes(response.read(MAX_IMAGE + 1))
+        except (URLError, TimeoutError) as error:
+            raise RendererUnavailable from error
+        if len(png) > MAX_IMAGE or not png.startswith(PNG):
+            raise RendererUnavailable
+        return png

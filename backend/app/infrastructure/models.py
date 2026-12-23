@@ -1,9 +1,10 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import (
     REAL,
     BigInteger,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
@@ -72,6 +73,79 @@ class NoteRow(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     fell_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     z: Mapped[int] = mapped_column(BigInteger, Identity(always=True), unique=True)
+
+
+class FridgeVisitRow(Base):
+    """One visitor (a client hash) on one UTC day; deleted by the retention scrub."""
+
+    __tablename__ = "fridge_visits"
+
+    fridge_id: Mapped[UUID] = mapped_column(ForeignKey("fridges.id"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    visitor_hash: Mapped[bytes] = mapped_column(LargeBinary, primary_key=True)
+
+
+class FridgeVisitorTotalRow(Base):
+    """The number of distinct visitors of a fridge on a UTC day; kept forever."""
+
+    __tablename__ = "fridge_visitor_totals"
+
+    fridge_id: Mapped[UUID] = mapped_column(ForeignKey("fridges.id"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    count: Mapped[int]
+
+
+class FridgeVisitLifetimeTotalRow(Base):
+    __tablename__ = "fridge_visit_lifetime_totals"
+
+    fridge_id: Mapped[UUID] = mapped_column(
+        ForeignKey("fridges.id", ondelete="CASCADE"), primary_key=True
+    )
+    count: Mapped[int] = mapped_column(BigInteger)
+
+
+class FridgeVisitTimeRow(Base):
+    """Anonymous historical counts. No visit identity is linked to the timestamp."""
+
+    __tablename__ = "fridge_visit_times"
+
+    fridge_id: Mapped[UUID] = mapped_column(
+        ForeignKey("fridges.id", ondelete="CASCADE"), primary_key=True
+    )
+    visited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    count: Mapped[int]
+
+
+class NoteLikeRow(Base):
+    __tablename__ = "note_likes"
+    __table_args__ = (
+        Index(
+            "uq_note_likes_active",
+            "note_id",
+            "liker_hash",
+            unique=True,
+            postgresql_where=text("liker_hash IS NOT NULL AND removed_at IS NULL"),
+        ),
+        Index("ix_note_likes_note_created", "note_id", "created_at"),
+        Index(
+            "ix_note_likes_hash_created",
+            "liker_hash",
+            "created_at",
+            postgresql_where=text("liker_hash IS NOT NULL"),
+        ),
+        Index(
+            "ix_note_likes_hash_removed",
+            "liker_hash",
+            "removed_at",
+            postgresql_where=text("liker_hash IS NOT NULL AND removed_at IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    note_id: Mapped[UUID] = mapped_column(ForeignKey("notes.id", ondelete="CASCADE"))
+    liker_hash: Mapped[bytes | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class NoteReportRow(Base):

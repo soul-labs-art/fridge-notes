@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, cast
 
 from sqlalchemy import delete, func, select, update
@@ -6,7 +6,7 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.domain.entities import ScrubCounts
-from app.infrastructure.models import NoteReportRow, NoteRow
+from app.infrastructure.models import FridgeVisitRow, NoteLikeRow, NoteReportRow, NoteRow
 
 # Every worker runs the scrub; the one holding this PostgreSQL advisory lock is the only one at it.
 RETENTION_LOCK_KEY = 0x6672_6964_6765_0001
@@ -36,5 +36,23 @@ class PgRetentionStore:
                     delete(NoteReportRow).where(NoteReportRow.created_at < cutoff)
                 ),
             )
+            # A day is kept until it is wholly older than the period: never scrubbed early.
+            visits = cast(
+                CursorResult[Any],
+                await session.execute(
+                    delete(FridgeVisitRow).where(FridgeVisitRow.day < cutoff.astimezone(UTC).date())
+                ),
+            )
+            likes = cast(
+                CursorResult[Any],
+                await session.execute(
+                    update(NoteLikeRow)
+                    .where(
+                        NoteLikeRow.liker_hash.is_not(None),
+                        func.coalesce(NoteLikeRow.removed_at, NoteLikeRow.created_at) < cutoff,
+                    )
+                    .values(liker_hash=None)
+                ),
+            )
             await session.commit()
-        return ScrubCounts(authors.rowcount, reports.rowcount)
+        return ScrubCounts(authors.rowcount, reports.rowcount, visits.rowcount, likes.rowcount)

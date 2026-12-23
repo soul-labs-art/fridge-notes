@@ -11,14 +11,21 @@ loads the full note itself when it receives `note.pinned`.
 import json
 import logging
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, assert_never
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.domain.events import DomainEvent, NoteFallen, NoteHidden, NotePinned
+from app.domain.events import (
+    DomainEvent,
+    NoteFallen,
+    NoteHidden,
+    NoteLikes,
+    NotePinned,
+    VisitorsCounted,
+)
 from app.domain.ports import EventBus, UnitOfWorkFactory
 
 logger = logging.getLogger(__name__)
@@ -34,6 +41,7 @@ def _compact(wire: Mapping[str, Any]) -> str:
 
 
 def encode_event(event: DomainEvent) -> str:
+    wire: Mapping[str, Any]
     match event:
         case NotePinned(note=note):
             wire = {
@@ -54,6 +62,20 @@ def encode_event(event: DomainEvent) -> str:
                 "type": "note.hidden",
                 "fridge_id": str(event.fridge_id),
                 "note_id": str(event.note_id),
+            }
+        case NoteLikes():
+            wire = {
+                "type": "note.likes",
+                "fridge_id": str(event.fridge_id),
+                "note_id": str(event.note_id),
+                "like_count": event.count,
+            }
+        case VisitorsCounted():
+            wire = {
+                "type": "visitors",
+                "fridge_id": str(event.fridge_id),
+                "date": event.day.isoformat(),
+                "count": event.count,
             }
         case _:
             assert_never(event)
@@ -107,6 +129,18 @@ class PgEventReceiver:
             )
         if kind == "note.hidden":
             return NoteHidden(note_id=UUID(wire["note_id"]), fridge_id=UUID(wire["fridge_id"]))
+        if kind == "note.likes":
+            return NoteLikes(
+                note_id=UUID(wire["note_id"]),
+                fridge_id=UUID(wire["fridge_id"]),
+                count=int(wire["like_count"]),
+            )
+        if kind == "visitors":
+            return VisitorsCounted(
+                fridge_id=UUID(wire["fridge_id"]),
+                day=date.fromisoformat(wire["date"]),
+                count=int(wire["count"]),
+            )
         raise ValueError(f"unknown event type {kind!r}")
 
 

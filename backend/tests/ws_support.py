@@ -7,9 +7,11 @@ other one only through PostgreSQL.
 
 import itertools
 import json
+import sys
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from concurrent.futures import CancelledError
+from contextlib import contextmanager, suppress
 from typing import Any, cast
 
 import anyio
@@ -32,6 +34,7 @@ class Socket:
 
     def __init__(self, session: WebSocketTestSession) -> None:
         self.session = session
+        self.presence: int | None = None  # the newest presence count this client has read
 
     def _message(self, timeout: float) -> dict[str, Any]:
         async def receive() -> dict[str, Any]:
@@ -45,7 +48,10 @@ class Socket:
         message = self._message(timeout)
         if message["type"] == "websocket.close":
             raise WebSocketDisconnect(message.get("code", 1000), message.get("reason", ""))
-        return cast(dict[str, Any], json.loads(message["text"]))
+        data = cast(dict[str, Any], json.loads(message["text"]))
+        if data["type"] == "presence":
+            self.presence = int(data["count"])
+        return data
 
     def recv_type(self, *types: str, timeout: float = 5.0) -> dict[str, Any]:
         """The next message of one of these types; the others are skipped."""
@@ -64,7 +70,13 @@ class Socket:
         return int(first["count"])
 
     def recv_presence(self, count: int, timeout: float = 5.0) -> None:
-        """Wait until the presence count becomes `count` (counts arrive as they change)."""
+        """Wait until the presence count is `count` (counts arrive as they change).
+
+        Which socket of a fridge joins first is up to the servers: the greeting read by `joined()`
+        may already be the count asked for, and no further message follows then.
+        """
+        if self.presence == count:
+            return
         seen: list[int] = []
         try:
             while True:
@@ -75,7 +87,9 @@ class Socket:
         except TimeoutError:
             raise AssertionError(f"presence never reached {count}; saw {seen}") from None
 
-    def collect(self, seconds: float, *, ignore: tuple[str, ...] = ("presence",)) -> list[Any]:
+    def collect(
+        self, seconds: float, *, ignore: tuple[str, ...] = ("presence", "visitors")
+    ) -> list[Any]:
         """Everything that arrives within `seconds` apart from the ignored types."""
         received: list[dict[str, Any]] = []
         deadline = time.monotonic() + seconds
@@ -111,8 +125,19 @@ def connect(client: TestClient, slug: str, **headers: str) -> Any:
 
     @contextmanager
     def session() -> Iterator[Socket]:
-        with client.websocket_connect(f"/ws/fridges/{slug}", headers=headers) as ws:
-            yield Socket(ws)
+        opened = client.websocket_connect(f"/ws/fridges/{slug}", headers=headers)
+        socket = Socket(opened.__enter__())
+        try:
+            yield socket
+        except BaseException:
+            if not opened.__exit__(*sys.exc_info()):
+                raise
+        else:
+            with suppress(CancelledError):
+                # Starlette's test client cancels the app task right after it sends the disconnect,
+                # so an app that is still leaving (a few database round trips) surfaces here. The
+                # server never cancels a handler when a client leaves, so this is the harness only.
+                opened.__exit__(None, None, None)
 
     return session()
 

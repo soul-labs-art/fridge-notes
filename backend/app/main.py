@@ -2,7 +2,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 
 from fastapi import FastAPI
@@ -15,9 +15,12 @@ from app.api.errors import register_error_handlers
 from app.api.fridges import router as fridges_router
 from app.api.health import router as health_router
 from app.api.realtime import FridgeHub, RealtimeTimings
+from app.api.shares import router as shares_router
 from app.api.ws import router as ws_router
 from app.application.scrub_retention import ScrubRetention
 from app.config import Settings, get_settings
+from app.domain.events import DomainEvent, NoteHidden
+from app.domain.ports import Clock
 from app.infrastructure.client_identity import HmacClientIdentity
 from app.infrastructure.event_bus import InProcessEventBus
 from app.infrastructure.periodic_job import PeriodicJob
@@ -30,6 +33,7 @@ from app.infrastructure.pg_notify import (
 )
 from app.infrastructure.rate_limiter import RateRule, SlidingWindowRateLimiter
 from app.infrastructure.retention_store import PgRetentionStore
+from app.infrastructure.share_images import ShareImages
 from app.infrastructure.text_filter import WordlistTextFilter
 from app.infrastructure.unit_of_work import SqlAlchemyUnitOfWork
 
@@ -38,7 +42,11 @@ logger = logging.getLogger(__name__)
 LISTENER_STARTUP_WAIT = 5.0  # seconds; the app starts anyway, the listener keeps retrying
 
 
-def create_app(settings: Settings | None = None, timings: RealtimeTimings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    timings: RealtimeTimings | None = None,
+    clock: Clock | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
     database_url = settings.database_url.get_secret_value()
     engine = create_async_engine(database_url)
@@ -48,6 +56,13 @@ def create_app(settings: Settings | None = None, timings: RealtimeTimings | None
     event_bus = InProcessEventBus()
     hub = FridgeHub(PgLiveSignals(engine), timings or RealtimeTimings())
     event_bus.subscribe(hub.on_event)
+    share_images = ShareImages(settings.share_renderer_url)
+
+    async def invalidate_share_images(event: DomainEvent) -> None:
+        if isinstance(event, NoteHidden):
+            share_images.invalidate(event.note_id)
+
+    event_bus.subscribe(invalidate_share_images)
     listener = PgNotificationListener(
         asyncpg_dsn(database_url),
         {
@@ -84,7 +99,10 @@ def create_app(settings: Settings | None = None, timings: RealtimeTimings | None
 
     app = FastAPI(title="fridge-notes", lifespan=lifespan)
     app.state.uow_factory = uow_factory
+    app.state.share_images = share_images
+    app.state.public_origin = settings.public_origin.rstrip("/")
     app.state.event_bus = event_bus
+    app.state.clock = clock or (lambda: datetime.now(UTC))
     app.state.hub = hub
     app.state.cors_origins = settings.cors_origins
     app.state.client_identity = HmacClientIdentity(
@@ -100,17 +118,19 @@ def create_app(settings: Settings | None = None, timings: RealtimeTimings | None
         RateRule(settings.reports_per_hour, hour)
     )
     app.state.text_filter = WordlistTextFilter()
+    app.state.like_rate_limiter = SlidingWindowRateLimiter(RateRule(settings.likes_per_hour, hour))
     # Added before CORS so that CORS wraps it and its 413 carries the CORS headers too.
     app.add_middleware(PinBodyLimitMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["*"],
     )
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(catalog_router)
     app.include_router(fridges_router)
+    app.include_router(shares_router)
     app.include_router(ws_router)
     return app
