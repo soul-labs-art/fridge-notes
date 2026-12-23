@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -10,9 +10,9 @@ from app.domain.entities import (
     PaperShape,
     StickerPlacement,
 )
-from app.domain.errors import FridgeNotFoundError
+from app.domain.errors import FridgeNotFoundError, RateLimitedError, TextRejectedError
 from app.domain.events import NoteFallen, NotePinned
-from app.domain.ports import EventBus, UnitOfWorkFactory
+from app.domain.ports import ClientIdentity, EventBus, RateLimiter, TextFilter, UnitOfWorkFactory
 
 
 @dataclass(frozen=True)
@@ -26,20 +26,41 @@ class PinNoteCommand:
     text: NoteText | None
     drawing: Drawing
     stickers: list[StickerPlacement]
+    client_ip: str = field(repr=False)
 
 
 class PinNote:
-    def __init__(self, uow_factory: UnitOfWorkFactory, events: EventBus) -> None:
+    def __init__(
+        self,
+        uow_factory: UnitOfWorkFactory,
+        events: EventBus,
+        identity: ClientIdentity,
+        rate_limiter: RateLimiter,
+        text_filter: TextFilter,
+    ) -> None:
         self._uow_factory = uow_factory
         self._events = events
+        self._identity = identity
+        self._rate_limiter = rate_limiter
+        self._text_filter = text_filter
 
     async def execute(self, command: PinNoteCommand) -> Note:
+        if command.text is not None and not self._text_filter.allows(command.text["body"]):
+            raise TextRejectedError
+        author_hash = self._identity.hash(command.client_ip)
         async with self._uow_factory() as uow:
-            # Parallel pins of one fridge queue here, so the capacity check below is exact.
+            # Parallel pins of one fridge queue here, so the capacity check below is exact and so
+            # is the rate limit: the author's earlier notes are read while no one else can add one.
             fridge = await uow.fridges.get_by_slug_for_update(command.fridge_slug)
             if fridge is None:
                 raise FridgeNotFoundError(command.fridge_slug)
             now = datetime.now(UTC)
+            earlier = await uow.notes.posted_since(
+                fridge.id, author_hash, now - self._rate_limiter.window
+            )
+            retry_after = self._rate_limiter.retry_after(earlier, now)
+            if retry_after is not None:
+                raise RateLimitedError(retry_after)
             note = await uow.notes.add(
                 Note(
                     id=uuid4(),
@@ -52,7 +73,7 @@ class PinNote:
                     rotation=command.rotation,
                     drawing=command.drawing,
                     stickers=command.stickers,
-                    author_hash=None,
+                    author_hash=author_hash,
                     status=NoteStatus.VISIBLE,
                     report_count=0,
                     created_at=now,

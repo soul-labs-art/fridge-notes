@@ -3,8 +3,12 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.domain.ports import FridgeRepository, NoteRepository
-from app.infrastructure.repositories import SqlAlchemyFridgeRepository, SqlAlchemyNoteRepository
+from app.domain.ports import FridgeRepository, NoteRepository, ReportRepository
+from app.infrastructure.repositories import (
+    SqlAlchemyFridgeRepository,
+    SqlAlchemyNoteRepository,
+    SqlAlchemyReportRepository,
+)
 
 
 class SqlAlchemyUnitOfWork:
@@ -12,6 +16,7 @@ class SqlAlchemyUnitOfWork:
         self._session = session_factory()
         self.fridges: FridgeRepository = SqlAlchemyFridgeRepository(self._session)
         self.notes: NoteRepository = SqlAlchemyNoteRepository(self._session)
+        self.reports: ReportRepository = SqlAlchemyReportRepository(self._session)
 
     async def __aenter__(self) -> Self:
         return self

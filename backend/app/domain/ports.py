@@ -1,5 +1,5 @@
-from collections.abc import Callable
-from datetime import datetime
+from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta
 from types import TracebackType
 from typing import Protocol, Self
 from uuid import UUID
@@ -39,12 +39,41 @@ class NoteRepository(Protocol):
 
     async def mark_fallen(self, note_ids: list[UUID], fell_at: datetime) -> None: ...
 
+    async def get_visible(self, fridge_id: UUID, note_id: UUID, now: datetime) -> Note | None:
+        """A note that is on the fridge right now: visible and not expired."""
+        ...
+
+    async def posted_since(
+        self, fridge_id: UUID, author_hash: bytes, since: datetime
+    ) -> list[datetime]:
+        """When this author pinned notes since the given instant, whatever their status."""
+        ...
+
+    async def set_reports(self, note_id: UUID, report_count: int, hidden: bool) -> None:
+        """Store the number of distinct reports and, when hidden, take the note off the fridge."""
+        ...
+
+
+class ReportRepository(Protocol):
+    async def add(self, note_id: UUID, reporter_hash: bytes, created_at: datetime) -> bool:
+        """Record a report; False when this reporter already reported the note."""
+        ...
+
+    async def count(self, note_id: UUID) -> int: ...
+
+    async def reported_since(
+        self, fridge_id: UUID, reporter_hash: bytes, since: datetime
+    ) -> list[datetime]:
+        """When this reporter reported notes of the fridge since the given instant."""
+        ...
+
 
 class UnitOfWork(Protocol):
     """One transaction: leaving the block without commit() rolls everything back."""
 
     fridges: FridgeRepository
     notes: NoteRepository
+    reports: ReportRepository
 
     async def __aenter__(self) -> Self: ...
 
@@ -63,3 +92,30 @@ UnitOfWorkFactory = Callable[[], UnitOfWork]
 
 class EventBus(Protocol):
     async def publish(self, event: DomainEvent) -> None: ...
+
+
+class ClientIdentity(Protocol):
+    """Turns a client IP into a stable pseudonym; the IP itself is never kept."""
+
+    def hash(self, ip: str) -> bytes: ...
+
+
+class RateLimiter(Protocol):
+    """A policy over what a client already did: it holds no state of its own, so every worker
+    process reaches the same verdict from the same stored history."""
+
+    @property
+    def window(self) -> timedelta:
+        """How far back the history has to reach."""
+        ...
+
+    def retry_after(self, previous: Sequence[datetime], now: datetime) -> int | None:
+        """Seconds to wait before one more action, or None when it is allowed now.
+
+        `previous` holds the times of the client's earlier actions within the window.
+        """
+        ...
+
+
+class TextFilter(Protocol):
+    def allows(self, text: str) -> bool: ...

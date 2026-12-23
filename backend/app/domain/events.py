@@ -18,4 +18,9 @@ class NoteFallen:
     reason: Literal["capacity"] = "capacity"
 
 
-DomainEvent = NotePinned | NoteFallen
+@dataclass(frozen=True)
+class NoteHidden:
+    note_id: UUID
+
+
+DomainEvent = NotePinned | NoteFallen | NoteHidden

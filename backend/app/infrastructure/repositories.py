@@ -1,12 +1,14 @@
 from dataclasses import replace
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities import Fridge, Note, NoteStatus
-from app.infrastructure.models import FridgeRow, NoteRow
+from app.infrastructure.models import FridgeRow, NoteReportRow, NoteRow
 
 
 def _to_fridge(row: FridgeRow) -> Fridge:
@@ -16,6 +18,7 @@ def _to_fridge(row: FridgeRow) -> Fridge:
         name=row.name,
         capacity=row.capacity,
         note_ttl=row.note_ttl,
+        report_threshold=row.report_threshold,
         created_at=row.created_at,
     )
 
@@ -121,3 +124,61 @@ class SqlAlchemyNoteRepository:
                 .where(NoteRow.id.in_(note_ids))
                 .values(status=NoteStatus.FALLEN, fell_at=fell_at)
             )
+
+    async def get_visible(self, fridge_id: UUID, note_id: UUID, now: datetime) -> Note | None:
+        row = await self._session.scalar(
+            select(NoteRow).where(*_visible(fridge_id, now), NoteRow.id == note_id)
+        )
+        return None if row is None else _to_note(row)
+
+    async def posted_since(
+        self, fridge_id: UUID, author_hash: bytes, since: datetime
+    ) -> list[datetime]:
+        times = await self._session.scalars(
+            select(NoteRow.created_at).where(
+                NoteRow.fridge_id == fridge_id,
+                NoteRow.author_hash == author_hash,
+                NoteRow.created_at > since,
+            )
+        )
+        return list(times)
+
+    async def set_reports(self, note_id: UUID, report_count: int, hidden: bool) -> None:
+        values: dict[str, Any] = {"report_count": report_count}
+        if hidden:
+            values["status"] = NoteStatus.HIDDEN
+        await self._session.execute(update(NoteRow).where(NoteRow.id == note_id).values(**values))
+
+
+class SqlAlchemyReportRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, note_id: UUID, reporter_hash: bytes, created_at: datetime) -> bool:
+        inserted = await self._session.scalar(
+            insert(NoteReportRow)
+            .values(note_id=note_id, reporter_hash=reporter_hash, created_at=created_at)
+            .on_conflict_do_nothing()
+            .returning(NoteReportRow.note_id)
+        )
+        return inserted is not None
+
+    async def count(self, note_id: UUID) -> int:
+        count = await self._session.scalar(
+            select(func.count()).select_from(NoteReportRow).where(NoteReportRow.note_id == note_id)
+        )
+        return count or 0
+
+    async def reported_since(
+        self, fridge_id: UUID, reporter_hash: bytes, since: datetime
+    ) -> list[datetime]:
+        times = await self._session.scalars(
+            select(NoteReportRow.created_at)
+            .join(NoteRow, NoteRow.id == NoteReportRow.note_id)
+            .where(
+                NoteRow.fridge_id == fridge_id,
+                NoteReportRow.reporter_hash == reporter_hash,
+                NoteReportRow.created_at > since,
+            )
+        )
+        return list(times)

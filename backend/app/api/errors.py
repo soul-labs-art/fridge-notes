@@ -4,7 +4,12 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.domain.errors import FridgeNotFoundError
+from app.domain.errors import (
+    FridgeNotFoundError,
+    NoteNotFoundError,
+    RateLimitedError,
+    TextRejectedError,
+)
 
 
 class ApiError(Exception):
@@ -20,6 +25,14 @@ def error_response(status_code: int, code: str, field: str | None = None) -> JSO
     if field:
         error["field"] = field
     return JSONResponse(status_code=status_code, content={"error": error})
+
+
+def rate_limited_response(retry_after: int) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        content={"error": {"code": "rate_limited", "retry_after": retry_after}},
+        headers={"Retry-After": str(retry_after)},
+    )
 
 
 def _field_path(error: dict[str, Any]) -> str | None:
@@ -44,6 +57,18 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(FridgeNotFoundError)
     async def fridge_not_found(request: Request, exc: FridgeNotFoundError) -> JSONResponse:
         return error_response(404, "fridge_not_found")
+
+    @app.exception_handler(NoteNotFoundError)
+    async def note_not_found(request: Request, exc: NoteNotFoundError) -> JSONResponse:
+        return error_response(404, "note_not_found")
+
+    @app.exception_handler(RateLimitedError)
+    async def rate_limited(request: Request, exc: RateLimitedError) -> JSONResponse:
+        return rate_limited_response(exc.retry_after)
+
+    @app.exception_handler(TextRejectedError)
+    async def text_rejected(request: Request, exc: TextRejectedError) -> JSONResponse:
+        return error_response(422, "text_rejected")
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:

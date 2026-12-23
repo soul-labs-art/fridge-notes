@@ -62,6 +62,7 @@ class Fridge:
     name: str
     capacity: int
     note_ttl: timedelta
+    report_threshold: int
     created_at: datetime
 
 

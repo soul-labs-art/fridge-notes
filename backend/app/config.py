@@ -12,6 +12,11 @@ class Settings(BaseSettings):
     database_url: SecretStr
     ip_hash_secret: SecretStr = Field(min_length=16)
     cors_origins: list[str] = ["http://localhost:5173"]
+    # Reverse proxies in front of the API whose X-Forwarded-For entries are trusted; 0 trusts none.
+    trusted_proxy_hops: int = Field(default=0, ge=0)
+    note_interval_seconds: int = Field(default=30, ge=1)
+    notes_per_hour: int = Field(default=10, ge=1)
+    reports_per_hour: int = Field(default=20, ge=1)
 
 
 @lru_cache

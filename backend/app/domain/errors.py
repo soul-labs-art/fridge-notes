@@ -2,3 +2,22 @@ class FridgeNotFoundError(Exception):
     def __init__(self, slug: str) -> None:
         super().__init__(f"fridge not found: {slug}")
         self.slug = slug
+
+
+class NoteNotFoundError(Exception):
+    """The note does not exist on this fridge, or is no longer on it (hidden, fallen, expired)."""
+
+    def __init__(self, note_id: str) -> None:
+        super().__init__(f"note not found: {note_id}")
+        self.note_id = note_id
+
+
+class RateLimitedError(Exception):
+    def __init__(self, retry_after: int) -> None:
+        super().__init__(f"rate limited, retry in {retry_after}s")
+        self.retry_after = retry_after
+
+
+class TextRejectedError(Exception):
+    def __init__(self) -> None:
+        super().__init__("text rejected by the filter")

@@ -2,7 +2,14 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from app.application.pin_note import PinNoteCommand
@@ -40,7 +47,13 @@ Angle = Annotated[
 ]
 
 
-class TextIn(BaseModel):
+class StrictModel(BaseModel):
+    """Request bodies take exactly the documented keys and types: no extras, no coercion."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class TextIn(StrictModel):
     body: Annotated[str, Field(min_length=1, max_length=catalog.TEXT_MAX)]
     x: Unit
     y: Unit
@@ -48,7 +61,7 @@ class TextIn(BaseModel):
     font: Font
 
 
-class StrokeIn(BaseModel):
+class StrokeIn(StrictModel):
     points: Annotated[
         list[Annotated[list[Unit], Field(min_length=2, max_length=2)]],
         Field(min_length=1, max_length=catalog.POINTS_MAX),
@@ -56,7 +69,7 @@ class StrokeIn(BaseModel):
     color: Ink
 
 
-class ShapeIn(BaseModel):
+class ShapeIn(StrictModel):
     shape: ShapeKey
     x: Unit
     y: Unit
@@ -65,7 +78,7 @@ class ShapeIn(BaseModel):
     color: Ink
 
 
-class DrawingIn(BaseModel):
+class DrawingIn(StrictModel):
     strokes: Annotated[list[StrokeIn], Field(max_length=catalog.STROKES_MAX)]
     shapes: Annotated[list[ShapeIn], Field(max_length=catalog.DRAWING_SHAPES_MAX)]
 
@@ -77,7 +90,7 @@ class DrawingIn(BaseModel):
         return strokes
 
 
-class StickerIn(BaseModel):
+class StickerIn(StrictModel):
     id: StickerId
     x: Unit
     y: Unit
@@ -88,9 +101,10 @@ class StickerIn(BaseModel):
     ]
 
 
-class NoteIn(BaseModel):
+class NoteIn(StrictModel):
     paper: Paper
-    paper_shape: PaperShape
+    # The body is parsed JSON, so the enum is given as its string value, which strict mode refuses.
+    paper_shape: Annotated[PaperShape, Field(strict=False)]
     x: Unit
     y: Unit
     rotation: Annotated[
@@ -114,9 +128,10 @@ class NoteIn(BaseModel):
             )
         return self
 
-    def to_command(self, fridge_slug: str) -> PinNoteCommand:
+    def to_command(self, fridge_slug: str, client_ip: str) -> PinNoteCommand:
         return PinNoteCommand(
             fridge_slug=fridge_slug,
+            client_ip=client_ip,
             paper=self.paper,
             paper_shape=self.paper_shape,
             x=self.x,
@@ -194,6 +209,10 @@ class NoteOut(BaseModel):
 class NotesOut(BaseModel):
     at: datetime
     notes: list[NoteOut]
+
+
+class ReportOut(BaseModel):
+    hidden: bool
 
 
 class FridgeOut(BaseModel):

@@ -9,7 +9,15 @@ SECRET = "a-long-enough-secret-value"
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("DATABASE_URL", "IP_HASH_SECRET", "CORS_ORIGINS"):
+    for name in (
+        "DATABASE_URL",
+        "IP_HASH_SECRET",
+        "CORS_ORIGINS",
+        "TRUSTED_PROXY_HOPS",
+        "NOTE_INTERVAL_SECONDS",
+        "NOTES_PER_HOUR",
+        "REPORTS_PER_HOUR",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -48,3 +56,32 @@ def test_repr_does_not_leak_secrets() -> None:
     for text in (repr(settings), str(settings)):
         assert SECRET not in text
         assert "db-password-value" not in text
+
+
+def test_abuse_guard_defaults_and_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = Settings(database_url=DB_URL, ip_hash_secret=SECRET, _env_file=None)
+
+    assert settings.trusted_proxy_hops == 0
+    assert settings.note_interval_seconds == 30
+    assert settings.notes_per_hour == 10
+    assert settings.reports_per_hour == 20
+
+    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "1")
+    monkeypatch.setenv("NOTE_INTERVAL_SECONDS", "60")
+    monkeypatch.setenv("NOTES_PER_HOUR", "5")
+    monkeypatch.setenv("REPORTS_PER_HOUR", "7")
+    overridden = Settings(database_url=DB_URL, ip_hash_secret=SECRET, _env_file=None)
+    assert overridden.trusted_proxy_hops == 1
+    assert overridden.note_interval_seconds == 60
+    assert overridden.notes_per_hour == 5
+    assert overridden.reports_per_hour == 7
+
+
+@pytest.mark.parametrize(
+    "name", ["trusted_proxy_hops", "note_interval_seconds", "notes_per_hour", "reports_per_hour"]
+)
+def test_rejects_negative_hops_and_non_positive_limits(name: str) -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(database_url=DB_URL, ip_hash_secret=SECRET, **{name: -1})
+
+    assert [error["loc"] for error in exc_info.value.errors()] == [(name,)]

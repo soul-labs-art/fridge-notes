@@ -85,6 +85,7 @@ async def insert_note(
     status: str = "visible",
     created_at: datetime | None = None,
     expires_at: datetime | None = None,
+    author_hash: bytes | None = None,
 ) -> str:
     note_id = uuid4()
     now = datetime.now(UTC)
@@ -92,15 +93,16 @@ async def insert_note(
         await conn.execute(
             text(
                 "INSERT INTO notes (id, fridge_id, text, paper, paper_shape, x, y, rotation, "
-                "drawing, stickers, status, report_count, created_at, expires_at) "
+                "drawing, stickers, author_hash, status, report_count, created_at, expires_at) "
                 "VALUES (:id, :fridge_id, NULL, 'yellow', 'square', 0.5, 0.5, 0, "
                 "CAST('{\"strokes\":[],\"shapes\":[]}' AS jsonb), CAST('[]' AS jsonb), "
-                "CAST(:status AS note_status), 0, :created_at, :expires_at)"
+                ":author_hash, CAST(:status AS note_status), 0, :created_at, :expires_at)"
             ),
             {
                 "id": note_id,
                 "fridge_id": fridge.id,
                 "status": status,
+                "author_hash": author_hash,
                 "created_at": created_at or now,
                 "expires_at": expires_at or now + timedelta(days=1),
             },
@@ -206,7 +208,8 @@ async def test_pin_note_returns_exact_note_shape(
                 {"id": note["id"]},
             )
         ).one()
-    assert (row.author_hash, row.status, row.report_count) == (None, "visible", 0)
+    assert isinstance(row.author_hash, bytes) and len(row.author_hash) == 32
+    assert (row.status, row.report_count) == ("visible", 0)
 
     listed = await client.get(f"/api/fridges/{fridge.slug}/notes")
     assert listed.json()["notes"] == [note]
@@ -343,6 +346,29 @@ INVALID_CASES: list[tuple[str, dict[str, Any], str]] = [
         "text",
     ),
     ("missing-paper", {k: v for k, v in note_in().items() if k != "paper"}, "paper"),
+    ("unknown-key", note_in(author_hash="abc"), "author_hash"),
+    ("unknown-text-key", mutated(["text", "html"], "<b>"), "text.html"),
+    (
+        "unknown-stroke-key",
+        mutated(["drawing", "strokes", 0, "width"], 3),
+        "drawing.strokes[0].width",
+    ),
+    (
+        "unknown-shape-key",
+        mutated(["drawing", "shapes", 0, "fill"], "red"),
+        "drawing.shapes[0].fill",
+    ),
+    ("unknown-drawing-key", mutated(["drawing", "layers"], []), "drawing.layers"),
+    ("unknown-sticker-key", mutated(["stickers", 0, "label"], "x"), "stickers[0].label"),
+    ("numeric-string-x", mutated(["x"], "0.5"), "x"),
+    ("numeric-string-text-y", mutated(["text", "y"], "0.5"), "text.y"),
+    (
+        "numeric-string-point",
+        mutated(["drawing", "strokes", 0, "points", 0, 0], "0.5"),
+        "drawing.strokes[0].points[0][0]",
+    ),
+    ("numeric-string-scale", mutated(["stickers", 0, "scale"], "1"), "stickers[0].scale"),
+    ("boolean-rotation", mutated(["rotation"], True), "rotation"),
 ]
 
 
