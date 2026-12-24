@@ -253,6 +253,7 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   await page.getByRole('button', { name: 'Share this moment' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.locator('.share-dialog__preview .sc-hero .fridge')).toBeVisible()
+  expect(await page.getByRole('dialog').evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(1)
   expect(imageRequests).toHaveLength(0)
   const preview = (await page.locator('.share-dialog__preview .share-card').boundingBox())!
   const controls = (await page.locator('.share-dialog__controls').boundingBox())!

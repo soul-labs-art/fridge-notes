@@ -89,8 +89,10 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     <dialog ref={frame} className="window share-dialog" aria-labelledby="share-title"
       onClick={(event) => { if (event.target === event.currentTarget) close() }}
       onCancel={(event) => { event.preventDefault(); close() }}>
-      <i className="share-dialog__tape share-dialog__tape--left" aria-hidden="true" />
-      <i className="share-dialog__tape share-dialog__tape--right" aria-hidden="true" />
+      <div className="share-dialog__tapes" aria-hidden="true">
+        <i className="share-dialog__tape share-dialog__tape--left" />
+        <i className="share-dialog__tape share-dialog__tape--right" />
+      </div>
       <div className="title-bar">
         <h2 id="share-title" className="title-bar-text">{t('share.trigger')}</h2>
         <button type="button" className="tbb" aria-label={t('share.close')} data-tip={t('share.close')} onClick={close}>

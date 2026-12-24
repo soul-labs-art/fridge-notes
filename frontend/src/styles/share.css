@@ -60,15 +60,22 @@
   padding: 10px 12px 12px;
 }
 
+.share-dialog__tapes {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 64px;
+  z-index: 2;
+  overflow: clip;
+  pointer-events: none;
+}
+
 .share-dialog__tape {
   position: absolute;
-  z-index: 2;
   top: 20px;
   width: 76px;
   height: 24px;
   background: var(--c-tape);
   clip-path: var(--tape-cut);
-  pointer-events: none;
 }
 
 .share-dialog__tape--left { left: -20px; transform: rotate(-34deg); }
