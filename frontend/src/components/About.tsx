@@ -13,6 +13,7 @@ export function About() {
         <div className="about__story">
           <h2>{t('credits.philosophyTitle')}</h2>
           <p>{t('credits.philosophy')}</p>
+          <p>{t('credits.inspiration')} <a href="https://news.spencer.place/p/the-internet-has-no-benches">The Internet has no benches ↗</a></p>
           <h2>{t('credits.timeTitle')}</h2>
           <p>{t('credits.time')}</p>
           <h2>{t('credits.fullTitle')}</h2>
