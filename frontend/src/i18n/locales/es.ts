@@ -54,6 +54,8 @@ const es = {
     send: 'Compartir',
     sendImage: 'Compartir imagen',
     copyAndSendImage: 'Copiar enlace y compartir imagen',
+    storyCopyFailed: 'No se pudo copiar el enlace. Puedes seleccionarlo y copiarlo.',
+    storyShareFailed: 'No se pudo compartir la imagen. Puedes descargarla.',
     preparing: 'Preparando la imagen…',
     unavailable: 'La imagen no está disponible. Puedes copiar el enlace.',
     nativeUnavailable: 'No se pudo abrir el menú para compartir.',

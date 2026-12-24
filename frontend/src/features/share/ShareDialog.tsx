@@ -32,6 +32,8 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   const [format, setFormat] = useState<ShareFormat>('story')
   const [notice, setNotice] = useState('')
   const [storyNeedsTap, setStoryNeedsTap] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const shareInProgress = useRef(false)
   const frame = useRef<HTMLDialogElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const [nativeShare] = useState(() => typeof navigator.share === 'function' &&
@@ -45,7 +47,9 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     queryFn: async ({ signal }) => {
       const response = await fetch(imagePath, { cache: 'no-store', signal })
       if (!response.ok) throw new Error('share_unavailable')
-      return new File([await response.blob()], `fridge-notes-${format}.png`, { type: 'image/png' })
+      const blob = await response.blob()
+      if (blob.type !== 'image/png' || blob.size === 0) throw new Error('share_unavailable')
+      return new File([blob], `fridge-notes-${format}.png`, { type: blob.type })
     },
     // Prepare the actual preview in the background, independently of sharing the link.
     enabled: nativeShare,
@@ -66,13 +70,13 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     useShare.getState().close()
   }
 
-  const copy = async () => {
+  const copy = async (selectOnFailure = true) => {
     try {
       await navigator.clipboard.writeText(url)
       setNotice(t('share.copied'))
     } catch {
-      linkField.current?.select()
-      setNotice(t('share.copyManually'))
+      if (selectOnFailure) linkField.current?.select()
+      setNotice(t(selectOnFailure ? 'share.copyManually' : 'share.storyCopyFailed'))
     }
   }
 
@@ -89,30 +93,35 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     window.setTimeout(() => URL.revokeObjectURL(source), 1000)
   }
 
-  const share = async (data: ShareData) => {
-    if (navigator.canShare?.(data) === false) {
-      setNotice(t('share.nativeUnavailable'))
-      return
-    }
+  const share = async (data: ShareData, story = false) => {
+    if (shareInProgress.current) return
+    shareInProgress.current = true
+    setSharing(true)
+    if (!story) setNotice('')
     try {
-      await navigator.share(data)
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setNotice(t('share.nativeUnavailable'))
-    }
-  }
-
-  const shareStory = async (data: ShareData) => {
-    if (!storyNeedsTap) {
-      await copy()
-      if (!frame.current?.open) return
-      // The clipboard prompt can outlast the tap required to open the system share menu.
-      if (navigator.userActivation?.isActive === false) {
-        setStoryNeedsTap(true)
+      if (navigator.canShare?.(data) === false) {
+        setNotice(t(story ? 'share.storyShareFailed' : 'share.nativeUnavailable'))
         return
       }
+      if (story && !storyNeedsTap) {
+        await copy(false)
+        if (!frame.current?.open) return
+        // The clipboard prompt can outlast the tap required to open the system share menu.
+        if (navigator.userActivation?.isActive === false) {
+          setStoryNeedsTap(true)
+          return
+        }
+      }
+      if (story) setStoryNeedsTap(false)
+      await navigator.share(data)
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setNotice(t(story ? 'share.storyShareFailed' : 'share.nativeUnavailable'))
+      }
+    } finally {
+      shareInProgress.current = false
+      setSharing(false)
     }
-    setStoryNeedsTap(false)
-    await share(data)
   }
 
   return (
@@ -134,7 +143,7 @@ function ShareOptions({ target }: { target: ShareTarget }) {
           {file ? <ExportPreview file={file} label={t('share.preview')} /> : <ShareCard target={target} format={format} preview />}
         </div>
         <div className="share-dialog__controls">
-          <fieldset className="share-dialog__formats">
+          <fieldset className="share-dialog__formats" disabled={sharing}>
             <legend>{t('share.format')}</legend>
             {formats.map((item) => (
               <label className="share-dialog__format" key={item}>
@@ -150,19 +159,19 @@ function ShareOptions({ target }: { target: ShareTarget }) {
           </fieldset>
           <div className="share-dialog__row share-dialog__link">
             <input id="share-link" aria-label={t('share.link')} ref={linkField} value={url} readOnly />
-            <button type="button" onClick={() => void copy()}>{t('share.copy')}</button>
+            <button type="button" disabled={sharing} onClick={() => void copy()}>{t('share.copy')}</button>
           </div>
           <div className="share-dialog__row">
             {nativeShare && (
-              <button type="button" className="chunk"
-                onClick={() => { setNotice(''); void share({ text: message, url }) }}>{t('share.send')}</button>
+              <button type="button" className="chunk" disabled={sharing}
+                onClick={() => void share({ text: message, url })}>{t('share.send')}</button>
             )}
             {storyImage && navigator.canShare?.(storyImage) && (
-              <button type="button" onClick={() => void shareStory(storyImage)}>
+              <button type="button" disabled={sharing} onClick={() => void share(storyImage, true)}>
                 {t(storyNeedsTap ? 'share.sendImage' : 'share.copyAndSendImage')}
               </button>
             )}
-            <button type="button" disabled={image.isFetching} onClick={() => void download()}>{t('share.download')}</button>
+            <button type="button" disabled={image.isFetching || sharing} onClick={() => void download()}>{t('share.download')}</button>
           </div>
           <p role="status" className={notice || image.isFetching || image.isError ? 'share-dialog__status' : 'vh'}>
             {notice || (image.isFetching ? t('share.preparing') : image.isError ? t('share.unavailable') : '')}
