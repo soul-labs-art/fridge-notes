@@ -18,10 +18,12 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   const { t, i18n } = useTranslation()
   const [format, setFormat] = useState<ShareFormat>('story')
   const [notice, setNotice] = useState('')
+  const [shareOptions, setShareOptions] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const frame = useRef<HTMLDialogElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
-  const [nativeShare] = useState(() => typeof navigator.share === 'function' &&
-    navigator.canShare?.({ files: [new File([], 'fridge-notes.png', { type: 'image/png' })] }))
+  const [shareFiles] = useState(() => typeof navigator.share === 'function' &&
+    navigator.canShare?.({ files: [new File(['png'], 'fridge-notes.png', { type: 'image/png' })] }) === true)
   const lang = i18n.resolvedLanguage ?? i18n.language
   const url = shareUrl(target, lang)
   const imagePath = shareImagePath(target, format, lang)
@@ -33,8 +35,9 @@ function ShareOptions({ target }: { target: ShareTarget }) {
       return new File([await response.blob()], `fridge-notes-${format}.png`, { type: 'image/png' })
     },
     // Native sharing must already have its file when the user taps the button.
-    enabled: Boolean(nativeShare),
+    enabled: shareFiles,
     retry: false,
+    refetchOnWindowFocus: false,
     staleTime: 0,
     gcTime: 0,
   })
@@ -73,15 +76,21 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   }
 
   const share = async () => {
-    if (!file || !nativeShare) return
+    setNotice('')
+    const data = file && navigator.canShare?.({ files: [file] }) ? { files: [file] } : { url }
+    if (typeof navigator.share !== 'function' || navigator.canShare?.(data) === false) {
+      setShareOptions(true)
+      return
+    }
+    setShareOptions(false)
+    setSharing(true)
     try {
-      if (!navigator.canShare?.({ files: [file] })) {
-        setNotice(t('share.useDownload'))
-        return
-      }
-      await navigator.share({ files: [file], url, title: 'fridge-notes' })
+      // Send the image by itself so the OS can offer apps that accept a photo.
+      await navigator.share(data)
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setNotice(t('share.useDownload'))
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setShareOptions(true)
+    } finally {
+      setSharing(false)
     }
   }
 
@@ -119,9 +128,24 @@ function ShareOptions({ target }: { target: ShareTarget }) {
             <button type="button" onClick={() => void copy()}>{t('share.copy')}</button>
           </div>
           <div className="share-dialog__row">
-            <button type="button" className="chunk" disabled={image.isFetching} onClick={() => void download()}>{t('share.download')}</button>
-            {nativeShare && <button type="button" disabled={!file} onClick={() => void share()}>{t('share.send')}</button>}
+            <button type="button" className="chunk" disabled={sharing || (shareFiles && image.isFetching)}
+              onClick={() => void share()}>{t('share.send')}</button>
+            <button type="button" disabled={image.isFetching} onClick={() => void download()}>{t('share.download')}</button>
           </div>
+          {format === 'story' && (
+            <details className="share-dialog__story-help">
+              <summary>{t('share.storyLink')}</summary>
+              <p>{t('share.storyLinkHelp')}</p>
+            </details>
+          )}
+          {shareOptions && (
+            <div className="share-dialog__fallback">
+              <a href={`https://wa.me/?${new URLSearchParams({ text: url })}`} target="_blank" rel="noopener noreferrer">
+                {t('share.whatsapp')}
+              </a>
+              <p>{t('share.instagramFallback')}</p>
+            </div>
+          )}
           <p role="status" className={notice || image.isFetching || image.isError ? 'share-dialog__status' : 'vh'}>
             {notice || (image.isFetching ? t('share.preparing') : image.isError ? t('share.unavailable') : '')}
           </p>

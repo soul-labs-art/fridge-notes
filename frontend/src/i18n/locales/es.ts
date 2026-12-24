@@ -54,7 +54,10 @@ const es = {
     send: 'Compartir',
     preparing: 'Preparando la imagen…',
     unavailable: 'La imagen no está disponible. Puedes copiar el enlace.',
-    useDownload: 'Descarga la imagen para compartirla.',
+    whatsapp: 'Enviar enlace por WhatsApp',
+    instagramFallback: 'Para Historias de Instagram, descarga la imagen y ábrela desde Instagram.',
+    storyLink: 'Añadir enlace a Instagram Stories',
+    storyLinkHelp: 'Pulsa «Copiar enlace». En tu historia, abre Stickers → Enlace y pega la dirección.',
   },
   zoom: {
     group: 'Zoom',

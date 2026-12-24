@@ -245,7 +245,7 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   }
   await page.setViewportSize({ width: 390, height: 667 })
   const imageRequests: string[] = []
-  await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
+  await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined }))
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.endsWith('/share/image')) imageRequests.push(request.url())
   })
@@ -258,6 +258,15 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   const preview = (await page.locator('.share-dialog__preview .share-card').boundingBox())!
   const controls = (await page.locator('.share-dialog__controls').boundingBox())!
   expect(preview.y + preview.height).toBeLessThan(controls.y)
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText('Add a link to Instagram Stories').click()
+  await expect(dialog.getByText(/open Stickers → Link/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Share', exact: true }).click()
+  const whatsapp = dialog.getByRole('link', { name: 'Send link via WhatsApp' })
+  expect(new URL((await whatsapp.getAttribute('href'))!).searchParams.get('text')).toBe(
+    await dialog.getByRole('textbox', { name: 'Link', exact: true }).inputValue(),
+  )
+  expect(imageRequests).toHaveLength(0)
   const downloaded = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   expect((await downloaded).suggestedFilename()).toBe('fridge-notes-story.png')
@@ -265,6 +274,23 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Share this moment' })).toBeFocused()
+})
+
+test('shares the selected PNG as a photo with the native device picker', async ({ page, request }) => {
+  const { at } = await (await request.get('/api/fridges/global/share/instant')).json()
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', { value: (data: ShareData) => Boolean(data.files?.length) })
+    Object.defineProperty(navigator, 'share', { value: async (data: ShareData) => {
+      const file = data.files?.[0]
+      document.body.dataset.sharedFile = `${file?.name}:${file?.type}:${Boolean(file?.size)}:${Boolean(data.url)}`
+    } })
+  })
+  await page.goto(`/?at=${encodeURIComponent(at)}`)
+  await page.getByRole('button', { name: 'Share this moment' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText('Square 1:1').click()
+  await dialog.getByRole('button', { name: 'Share', exact: true }).click({ timeout: 20_000 })
+  await expect(page.locator('body')).toHaveAttribute('data-shared-file', 'fridge-notes-square.png:image/png:true:false')
 })
 
 test('pins Icons D2 artwork and includes its license in the download', async ({ page, context, request }) => {

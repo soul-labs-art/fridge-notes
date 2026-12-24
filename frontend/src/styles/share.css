@@ -183,6 +183,29 @@
   margin: 0;
 }
 
+.share-dialog__fallback {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 8px 10px;
+  background: var(--c-paper);
+  box-shadow: var(--bevel-sunken);
+}
+
+.share-dialog__story-help summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.share-dialog__story-help p {
+  margin: 4px 0 0;
+}
+
+.share-dialog__fallback p {
+  margin: 0;
+  line-height: 1.4;
+}
+
 /* The three share artboards from the collage canvas. */
 .share-card {
   position: absolute;
