@@ -1,6 +1,6 @@
 import type { Calendar, Catalog, Fridge, Note, NoteIn, NotesResponse, Visitors } from './types'
 
-/** Codes the server documents, plus the two the client itself can produce. */
+/** A server error envelope or a failure detected by the client. */
 export class ApiError extends Error {
   readonly code: string
   readonly status: number
@@ -44,36 +44,34 @@ async function errorFrom(response: Response): Promise<ApiError> {
   return new ApiError(code, response.status, undefined, retryAfterHeader(response))
 }
 
-async function get<T>(path: string): Promise<T> {
+async function request<T>(path: string, method?: 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<T> {
+  const signal = AbortSignal.timeout(15_000)
   let response: Response
   try {
-    response = await fetch(path, { headers: { Accept: 'application/json' } })
+    response = await fetch(path, {
+      method,
+      signal,
+      headers: body === undefined
+        ? { Accept: 'application/json' }
+        : { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
   } catch {
-    throw new ApiError('network', 0)
+    throw new ApiError(signal.aborted ? 'timeout' : 'network', 0)
   }
   if (!response.ok) throw await errorFrom(response)
-  return (await response.json()) as T
+  let data: unknown
+  try {
+    data = await response.json()
+  } catch {
+    throw new ApiError(signal.aborted ? 'timeout' : 'invalid_response', 502)
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new ApiError('invalid_response', 502)
+  return data as T
 }
 
-async function write<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(
-      path,
-      body === undefined
-        ? { method, headers: { Accept: 'application/json' } }
-        : {
-            method,
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          },
-    )
-  } catch {
-    throw new ApiError('network', 0)
-  }
-  if (!response.ok) throw await errorFrom(response)
-  return (await response.json()) as T
-}
+const get = <T>(path: string) => request<T>(path)
+const write = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => request<T>(path, method, body)
 
 export const getFridge = (slug: string) => get<Fridge>(`/api/fridges/${encodeURIComponent(slug)}`)
 

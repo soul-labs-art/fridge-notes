@@ -50,6 +50,10 @@ def _field_path(error: dict[str, Any]) -> str | None:
 
 
 def register_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(Exception)
+    async def internal_error(request: Request, exc: Exception) -> JSONResponse:
+        return error_response(500, "server_unavailable")
+
     @app.exception_handler(ApiError)
     async def api_error(request: Request, exc: ApiError) -> JSONResponse:
         return error_response(exc.status_code, exc.code, exc.field)

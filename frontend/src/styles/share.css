@@ -477,6 +477,24 @@
   object-fit: contain;
 }
 
+.share-dialog__placeholder {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 12px;
+  text-align: center;
+}
+
+.share-dialog__placeholder p {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--c-ink);
+  background: var(--w98-face);
+  box-shadow: var(--bevel-raised);
+}
+
 .share-frame--link > .share-card {
   margin: auto;
   width: min(100cqw, calc(100cqh * var(--ratio)));

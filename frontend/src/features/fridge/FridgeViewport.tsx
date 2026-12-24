@@ -30,7 +30,7 @@ import { NOTE_SCALE } from './geometry'
 import { NoteView } from './NoteView'
 import { buildPalette } from './palette'
 import { toLocal } from '../../ui/scale'
-import { DOOR, PAN_STEP, PAN_STEP_FAST, ZOOM_STEP, hoverScale, pointerToDoor } from './view'
+import { DOOR, PAN_STEP, PAN_STEP_FAST, ZOOM_STEP, hoverScale, pointerToDoor, type View } from './view'
 
 /** setTimeout cannot wait longer than this (a signed 32-bit number of milliseconds). */
 const MAX_TIMER_MS = 2 ** 31 - 1
@@ -46,10 +46,16 @@ interface Gesture {
   frame?: number
   pinchDistance?: number
   cursor?: Point
+  box?: { left: number; top: number }
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+
+function updateAffordanceScale(viewport: HTMLElement, zoom: number) {
+  viewport.style.setProperty('--hs', hoverScale(zoom).toFixed(2))
+  viewport.style.setProperty('--inv', (1 / zoom).toFixed(3))
+}
 
 /** The whole fridge: photo, door and notes inside a world you can zoom and pan (S16, S19). */
 export function FridgeViewport() {
@@ -73,13 +79,13 @@ export function FridgeViewport() {
     const scene = world.current
     if (!viewport || !scene) return
     // Move one layer without rerendering the fridge, its notes or the live cursors.
-    const paint = ({ zoom, tx, ty }: ReturnType<typeof useFridgeView.getState>, previous?: ReturnType<typeof useFridgeView.getState>) => {
+    const paint = ({ zoom, tx, ty }: View, previous?: View) => {
       if (!previous || zoom !== previous.zoom || tx !== previous.tx || ty !== previous.ty) {
-        scene.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`
+        scene.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${zoom})`
       }
-      if (!previous || zoom !== previous.zoom) {
-        viewport.style.setProperty('--hs', hoverScale(zoom).toFixed(2))
-        viewport.style.setProperty('--inv', (1 / zoom).toFixed(3))
+      // Updating inherited CSS variables on every pinch frame restyles the notes.
+      if ((!previous || zoom !== previous.zoom) && gesture.current.pinchDistance === undefined) {
+        updateAffordanceScale(viewport, zoom)
       }
     }
     paint(useFridgeView.getState())
@@ -92,7 +98,10 @@ export function FridgeViewport() {
     const measure = () => ({ w: el.clientWidth, h: el.clientHeight })
     const { attach, resize } = useFridgeView.getState()
     attach(measure())
-    const onResize = () => resize(measure())
+    const onResize = () => {
+      if (gesture.current.pointers.size) gesture.current.box = el.getBoundingClientRect()
+      resize(measure())
+    }
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize)
     observer?.observe(el)
     window.addEventListener('resize', onResize)
@@ -153,8 +162,8 @@ export function FridgeViewport() {
     else cursor.stop()
   }
 
-  const error = notesQuery.error ?? fridgeQuery.error
-  // Notes wait for the catalog so they never flash in the fallback colours; a failed catalog just keeps them.
+  const error = (!notesQuery.data && notesQuery.error) || (!fridgeQuery.data && fridgeQuery.error)
+  // Notes wait for the catalog during the first load. If fetching it fails, show them with the default palette.
   const loading = !error && (notesQuery.isPending || catalogQuery.isPending)
   const empty = !error && !loading && notesQuery.isSuccess && notes.length === 0
 
@@ -192,7 +201,7 @@ export function FridgeViewport() {
     const [a, b] = g.pointers.values()
     if (!a) return
     const view = useFridgeView.getState()
-    const box = b || (!past && g.cursor) ? element.getBoundingClientRect() : undefined
+    const box = g.box
     if (b && box) {
       const center = midpoint(a, b)
       const gap = Math.max(1, distance(a, b))
@@ -223,6 +232,7 @@ export function FridgeViewport() {
     const g = gesture.current
     if (g.pointers.size >= 2) return
     flushGesture(event.currentTarget)
+    if (!g.pointers.size) g.box = event.currentTarget.getBoundingClientRect()
     const point = { x: event.clientX, y: event.clientY }
     g.pointers.set(event.pointerId, point)
     const [a, b] = g.pointers.values()
@@ -252,12 +262,16 @@ export function FridgeViewport() {
     const g = gesture.current
     if (!g.pointers.has(event.pointerId)) return
     flushGesture(event.currentTarget)
+    if (g.pinchDistance !== undefined) updateAffordanceScale(event.currentTarget, useFridgeView.getState().zoom)
     g.pointers.delete(event.pointerId)
     g.pinchDistance = undefined
     g.cursor = undefined
     const [rest] = g.pointers.values()
     if (rest) g.last = rest
-    else ref.current?.classList.remove('fv--panning')
+    else {
+      g.box = undefined
+      ref.current?.classList.remove('fv--panning')
+    }
     if (rest || g.moved || event.type !== 'pointerup') return
     const draft = useComposer.getState()
     if (draft.phase !== 'placing' || draft.submitting) return
@@ -349,8 +363,8 @@ export function FridgeViewport() {
             type="button"
             className="chunk"
             onClick={() => {
-              void notesQuery.refetch()
-              void fridgeQuery.refetch()
+                if (notesQuery.error) void notesQuery.refetch()
+                if (fridgeQuery.error) void fridgeQuery.refetch()
             }}
           >
             {t('fridge.retry')}

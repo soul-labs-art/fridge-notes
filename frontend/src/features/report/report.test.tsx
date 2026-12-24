@@ -96,6 +96,21 @@ describe('on-note actions follow hover, focus and touch (L35)', () => {
 })
 
 describe('reporting a note', () => {
+  it('keeps a newer confirmation open when an earlier report finishes', async () => {
+    let finish!: (value: { status: number; body: { hidden: boolean } }) => void
+    const response = new Promise<{ status: number; body: { hidden: boolean } }>((resolve) => { finish = resolve })
+    const { note } = await fridgeWith({ report: () => response })
+    const first = await openDialog(note)
+    fireEvent.click(within(first).getByRole('button', { name: 'Report' }))
+    fireEvent.click(within(first).getByRole('button', { name: 'Cancel' }))
+
+    const second = await openDialog(screen.getByRole('article', { name: 'body b' }))
+    await act(async () => finish({ status: 202, body: { hidden: false } }))
+
+    expect(second.isConnected).toBe(true)
+    expect(within(second).getByRole('button', { name: 'Report' })).toBeTruthy()
+  })
+
   it('asks first, and cancelling leaves everything as it was', async () => {
     const { fetchMock, note } = await fridgeWith()
 

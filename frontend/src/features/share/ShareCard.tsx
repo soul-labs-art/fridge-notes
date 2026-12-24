@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { getShareView } from '../../api/client'
+import { ApiError, getShareView } from '../../api/client'
 import { useCatalog, useVisitors } from '../../api/queries'
 import type { Note, NotesResponse } from '../../api/types'
 import { BenchIcon, FridgeIcon } from '../../components/pixelIcons'
@@ -19,17 +19,17 @@ import { shareQuery, type ShareFormat, type ShareTarget } from './share'
 
 interface Props {
   target: ShareTarget
-  /** The dialog and renderer pick a format; a link opened in a browser fits the window. */
+  /** The renderer picks a format; a link opened in a browser fits the window. */
   format?: ShareFormat
   slug?: string
   render?: boolean
-  preview?: boolean
 }
 
 /** Pictures the card paints with CSS: they must be decoded before it is photographed. */
 const CARD_IMAGES = ['/collage/kitchen.jpg', '/collage/fridge.jpg', '/collage/kraft.jpg']
 /** A card older than this is a memory: the fridge is shown in sepia, as on the canvas. */
 const MEMORY_AFTER_MS = 10 * 60_000
+const NOTE_ID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 
 const fitWindow = (): ShareFormat => {
   const ratio = window.innerWidth / window.innerHeight
@@ -78,7 +78,7 @@ function useReady(root: React.RefObject<HTMLElement | null>, enabled: boolean, n
   return ready
 }
 
-export function ShareCard({ target, format, slug = 'global', render, preview }: Props) {
+export function ShareCard({ target, format, slug = 'global', render }: Props) {
   const { t, i18n } = useTranslation()
   const [windowFormat, setWindowFormat] = useState(fitWindow)
   const chosen = format ?? windowFormat
@@ -92,13 +92,19 @@ export function ShareCard({ target, format, slug = 'global', render, preview }: 
   const [laidOut, setLaidOut] = useState(false)
   const catalog = useCatalog()
   const query = new URLSearchParams(shareQuery(target))
+  const note = 'note' in target
+  const invalidNote = note && !NOTE_ID.test(target.note)
   const snapshot = useQuery({
     queryKey: ['share-view', slug, query.toString()],
     queryFn: () => getShareView(slug, query),
+    enabled: !invalidNote,
   })
-  const note = 'note' in target
   const visits = useVisitors('at' in target ? target.at : null)
-  const view = snapshot.isError ? undefined : snapshot.data
+  const view = snapshot.data
+  const loadError = (!view && snapshot.error) || (!catalog.data && catalog.error)
+  const missing = invalidNote || (note && (
+    (snapshot.error instanceof ApiError && snapshot.error.status === 404) || Boolean(view && !view.notes.length)
+  ))
   const only = note ? view?.notes[0] : undefined
   const dateAt = only?.created_at ?? view?.at
   const date = dateAt && new Intl.DateTimeFormat(i18n.language, {
@@ -112,16 +118,17 @@ export function ShareCard({ target, format, slug = 'global', render, preview }: 
   const hearts = view?.notes.reduce((sum, item) => sum + item.like_count, 0) ?? 0
   const palette = buildPalette(catalog.data)
   const age = only && view ? ageLabel(only, Date.parse(view.at)) : undefined
-  const Card = preview ? 'section' : 'main'
-  const Title = preview ? 'h3' : 'h1'
-  const showLink = !render && !preview
+  const showLink = !render
+  const retry = () => {
+    if (snapshot.error) void snapshot.refetch()
+    if (catalog.error) void catalog.refetch()
+  }
 
   return (
-    <div className={`share-frame${preview ? ' share-frame--preview' : showLink ? ' share-frame--link' : ''}`}>
-      <Card
+    <div className={`share-frame${showLink ? ' share-frame--link' : ''}`}>
+      <main
         ref={root}
         className={`share-card share-card--${chosen}${note ? ' share-card--note' : ''}`}
-        aria-label={preview ? t('share.preview') : undefined}
         data-ready={ready ? 'true' : undefined}
         data-share-ready={ready ? '' : undefined}
       >
@@ -129,14 +136,21 @@ export function ShareCard({ target, format, slug = 'global', render, preview }: 
           <i className="sc-tp a" aria-hidden="true" />
           <i className="sc-tp b" aria-hidden="true" />
           <span className="sc-site">fridge-notes</span>
-          <Title>{heading}</Title>
+          <h1>{heading}</h1>
         </header>
-        {view && catalog.data ? (
+        {view && catalog.data && !missing ? (
           <ShareScene view={view} note={note} palette={palette} onLaidOut={() => setLaidOut(true)} />
         ) : (
-          <p className="sc-hero share-card__message" role={snapshot.isError || catalog.isError ? 'alert' : 'status'}>
-            {snapshot.isError || catalog.isError ? t('share.missing') : t('fridge.loading')}
-          </p>
+          <div className="sc-hero share-card__message">
+            <p role={missing || loadError ? 'alert' : 'status'}>
+              {missing ? t('share.missing') : loadError ? t('share.loadFailed') : t('fridge.loading')}
+            </p>
+            {loadError && !missing && !render && (
+              <button type="button" className="chunk" disabled={snapshot.isFetching || catalog.isFetching} onClick={retry}>
+                {t('fridge.retry')}
+              </button>
+            )}
+          </div>
         )}
         <div className={`sc-info${showLink ? ' sc-info--link' : ''}`}>
           <div className="sc-win">
@@ -177,7 +191,7 @@ export function ShareCard({ target, format, slug = 'global', render, preview }: 
             </div>
           )}
         </div>
-      </Card>
+      </main>
     </div>
   )
 }

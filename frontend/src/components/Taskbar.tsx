@@ -52,7 +52,7 @@ export function Taskbar() {
           <Share width={16} height={14} aria-hidden="true" focusable={false} />
           <span>{t('share.trigger')}</span>
         </button>
-        {share.isError && <span className="vh" role="status">{t('share.unavailable')}</span>}
+        {share.isError && <p className="taskbar__notice" role="status">{t('share.linkUnavailable')}</p>}
         <div className="taskbar__tray">
           <div className="lang" role="group" aria-label={t('language')}>
             {LANGUAGES.map(({ code, label }) => (

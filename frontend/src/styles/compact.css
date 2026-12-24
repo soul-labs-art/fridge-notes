@@ -115,6 +115,11 @@
     inset: auto;
     grid-row: 2;
     min-height: 0;
+    contain: paint;
+  }
+
+  .stage .fv > .world {
+    will-change: transform;
   }
 
   .stage .fv--placing {

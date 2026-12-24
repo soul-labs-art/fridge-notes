@@ -1,8 +1,8 @@
 import asyncio
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
+from http.client import HTTPException
 from time import monotonic
-from urllib.error import URLError
 from urllib.request import Request, urlopen
 from uuid import UUID
 
@@ -71,7 +71,7 @@ class ShareImages:
         try:
             with urlopen(request, timeout=25) as response:
                 png = bytes(response.read(MAX_IMAGE + 1))
-        except (URLError, TimeoutError) as error:
+        except (OSError, HTTPException) as error:
             raise RendererUnavailable from error
         if len(png) > MAX_IMAGE or not png.startswith(PNG):
             raise RendererUnavailable

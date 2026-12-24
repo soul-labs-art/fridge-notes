@@ -26,7 +26,7 @@ export default function App() {
   const [queryClient] = useState(createQueryClient)
   // A link with ?at= opens on that past view: read it before anything fetches.
   useState(() => useTimeTravel.getState().hydrate(location.search))
-  const noteLink = /^\/n\/([a-f\d-]{36})\/?$/i.exec(location.pathname)?.[1]
+  const noteLink = /^\/n\/([^/]+)\/?$/.exec(location.pathname)?.[1]
   const render = location.pathname === '/_render/share'
   const params = new URLSearchParams(location.search)
   const note = noteLink ?? (render ? params.get('note') : null)

@@ -267,6 +267,14 @@ function Properties() {
           <p className="dtp__status" role="status">
             {at ? t('travel.hintTravelled') : t(returnedToToday ? 'travel.hintToday' : 'travel.hint')}
           </p>
+          {calendar.isError && (
+            <div className="dtp__foot">
+              <span role="status">{t('travel.calendarUnavailable')}</span>
+              <button type="button" disabled={calendar.isFetching} onClick={() => void calendar.refetch()}>
+                {t('fridge.retry')}
+              </button>
+            </div>
+          )}
           <div className="dtp__foot">
             <button type="button" className="chunk" disabled={at === null} onClick={() => useTimeTravel.getState().backToToday()}>
               {t('travel.back')}

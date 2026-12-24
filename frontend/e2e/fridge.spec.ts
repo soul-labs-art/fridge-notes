@@ -245,6 +245,12 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   }
   await page.setViewportSize({ width: 390, height: 667 })
   const imageRequests: string[] = []
+  let releaseImage!: () => void
+  const imageGate = new Promise<void>((resolve) => { releaseImage = resolve })
+  await page.route(/\/share\/image\?/, async (route) => {
+    await imageGate
+    await route.continue()
+  })
   await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined }))
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.endsWith('/share/image')) imageRequests.push(request.url())
@@ -252,20 +258,22 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   await page.goto(link)
   await page.getByRole('button', { name: 'Share this moment' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
-  await expect(page.locator('.share-dialog__preview .sc-hero .fridge')).toBeVisible()
+  const dialog = page.getByRole('dialog')
+  const exportedPreview = dialog.locator('.share-dialog__preview img[src^="blob:"]')
+  await expect(dialog.getByText('Preparing the image…')).toBeVisible()
+  await expect(exportedPreview).toHaveCount(0)
+  releaseImage()
+  await expect(exportedPreview).toBeVisible({ timeout: 25_000 })
   expect(await page.getByRole('dialog').evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(1)
-  expect(imageRequests).toHaveLength(0)
-  const preview = (await page.locator('.share-dialog__preview .share-card').boundingBox())!
+  const preview = (await exportedPreview.boundingBox())!
   const controls = (await page.locator('.share-dialog__controls').boundingBox())!
   expect(preview.y + preview.height).toBeLessThan(controls.y)
-  const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible()
   const downloaded = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   expect((await downloaded).suggestedFilename()).toBe('fridge-notes-story.png')
   expect(imageRequests).toHaveLength(1)
-  const exportedPreview = dialog.locator('.share-dialog__preview img[src^="blob:"]')
   await expect.poll(() => exportedPreview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1080)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)

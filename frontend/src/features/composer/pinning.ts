@@ -50,7 +50,13 @@ export async function pinNote(queryClient: QueryClient) {
     void queryClient.invalidateQueries({ queryKey: fridgeKey })
     useComposer.getState().done()
   } catch (error) {
-    useComposer.getState().fail(error instanceof ApiError ? error : new ApiError('unknown', 0))
+    const failure = error instanceof ApiError ? error : new ApiError('unknown', 0)
+    if (failure.code === 'timeout') {
+      void queryClient.invalidateQueries({ queryKey: notesKey })
+      useComposer.getState().fail(new ApiError('pin_unconfirmed', failure.status))
+    } else {
+      useComposer.getState().fail(failure)
+    }
   } finally {
     useComposer.getState().setSubmitting(false)
   }

@@ -16,12 +16,10 @@ export async function reportNote(queryClient: QueryClient) {
   try {
     const { hidden } = await postReport(FRIDGE_SLUG, target.id)
     if (hidden) retire(queryClient, target.id, 'fade')
-    done(target.id, hidden)
+    done(target, hidden)
   } catch (error) {
     const failure = error instanceof ApiError ? error : new ApiError('unknown', 0)
     if (failure.code === 'note_not_found') retire(queryClient, target.id, 'fade')
-    fail(failure)
-  } finally {
-    useReport.getState().setSending(false)
+    fail(target, failure)
   }
 }

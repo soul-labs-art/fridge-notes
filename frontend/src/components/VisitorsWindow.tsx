@@ -15,7 +15,8 @@ export function VisitorsWindow() {
   const at = useTimeTravel((s) => s.at)
   const date = dateOfAt(at)
   const live = useRealtime((s) => s.visitors)
-  const read = useVisitors(at).data
+  const visitors = useVisitors(at)
+  const read = visitors.data
   const count = at || !live ? read?.count : Math.max(live.count, read?.count ?? 0)
   const digits = count === undefined ? Array.from({ length: DIGITS }, () => '—') : String(count).padStart(DIGITS, '0').split('')
   const value = count === undefined ? '—' : String(count)
@@ -53,7 +54,14 @@ export function VisitorsWindow() {
                   </span>
                 ))}
               </span>
-              <span className="visitors__today">{when ? t('visitors.through', { date: when }) : t('visitors.totalShort')}</span>
+              {count === undefined && visitors.isError ? (
+                <button type="button" className="visitors__retry" aria-label={t('visitors.retry')}
+                  disabled={visitors.isFetching} onClick={() => void visitors.refetch()}>
+                  {t('fridge.retry')}
+                </button>
+              ) : (
+                <span className="visitors__today">{when ? t('visitors.through', { date: when }) : t('visitors.totalShort')}</span>
+              )}
               <p className="bench">
                 <span>{t('visitors.bench')}</span>
                 <BenchIcon className="bench__icon" />

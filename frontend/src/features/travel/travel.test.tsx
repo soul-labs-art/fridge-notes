@@ -235,10 +235,12 @@ describe('one click travels', () => {
     expect(reads(fetchMock)).toEqual([null])
   })
 
-  it('shows the travelled day in the dialog\'s status and offers the way back there too', async () => {
+  it('closes the calendar on a compact screen and offers the way back when reopened', async () => {
     await boot()
     await travelTo12th()
 
+    expect(screen.queryByRole('dialog', { name: 'Date/Time Properties' })).toBeNull()
+    openClock()
     expect(within(dialog()).getByRole('status').textContent).toBe('Pick another day, or go back to today.')
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Back to today' }))
 

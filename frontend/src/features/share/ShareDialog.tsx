@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Close } from 'pixelarticons/react/Close.js'
 
-import { ShareCard } from './ShareCard'
 import { shareImagePath, shareUrl, type ShareFormat, type ShareTarget, useShare } from './share'
 
 const formats: ShareFormat[] = ['story', 'square', 'wide']
@@ -24,7 +23,7 @@ function ExportPreview({ file, label }: { file: File; label: string }) {
     return () => URL.revokeObjectURL(source)
   }, [file])
 
-  return <div className="share-frame share-frame--preview"><img ref={image} alt={label} /></div>
+  return <img ref={image} alt={label} />
 }
 
 function ShareOptions({ target }: { target: ShareTarget }) {
@@ -45,14 +44,13 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   const image = useQuery({
     queryKey: ['share-png', imagePath],
     queryFn: async ({ signal }) => {
-      const response = await fetch(imagePath, { cache: 'no-store', signal })
+      const timeout = AbortSignal.timeout(35_000)
+      const response = await fetch(imagePath, { cache: 'no-store', signal: AbortSignal.any([signal, timeout]) })
       if (!response.ok) throw new Error('share_unavailable')
       const blob = await response.blob()
       if (blob.type !== 'image/png' || blob.size === 0) throw new Error('share_unavailable')
       return new File([blob], `fridge-notes-${format}.png`, { type: blob.type })
     },
-    // Prepare the actual preview in the background, independently of sharing the link.
-    enabled: nativeShare,
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 0,
@@ -80,15 +78,13 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     }
   }
 
-  const download = async () => {
+  const download = () => {
     setNotice('')
-    const result = file ? undefined : await image.refetch()
-    const exportFile = file ?? (result?.isSuccess ? result.data : null)
-    if (!exportFile || !frame.current?.open) return
-    const source = URL.createObjectURL(exportFile)
+    if (!file || !frame.current?.open) return
+    const source = URL.createObjectURL(file)
     const link = document.createElement('a')
     link.href = source
-    link.download = exportFile.name
+    link.download = file.name
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(source), 1000)
   }
@@ -140,7 +136,16 @@ function ShareOptions({ target }: { target: ShareTarget }) {
       </div>
       <div className="window-body share-dialog__body">
         <div className={`share-dialog__preview share-dialog__preview--${format}`}>
-          {file ? <ExportPreview file={file} label={t('share.preview')} /> : <ShareCard target={target} format={format} preview />}
+          <div className="share-frame share-frame--preview">
+            {file ? <ExportPreview file={file} label={t('share.preview')} /> : (
+              <div className="share-dialog__placeholder">
+                <p role="status">{t(image.isFetching ? 'share.preparing' : 'share.unavailable')}</p>
+                {!image.isFetching && image.isError && (
+                  <button type="button" onClick={() => void image.refetch()}>{t('fridge.retry')}</button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
         <div className="share-dialog__controls">
           <fieldset className="share-dialog__formats" disabled={sharing}>
@@ -171,11 +176,9 @@ function ShareOptions({ target }: { target: ShareTarget }) {
                 {t(storyNeedsTap ? 'share.sendImage' : 'share.copyAndSendImage')}
               </button>
             )}
-            <button type="button" disabled={image.isFetching || sharing} onClick={() => void download()}>{t('share.download')}</button>
+            <button type="button" disabled={!file || sharing} onClick={download}>{t('share.download')}</button>
           </div>
-          <p role="status" className={notice || image.isFetching || image.isError ? 'share-dialog__status' : 'vh'}>
-            {notice || (image.isFetching ? t('share.preparing') : image.isError ? t('share.unavailable') : '')}
-          </p>
+          <p role="status" className={notice ? 'share-dialog__status' : 'vh'}>{notice}</p>
         </div>
       </div>
     </dialog>

@@ -88,6 +88,11 @@ describe('api client', () => {
     expect(error).toMatchObject({ code: 'network', status: 0 })
   })
 
+  it('reports a successful HTTP response with an HTML body as invalid', async () => {
+    stubFetch(new Response('<html>Login required</html>'))
+    await expect(getNotes('global')).rejects.toMatchObject({ code: 'invalid_response', status: 502 })
+  })
+
   it('posts a note as JSON to the fridge and returns the created note', async () => {
     const note = { paper: 'yellow', paper_shape: 'square', x: 0.5, y: 0.5, rotation: 0, texts: [], drawing: { strokes: [], shapes: [] }, stickers: [] }
     const fetchMock = stubFetch(Response.json({ ...note, id: 'n1' }, { status: 201 }))
