@@ -18,6 +18,11 @@ export async function shareMetadata(html: string, requestUrl: string, api: strin
     const locale = lang?.toLowerCase() === 'en' ? 'en' : 'es'
     image.searchParams.set('lang', locale)
     if (lang) canonical.searchParams.set('lang', locale)
+    // A new card revision gives social crawlers a distinct URL for the corrected artwork.
+    if (url.searchParams.get('card') === '2') {
+      image.searchParams.set('card', '2')
+      canonical.searchParams.set('card', '2')
+    }
     const tags = {
       'og:type': 'website',
       'og:title': meta.title,

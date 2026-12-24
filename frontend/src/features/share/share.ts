@@ -32,6 +32,7 @@ export const shareUrl = (target: ShareTarget, lang?: string) => {
   const path = 'note' in target ? `/n/${encodeURIComponent(target.note)}` : `/?${new URLSearchParams(shareQuery(target))}`
   const url = new URL(path, location.origin)
   if (lang === 'es' || lang === 'en') url.searchParams.set('lang', lang)
+  url.searchParams.set('card', '2')
   return url.href
 }
 
