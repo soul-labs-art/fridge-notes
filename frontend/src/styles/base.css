@@ -12,11 +12,13 @@
 :root {
   --vw: 1vw;
   --vh: 1vh;
+  --dvh: 1dvh;
 }
 
 html[data-ui-scale] {
   --vw: calc(1vw / var(--ui-scale));
   --vh: calc(1vh / var(--ui-scale));
+  --dvh: calc(1dvh / var(--ui-scale));
   zoom: var(--ui-scale);
 }
 

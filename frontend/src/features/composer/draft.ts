@@ -62,7 +62,7 @@ export const DOOR_NUDGE = { small: 0.01, large: 0.05 } as const
 export const DOOR_TURN = 3
 
 const LINE_HEIGHT = 1.18
-const MIN_TEXT_WIDTH = 0.2
+export const MIN_TEXT_WIDTH = 0.2
 
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
 export const round4 = (v: number) => Math.round(v * 10000) / 10000

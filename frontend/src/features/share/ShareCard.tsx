@@ -78,7 +78,14 @@ function useReady(root: React.RefObject<HTMLElement | null>, enabled: boolean, n
 
 export function ShareCard({ target, format, slug = 'global', render, publicHost }: Props) {
   const { t, i18n } = useTranslation()
-  const [chosen] = useState(() => format ?? fitWindow())
+  const [windowFormat, setWindowFormat] = useState(fitWindow)
+  const chosen = format ?? windowFormat
+  useEffect(() => {
+    if (format) return
+    const resize = () => setWindowFormat(fitWindow())
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [format])
   const root = useRef<HTMLElement>(null)
   const [laidOut, setLaidOut] = useState(false)
   const catalog = useCatalog()
@@ -105,7 +112,7 @@ export function ShareCard({ target, format, slug = 'global', render, publicHost 
   const age = only && view ? ageLabel(only, Date.parse(view.at)) : undefined
 
   return (
-    <div className="share-frame">
+    <div className={render ? 'share-frame' : 'share-frame share-frame--link'}>
       <main
         ref={root}
         className={`share-card share-card--${chosen}`}
@@ -187,21 +194,29 @@ function ShareScene({ view, note, palette, onLaidOut }: { view: NotesResponse; n
   const scene = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0)
   const [openedAt] = useState(Date.now)
-  const size = note ? { w: CANVAS.w + 40, h: CANVAS.h + 70 } : WORLD
+  // Paper, caption and decoration must fit even at the maximum rotation.
+  const rotation = Math.abs((view.notes[0]?.rotation ?? 0) - 2) * Math.PI / 180
+  const paperHeight = CANVAS.h + 40
+  const size = note ? {
+    w: Math.cos(rotation) * CANVAS.w + Math.sin(rotation) * paperHeight + 36,
+    h: Math.cos(rotation) * paperHeight + Math.sin(rotation) * CANVAS.w + 36,
+  } : WORLD
+  // Fit the fridge itself more tightly than the live world, which has room for panning and the tiled floor.
+  const frameWidth = note ? size.w : DOOR.w + 42
+  const frameHeight = note ? size.h : DOOR.y + DOOR.h + 18
   const now = Date.parse(view.at)
   const memory = !note && openedAt - now > MEMORY_AFTER_MS
 
   useEffect(() => {
     const box = scene.current
     if (!box) return
-    // The picture takes 98 % of its box, like the canvas's card.
-    const update = () => setScale(Math.min(box.clientWidth / size.w, box.clientHeight / size.h) * 0.98)
+    const update = () => setScale(Math.min(box.clientWidth / frameWidth, box.clientHeight / frameHeight) * 0.98)
     update()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(update)
     observer.observe(box)
     return () => observer.disconnect()
-  }, [size.w, size.h])
+  }, [frameWidth, frameHeight])
 
   useEffect(() => {
     if (scale > 0) onLaidOut()

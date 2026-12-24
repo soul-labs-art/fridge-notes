@@ -2,6 +2,7 @@
 import { getStroke } from 'perfect-freehand'
 
 import doodlePaths from './doodlePaths.json'
+import d2Paths from './d2ShapePaths.json'
 
 export const CANVAS = { w: 360, h: 368 } as const
 export const STROKE_WIDTH = 5
@@ -28,9 +29,10 @@ export function strokePath(points: readonly Point[], size = FREEHAND.size): stri
   return `${d}Z`
 }
 
-/** The static Oreo Doodle Icons SVGs all share this coordinate system. */
-export const SHAPE_VIEWBOX = 48
-
-export function shapePath(name: string): string | null {
-  return Object.hasOwn(doodlePaths, name) ? doodlePaths[name as keyof typeof doodlePaths] : null
+export function shapeGlyph(name: string): { path: string; viewBox: number } | null {
+  if (Object.hasOwn(d2Paths, name)) return { path: d2Paths[name as keyof typeof d2Paths], viewBox: 24 }
+  if (Object.hasOwn(doodlePaths, name)) return { path: doodlePaths[name as keyof typeof doodlePaths], viewBox: 48 }
+  return null
 }
+
+export const shapeLabelKey = (name: string) => name.startsWith('d2-') ? name.slice(3) : name

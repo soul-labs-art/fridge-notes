@@ -12,6 +12,9 @@ class PaperShape(StrEnum):
     STAR = "star"
     CLOUD = "cloud"
     CIRCLE = "circle"
+    ROUNDED = "rounded"
+    BUBBLE = "bubble"
+    BADGE = "badge"
 
 
 class NoteStatus(StrEnum):
@@ -28,6 +31,7 @@ class NoteText(TypedDict):
     color: str
     font: str
     size: NotRequired[int]
+    width: NotRequired[float]
 
 
 class Stroke(TypedDict):

@@ -171,7 +171,9 @@ async def test_catalog_is_the_single_source_of_keys_and_limits(client: AsyncClie
         "stickers_max": 12,
         "rotation_max": 12,
     }
-    assert catalog["paper_shapes"] == ["square", "heart", "flower", "star", "cloud", "circle"]
+    assert catalog["paper_shapes"] == [
+        "square", "heart", "flower", "star", "cloud", "circle", "rounded", "bubble", "badge"
+    ]
     assert catalog["fonts"] == [
         "caveat",
         "gaegu",
@@ -179,16 +181,16 @@ async def test_catalog_is_the_single_source_of_keys_and_limits(client: AsyncClie
         "reenie-beanie",
         "shadows-into-light",
     ]
-    assert len(catalog["inks"]) == 6
+    assert len(catalog["inks"]) == 12
     for swatch in catalog["papers"] + catalog["inks"]:
         assert set(swatch) == {"key", "color"}
         assert swatch["color"].startswith("#")
-    assert 140 <= len(catalog["stickers"]) <= 160
+    assert len(catalog["stickers"]) == 84
     assert len(set(catalog["stickers"])) == len(catalog["stickers"])
     assert catalog["shapes"]
     # Every advertised key is accepted by the pin endpoint, so the catalog cannot drift from it.
     assert note_in()["paper"] in {p["key"] for p in catalog["papers"]}
-    assert note_in()["stickers"][0]["id"] in catalog["stickers"]
+    assert all(key.startswith("d2-") for key in catalog["stickers"])
 
 
 async def test_get_fridge_returns_summary(client: AsyncClient, make_fridge: MakeFridge) -> None:

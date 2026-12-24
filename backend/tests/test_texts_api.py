@@ -26,7 +26,7 @@ async def test_several_rotated_boxes_round_trip_through_every_view(
 ) -> None:
     fridge = await make_fridge()
     boxes = [
-        box("Primero", x=0.125, y=0.25, rotation=33.5, size=32),
+        box("Primero", x=0.125, y=0.25, rotation=33.5, size=32, width=0.35),
         box("Más lejos", x=0.75, y=0.875, rotation=-180.0, color="blue", font="gaegu"),
         box("Torcido", x=0.5, y=0.5, rotation=180.0, color="violet", font="reenie-beanie", size=16),
         box("Recto", x=0.0, y=1.0, rotation=0.0, size=48),
@@ -105,6 +105,8 @@ INVALID: dict[str, tuple[dict[str, Any], str]] = {
     "rotation string": (note_in(texts=[box("a", rotation="10")]), "texts[0].rotation"),
     "size 15": (note_in(texts=[box("a", size=15)]), "texts[0].size"),
     "size 49": (note_in(texts=[box("a"), box("b", size=49)]), "texts[1].size"),
+    "width too narrow": (note_in(texts=[box("a", width=0.19)]), "texts[0].width"),
+    "width as string": (note_in(texts=[box("a", width="0.5")]), "texts[0].width"),
     "empty body": (note_in(texts=[box("a"), box("")]), "texts[1].body"),
     "blank body": (note_in(texts=[box("a"), box("  \n ")]), "texts[1].body"),
     "invisible body": (note_in(texts=[box("a"), box("\u200b\u2060\ufeff")]), "texts[1].body"),

@@ -18,6 +18,10 @@ export function fontFor(slug: string, size?: number): { fontFamily: string; font
   }
 }
 
+/** Old text boxes grow to the edge of the writable area. Resized boxes keep their own width when possible. */
+export const textBoxWidth = (text: { x: number; width?: number }, right: number) =>
+  Math.max(0, Math.min(text.width ?? 1, right - text.x))
+
 /** Fits handwritten text within a paper shape, in unscaled canvas pixels. */
 export function fitCanvasText(el: HTMLElement, size: number, available: number, minimum: number): number {
   const textarea = el instanceof HTMLTextAreaElement

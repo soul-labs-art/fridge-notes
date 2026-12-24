@@ -31,7 +31,9 @@ export function turnNote(degrees: number, max: number) {
 /** Leaves placement for the composer; the draft is untouched. Not while the note is on its way. */
 export function backToComposer() {
   const { phase, submitting, cancelPlacing } = useComposer.getState()
-  if (phase === 'placing' && !submitting) cancelPlacing()
+  if (phase !== 'placing' || submitting) return
+  cancelPlacing()
+  requestAnimationFrame(() => document.getElementById('composer')?.focus({ preventScroll: true }))
 }
 
 /**

@@ -1,4 +1,4 @@
-"""T20 (S5, S30): the curated sticker catalog with groups and the doodle shape stamps."""
+"""The editor's current catalog and compatibility with stickers and figures from earlier notes."""
 
 import json
 from pathlib import Path
@@ -12,15 +12,16 @@ from tests.conftest import MakeFridge
 from tests.test_notes_api import count_notes, note_in, sticker
 
 ASSETS = Path(catalog.__file__).with_name("catalog_assets.json")
+D2_ASSETS = ASSETS.with_name("catalog_d2.json")
 
 # The 40 stickers (and 8 shapes) that notes pinned before T20 may carry: they must stay valid.
-OLD_STICKERS = (
+OLD_STICKERS = (  # noqa: SIM905
     "1F34E 1F34A 1F34B 1F34C 1F349 1F347 1F353 1F352 1F351 1F34D 1F955 1F33D 1F966 1F345 "
     "1F9C0 1F95A 1F95B 1F35E 1F950 1F355 1F36A 1F370 1F9C1 1F36B 1F36D 1F366 1F369 1F36F "
     "2615 1F375 1F9C3 1F9CA 1F374 1F431 1F436 1F430 1F41D 1F338 1F308 1F496"
 ).split()
 OLD_SHAPES = ["heart", "star", "flower", "sun", "cloud", "arrow", "circle", "smile"]
-GROUPS = ["food", "kitchen", "animals", "nature", "sky", "hearts", "faces", "party"]
+GROUPS = ["food", "kitchen", "animals", "nature", "sky", "hearts", "objects", "party"]
 
 
 async def fetched(client: AsyncClient) -> dict[str, Any]:
@@ -30,7 +31,7 @@ async def fetched(client: AsyncClient) -> dict[str, Any]:
     return body
 
 
-async def test_the_catalog_lists_about_150_stickers_in_display_groups(client: AsyncClient) -> None:
+async def test_the_catalog_lists_d2_stickers_in_display_groups(client: AsyncClient) -> None:
     body = await fetched(client)
 
     groups = body["sticker_groups"]
@@ -39,20 +40,20 @@ async def test_the_catalog_lists_about_150_stickers_in_display_groups(client: As
     flat = [hexcode for g in groups for hexcode in g["stickers"]]
     assert body["stickers"] == flat, "the flat list is the groups in display order"
     assert len(set(flat)) == len(flat), "no sticker sits in two groups"
-    assert 140 <= len(flat) <= 160
-    assert set(OLD_STICKERS) <= set(flat), "stickers of old notes stay valid"
-    assert all(h == h.upper() and h.replace("-", "").isalnum() for h in flat)
+    assert len(flat) == 84
+    assert all(key.startswith("d2-") for key in flat)
+    assert set(OLD_STICKERS) <= catalog.STICKER_IDS
+    assert set(OLD_STICKERS).isdisjoint(flat)
 
 
-async def test_the_catalog_lists_the_doodle_shapes_and_keeps_the_old_keys(
+async def test_the_catalog_lists_vadivam_shapes_and_keeps_the_old_keys_valid(
     client: AsyncClient,
 ) -> None:
     shapes = (await fetched(client))["shapes"]
 
-    assert shapes[: len(OLD_SHAPES)] == OLD_SHAPES
-    assert 16 <= len(shapes) <= 24
-    assert len(set(shapes)) == len(shapes)
-    assert set(shapes) == set(catalog.SHAPE_ICONS)
+    assert len(set(shapes)) == len(shapes) == 40
+    assert all(key.startswith("d2-") for key in shapes)
+    assert set(OLD_SHAPES) <= catalog.SHAPE_KEYS
 
 
 def test_the_json_file_is_the_same_list_as_the_catalog_module() -> None:
@@ -63,20 +64,24 @@ def test_the_json_file_is_the_same_list_as_the_catalog_module() -> None:
     assert stickers["source"]["version"] == "17.0.0"
     assert stickers["source"]["license"] == "CC-BY-SA-4.0"
     assert [(g["key"], [s["hexcode"] for s in g["stickers"]]) for g in stickers["groups"]] == [
-        (key, list(hexcodes)) for key, hexcodes in catalog.STICKER_GROUPS
+        (key, list(hexcodes)) for key, hexcodes in catalog.LEGACY_STICKER_GROUPS
     ]
     assert all(s["annotation"] for g in stickers["groups"] for s in g["stickers"])
     shapes = data["shapes"]
     assert shapes["source"]["package"] == "@oreo-design/doodle-icons"
     assert shapes["source"]["license"] == "MIT"
-    assert {s["key"]: s["icon"] for s in shapes["shapes"]} == catalog.SHAPE_ICONS
-    assert [s["key"] for s in shapes["shapes"]] == list(catalog.SHAPES)
+    assert {s["key"]: s["icon"] for s in shapes["shapes"]} == catalog.LEGACY_SHAPE_ICONS
+    d2 = json.loads(D2_ASSETS.read_text(encoding="utf-8"))
+    assert d2["source"] == {"package": "@icons-d2/svg", "version": "0.1.0", "license": "MIT"}
+    assert d2["shapes"] == list(catalog.SHAPES)
+    assert d2["sticker_groups"] == {key: list(ids) for key, ids in catalog.STICKER_GROUPS}
 
 
 def test_the_old_cloud_and_arrow_keys_map_to_the_library_icons() -> None:
-    assert catalog.SHAPE_ICONS["cloud"] == "clouds"
-    assert catalog.SHAPE_ICONS["arrow"] == "arrow-right"
-    assert all(catalog.SHAPE_ICONS[key] == key for key in ("heart", "star", "flower", "sun", "smile"))
+    assert catalog.LEGACY_SHAPE_ICONS["cloud"] == "clouds"
+    assert catalog.LEGACY_SHAPE_ICONS["arrow"] == "arrow-right"
+    unchanged = ("heart", "star", "flower", "sun", "smile")
+    assert all(catalog.LEGACY_SHAPE_ICONS[key] == key for key in unchanged)
 
 
 def shape_payload(key: str) -> dict[str, Any]:
@@ -89,7 +94,7 @@ def shape_payload(key: str) -> dict[str, Any]:
     return note_in(texts=[], drawing=drawing, stickers=[])
 
 
-@pytest.mark.parametrize("key", catalog.SHAPES)
+@pytest.mark.parametrize("key", sorted(catalog.SHAPE_KEYS))
 async def test_every_catalog_shape_is_accepted_when_pinned(
     client: AsyncClient, make_fridge: MakeFridge, key: str
 ) -> None:
@@ -120,7 +125,7 @@ async def test_every_sticker_of_every_group_is_accepted_when_pinned(
     client: AsyncClient, make_fridge: MakeFridge
 ) -> None:
     fridge = await make_fridge()
-    everything = list(catalog.STICKERS)
+    everything = sorted(catalog.STICKER_IDS)
 
     for start in range(0, len(everything), catalog.STICKERS_MAX):
         batch = [sticker(id=h) for h in everything[start : start + catalog.STICKERS_MAX]]
@@ -149,6 +154,7 @@ async def test_a_sticker_outside_the_catalog_is_rejected_and_nothing_is_stored(
 def test_the_groups_hold_only_valid_ids_and_the_sets_match() -> None:
     flat = [h for _, group in catalog.STICKER_GROUPS for h in group]
     assert list(catalog.STICKERS) == flat
-    assert catalog.STICKER_IDS == frozenset(flat)
+    legacy = {sticker for _, ids in catalog.LEGACY_STICKER_GROUPS for sticker in ids}
+    assert legacy.union(flat) == catalog.STICKER_IDS
     assert set(OLD_STICKERS) <= catalog.STICKER_IDS
-    assert catalog.SHAPE_KEYS == frozenset(catalog.SHAPES)
+    assert set(catalog.SHAPES).union(catalog.LEGACY_SHAPE_ICONS) == catalog.SHAPE_KEYS

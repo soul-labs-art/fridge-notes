@@ -41,4 +41,4 @@ COPY --chown=app:app alembic ./alembic
 COPY --chown=app:app alembic.ini ./
 USER app
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000 --no-proxy-headers --ws-max-size 1024"]
+CMD ["sh", "-c", "alembic upgrade head && exec python -m app.serve"]

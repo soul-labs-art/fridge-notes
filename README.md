@@ -78,13 +78,16 @@ door and inside the note are normalised 0–1; `rotation` is −12…12. `texts`
 the bodies of a note together are at most 280; `x`/`y` are 0–1 inside the note; `rotation` is the box's
 angle in degrees, −180…180 (required, a float); `color` and `font` come from the catalog; `size` is optional,
 16 to 48 canvas pixels (omitting it uses the standard size). `texts` may be empty when the note carries a
-stroke, a shape or a sticker. Every body goes through the text filter: one rejected body rejects the note
+stroke, a shape or a sticker. An optional `width` (0.2 to 1 of the note width) controls line wrapping
+independently of font size. Text saved without `width` wraps at the edge of the writable area.
+Every body goes through the text filter: one rejected body rejects the note
 (`422 text_rejected`, nothing stored). The single `text` object of earlier versions is gone: sending a `text`
 key is an unknown key (`422`, field `text`). `drawing` is `{strokes: [{points: [[x, y], …], color}], shapes:
 [{shape, x, y, size, rotation, color}]}`. A stroke may include a brush `size` of 3, 6 or 10.
 Omitting either size uses the standard rendering. `stickers` is `[{id, x, y, rotation,
-scale}]` (at most 12, `id` an OpenMoji hexcode from the catalog). A note must carry text, a stroke,
-a shape or a sticker (`texts`, `drawing` and `stickers` are always present, possibly empty). An invalid note
+scale}]` (at most 12). The catalog advertises the current Icons D2 sticker and shape IDs; legacy OpenMoji
+stickers and Oreo Doodle shapes remain valid. A note must carry text, a stroke, a shape or a sticker
+(`texts`, `drawing` and `stickers` are always present, possibly empty). An invalid note
 answers `422 invalid_note` with the offending `field` (for example `texts[1].body`, `texts[0].rotation` or
 `stickers`) and stores nothing; `texts` itself is the field when there are more than 6 boxes, the bodies add up
 to more than 280 characters, or the note carries nothing at all. The body takes

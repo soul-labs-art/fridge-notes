@@ -10,6 +10,7 @@ import {
   type Layers,
   type Limits,
   MIN_STEP,
+  MIN_TEXT_WIDTH,
   type Point,
   STAMP_SIZE,
   TEXTS_MAX,
@@ -28,7 +29,7 @@ import {
 } from '../features/composer/draft'
 import { noteHalfSize } from '../features/fridge/geometry'
 import { fontFor } from '../features/fridge/fonts'
-import { PAPER_SHAPES } from '../features/fridge/paperShapes'
+import { PAPER_SHAPES, safeRect } from '../features/fridge/paperShapes'
 import { DOOR } from '../features/fridge/view'
 import { useFridgeView } from './fridgeView'
 
@@ -85,6 +86,8 @@ interface ComposerState extends Draft {
   moveText: (index: number, p: Point, height?: number) => void
   /** Turns box `index` to an angle (degrees), about its corner. */
   rotateText: (index: number, degrees: number) => void
+  resizeText: (index: number, size: number) => void
+  setTextFrame: (index: number, x: number, y: number, width: number) => void
   removeText: (index: number) => void
   select: (selection: Selection) => void
 
@@ -236,6 +239,25 @@ export const useComposer = create<ComposerState>((set, get) => ({
   },
   rotateText: (index, degrees) =>
     set((s) => ({ ...edited(s), texts: s.texts.map((t, i) => (i === index ? { ...t, rotation: wrapDegrees(degrees) } : t)) })),
+  resizeText: (index, size) =>
+    set((s) => ({
+      ...edited(s),
+      texts: s.texts.map((t, i) => {
+        if (i !== index) return t
+        const resized = { ...t, size: Math.round(clamp(size, 16, 48)) }
+        return { ...resized, ...clampText(resized, s.paperShape) }
+      }),
+    })),
+  setTextFrame: (index, x, y, width) =>
+    set((s) => ({
+      ...edited(s),
+      texts: s.texts.map((text, i) => {
+        if (i !== index) return text
+        const position = clampText({ ...text, x, y }, s.paperShape)
+        const right = safeRect(s.paperShape)[2]
+        return { ...text, ...position, width: round4(clamp(width, MIN_TEXT_WIDTH, right - position.x)) }
+      }),
+    })),
   removeText: (index) =>
     set((s) => ({ ...edited(s), selection: null, texts: s.texts.filter((_, i) => i !== index) })),
   select: (selection) =>
@@ -334,16 +356,14 @@ export const useComposer = create<ComposerState>((set, get) => ({
     }
   },
   scaleSelection: (delta) => {
-    const { selection, stickers, shapes, texts, paperShape } = get()
+    const { selection, stickers, shapes, texts } = get()
     if (selection?.kind === 'sticker' && stickers[selection.index]) {
       get().patchSticker(selection.index, { scale: stickers[selection.index].scale + delta })
     } else if (selection?.kind === 'shape' && shapes[selection.index]) {
       get().patchShape(selection.index, { size: shapes[selection.index].size + delta * STAMP_SIZE })
     } else if (selection?.kind === 'text' && texts[selection.index]) {
       const text = texts[selection.index]
-      const size = clamp(fontFor(text.font, text.size).fontSize + Math.sign(delta) * 2, 16, 48)
-      const resized = { ...text, size }
-      set({ texts: texts.map((t, i) => (i === selection.index ? { ...resized, ...clampText(resized, paperShape) } : t)) })
+      get().resizeText(selection.index, fontFor(text.font, text.size).fontSize + Math.sign(delta) * 2)
     }
   },
   removeSelection: () =>
@@ -379,6 +399,6 @@ export const useComposer = create<ComposerState>((set, get) => ({
     set({ error, retryIn: error.code === 'rate_limited' && error.retryAfter ? Math.ceil(error.retryAfter) : 0 }),
   tick: () =>
     set((s) => (s.retryIn <= 1 ? { retryIn: 0, error: null } : { retryIn: s.retryIn - 1 })),
-  done: () => set({ ...fresh(), phase: 'open', history: [], selection: null, tool: 'select', error: null, retryIn: 0, pinned: true, focusTab: false }),
+  done: () => set({ ...fresh(), phase: 'closed', history: [], selection: null, tool: 'select', error: null, retryIn: 0, pinned: true, focusTab: true }),
   tabFocused: () => set({ focusTab: false }),
 }))

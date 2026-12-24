@@ -354,10 +354,14 @@ describe('ghost cursors', () => {
     expect(ghosts()[0].style.left).toBe('25%')
     expect(ghosts()[0].style.top).toBe('50%')
     expect(ghosts()[0].closest('[aria-hidden="true"]')).toBeTruthy()
+    const name = ghosts()[0].textContent
+    expect(name).toMatch(/\w+ \w+/)
+    expect(ghosts()[1].textContent).not.toBe(name)
 
     skew = 2000
     receive(socket, { type: 'cursors', cursors: [{ id: 'aaaa', x: 0.3, y: 0.55 }] })
     expect(ghosts().find((g) => g.dataset.ghost === 'aaaa')!.style.left).toBe('30%')
+    expect(ghosts()[0].textContent).toBe(name)
     skew = 3500
     await waitFor(() => expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['aaaa']), { timeout: 2000 })
     skew = 5600

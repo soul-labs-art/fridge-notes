@@ -1,4 +1,4 @@
-FROM node:24-alpine
+FROM node:24-alpine AS dev
 RUN mkdir /app && chown node:node /app
 WORKDIR /app
 USER node
@@ -7,3 +7,17 @@ RUN npm ci
 COPY --chown=node:node . .
 EXPOSE 5173
 CMD ["npm", "run", "dev"]
+
+FROM dev AS build
+RUN npm run build
+
+FROM node:24-alpine AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY --from=build /app/dist ./dist
+COPY server.mjs shareMetadata.ts ./
+USER node
+EXPOSE 3000
+CMD ["node", "server.mjs"]

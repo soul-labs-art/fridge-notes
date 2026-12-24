@@ -2,6 +2,121 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 const noteArticle = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
 
+async function touchDrag(page: Page, from: [number, number], to: [number, number]) {
+  const input = await page.context().newCDPSession(page)
+  try {
+    await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from[0], y: from[1] }] })
+    await input.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: to[0], y: to[1] }] })
+    await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  } finally {
+    await input.detach()
+  }
+}
+
+test.describe('touch layout', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 } })
+
+  test('places a draft by drag or tap with a reachable confirm and keeps the draft when going back', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'New note' }).tap()
+    const editor = page.locator('.cmp__cols')
+    await expect.poll(() => editor.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0])
+    await page.getByRole('radio', { name: 'Rose ink' }).tap()
+    await page.getByRole('textbox', { name: 'Note text' }).fill('A note from a small screen')
+    await expect(page.getByRole('textbox', { name: 'Note text' })).toHaveCSS('color', 'rgb(233, 129, 166)')
+    await page.getByRole('button', { name: 'Pin it on the fridge' }).tap()
+    await expect(page.getByRole('complementary', { name: 'New note' })).toHaveCount(0)
+
+    const note = page.getByRole('group', { name: 'Note to pin' })
+    const before = (await note.boundingBox())!
+    const x = before.x + before.width / 2
+    const y = before.y + before.height / 2
+    await touchDrag(page, [x, y], [x + 34, y + 28])
+    await expect.poll(async () => (await note.boundingBox())!.x).toBeGreaterThan(before.x + 20)
+
+    const door = (await page.locator('.door').boundingBox())!
+    await page.touchscreen.tap(door.x + door.width * 0.25, door.y + door.height * 0.3)
+    await expect.poll(async () => (await note.boundingBox())!.x).toBeLessThan(before.x - 20)
+
+    const confirm = page.getByRole('button', { name: /Pin here/ })
+    await expect(confirm).toBeInViewport({ ratio: 1 })
+    await expect(confirm).toBeEnabled()
+    await expect(confirm).toHaveCSS('min-height', '49px')
+    const dock = (await confirm.boundingBox())!
+    const draft = (await note.boundingBox())!
+    expect(dock.y - (draft.y + draft.height)).toBeLessThan(65)
+    await page.getByRole('button', { name: 'Cancel' }).tap()
+    await expect(page.getByRole('textbox', { name: 'Note text' })).toHaveValue('A note from a small screen')
+  })
+
+  test('selects text on one tap, edits on two, and changes width without scaling its letters', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'New note' }).tap()
+    const field = page.getByRole('textbox', { name: 'Note text' })
+    await field.fill('One text box with more than a few words')
+    await field.press('Escape')
+
+    const format = page.getByRole('group', { name: 'Text formatting' })
+    await expect(format.getByRole('radio')).toHaveCount(12)
+    const blue = format.getByRole('radio', { name: 'Blue ink', exact: true })
+    await blue.tap()
+    await expect(blue).toBeChecked()
+    await expect(field).toHaveCSS('color', 'rgb(31, 79, 209)')
+
+    const box = (await field.boundingBox())!
+    const x = box.x + box.width * 0.35
+    const y = box.y + box.height / 2
+    await page.touchscreen.tap(x, y)
+    expect(await field.getAttribute('readonly')).not.toBeNull()
+    await page.touchscreen.tap(x, y)
+    await expect(field).toBeEditable()
+    await field.press('Escape')
+
+    const before = await field.evaluate((element) => getComputedStyle(element).fontSize)
+    const grip = (await page.getByRole('button', { name: 'Resize box from the right' }).boundingBox())!
+    const gx = grip.x + grip.width / 2
+    const gy = grip.y + grip.height / 2
+    await touchDrag(page, [gx, gy], [gx - 52, gy])
+    await expect.poll(async () => (await field.boundingBox())!.width).toBeLessThan(box.width - 32)
+    await expect(field).toHaveCSS('font-size', before)
+    await format.getByRole('combobox', { name: 'Letter size' }).selectOption('36')
+    await expect(field).toHaveCSS('font-size', '36px')
+  })
+
+  test('resizes and rotates a sticker with separate touch handles on the canvas', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await expect(page.locator('.zc')).toBeHidden()
+    await page.getByRole('button', { name: 'New note' }).tap()
+    await page.getByRole('button', { name: 'Stickers', exact: true }).tap()
+    await page.locator('.pk__tray .tray__item').first().tap()
+    const sticker = page.locator('.obj--selected')
+    await sticker.scrollIntoViewIfNeeded()
+    await expect(page.getByRole('button', { name: 'Move left' })).toHaveCount(0)
+
+    const transform = () => sticker.evaluate((element) => {
+      const matrix = new DOMMatrix(getComputedStyle(element).transform)
+      return { scale: Math.hypot(matrix.a, matrix.b), angle: Math.atan2(matrix.b, matrix.a) }
+    })
+    const grip = (await page.getByRole('button', { name: 'Enlarge the object' }).boundingBox())!
+    const x = grip.x + grip.width / 2
+    const y = grip.y + grip.height / 2
+    await touchDrag(page, [x, y], [x + 25, y + 25])
+    const scaled = await transform()
+    expect(scaled.scale).toBeGreaterThan(1.2)
+    expect(scaled.angle).toBeCloseTo(0)
+
+    const knob = (await page.getByRole('button', { name: 'Rotate the object' }).boundingBox())!
+    const tx = knob.x + knob.width / 2
+    const ty = knob.y + knob.height / 2
+    await touchDrag(page, [tx, ty], [tx + 26, ty - 10])
+    const rotated = await transform()
+    expect(Math.abs(rotated.angle)).toBeGreaterThan(0.15)
+    expect(rotated.scale).toBeCloseTo(scaled.scale)
+  })
+})
+
 async function mockVisitor(context: BrowserContext, ip: string) {
   await context.route('**/api/**', route =>
     route.continue({ headers: { ...route.request().headers(), 'x-forwarded-for': ip } }),
@@ -60,8 +175,9 @@ test('the calendar opens above the editor and preserves its draft', async ({ pag
 })
 
 test('two browsers pin concurrently, react, and revisit the same moment', async ({ browser, baseURL }) => {
-  const a = await browser.newContext({ locale: 'en-US' })
-  const b = await browser.newContext({ locale: 'en-US' })
+  const viewport = { width: 1440, height: 900 }
+  const a = await browser.newContext({ locale: 'en-US', viewport })
+  const b = await browser.newContext({ locale: 'en-US', viewport })
   try {
     await Promise.all([mockVisitor(a, '192.0.2.11'), mockVisitor(b, '192.0.2.12')])
     const [first, second] = await Promise.all([a.newPage(), b.newPage()])
@@ -80,6 +196,7 @@ test('two browsers pin concurrently, react, and revisit the same moment', async 
     }))
     for (const page of [first, second]) {
       for (const name of names) await expect(noteArticle(page, name)).toBeVisible()
+      await expect(page.getByRole('complementary', { name: 'New note' })).toHaveCount(0)
     }
 
     const one = noteArticle(first, names[0])
@@ -126,13 +243,53 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
     expect(png.readUInt32BE(16)).toBe(width)
     expect(png.readUInt32BE(20)).toBe(height)
   }
+  await page.setViewportSize({ width: 390, height: 667 })
   await page.goto(link)
   await page.getByRole('button', { name: 'Share this moment' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Download PNG' })).toBeEnabled({ timeout: 20000 })
+  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeEnabled({ timeout: 20000 })
+  const preview = (await page.locator('.share-dialog__preview img').boundingBox())!
+  const controls = (await page.locator('.share-dialog__controls').boundingBox())!
+  expect(preview.y + preview.height).toBeLessThan(controls.y)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Share this moment' })).toBeFocused()
+})
+
+test('pins Icons D2 artwork and includes its license in the download', async ({ page, context, request }) => {
+  await mockVisitor(context, '192.0.2.41')
+  await page.goto('/')
+  const tab = page.getByRole('button', { name: 'New note' })
+  if (await tab.isVisible()) await tab.click()
+  const name = `D2 artwork ${Date.now()}`
+  await page.getByRole('combobox', { name: /Paper shape/ }).click()
+  await page.getByRole('option', { name: 'Speech bubble' }).click()
+  await page.getByRole('textbox', { name: 'Note text' }).fill(name)
+  await page.getByRole('radio', { name: 'Lavender ink' }).click()
+  await page.getByRole('button', { name: 'Stickers', exact: true }).click()
+  await page.getByRole('button', { name: 'Apple', exact: true }).click()
+  await page.getByRole('button', { name: 'Shapes', exact: true }).click()
+  await page.getByRole('button', { name: 'Heart', exact: true }).click()
+  await page.getByRole('button', { name: 'Pin it on the fridge' }).click()
+
+  const posted = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/notes'))
+  await page.getByRole('button', { name: /Pin here/ }).click()
+  expect((await posted).status()).toBe(201)
+  const note = await (await posted).json()
+  expect(note.paper_shape).toBe('bubble')
+  expect(note.texts[0].color).toBe('lavender')
+  expect(note.stickers[0].id).toBe('d2-apple')
+  expect(note.drawing.shapes[0].shape).toBe('d2-heart')
+  await expect(page.getByRole('complementary', { name: 'New note' })).toHaveCount(0)
+  await expect(noteArticle(page, name).locator('img[src="/stickers/d2/apple.svg"]')).toBeVisible()
+  await expect(noteArticle(page, name).locator('[data-paper-shape="bubble"]')).toHaveCSS('clip-path', /#paper-bubble/)
+
+  const image = await request.get(`/api/fridges/global/share/image?note=${note.id}&format=story`)
+  expect(image.ok()).toBe(true)
+  const png = (await image.body()).toString('utf8')
+  expect(png).toContain('with icons contributors')
+  expect(png).toContain('Praveen Juge')
+  expect(png).not.toContain('OpenMoji')
 })
 
 test('a note permalink and its rendered image disappear when the note is hidden', async ({ page, request }) => {
@@ -163,6 +320,7 @@ test('a note permalink and its rendered image disappear when the note is hidden'
     const png = await rendered.body()
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([width, height])
     expect(png.includes('Stickers: OpenMoji')).toBe(true)
+    expect(png.includes('Praveen Juge')).toBe(true)
   }
   for (const visitor of [32, 33, 34]) {
     const reported = await request.post(`/api/fridges/global/notes/${id}/reports`, {

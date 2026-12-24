@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useComposer } from '../store/composer'
 import { useTimeTravel } from '../store/timeTravel'
 import { PencilIcon } from './pixelIcons'
+import { CollageTape } from './Cutout'
 
 /** The "new note" paper tab on the right: it opens the composer, which hides the tab until it is minimized (L24, L25). */
 export function NewNoteTab() {
@@ -35,6 +36,7 @@ export function NewNoteTab() {
     >
       <PencilIcon className="cmptab__icon" />
       <span>{t('newNote')}</span>
+      <CollageTape side="b" />
     </button>
   )
 }

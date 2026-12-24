@@ -1,0 +1,338 @@
+{
+  "d2-apple": {
+    "es": "Manzana",
+    "en": "Apple"
+  },
+  "d2-banana": {
+    "es": "Banano",
+    "en": "Banana"
+  },
+  "d2-cherry": {
+    "es": "Cerezas",
+    "en": "Cherries"
+  },
+  "d2-carrot": {
+    "es": "Zanahoria",
+    "en": "Carrot"
+  },
+  "d2-pizza": {
+    "es": "Pizza",
+    "en": "Pizza"
+  },
+  "d2-ice-cream": {
+    "es": "Helado",
+    "en": "Ice cream"
+  },
+  "d2-coffee": {
+    "es": "Café",
+    "en": "Coffee"
+  },
+  "d2-bread": {
+    "es": "Pan",
+    "en": "Bread"
+  },
+  "d2-cookie": {
+    "es": "Galleta",
+    "en": "Cookie"
+  },
+  "d2-croissant": {
+    "es": "Croissant",
+    "en": "Croissant"
+  },
+  "d2-sandwich": {
+    "es": "Sándwich",
+    "en": "Sandwich"
+  },
+  "d2-cat": {
+    "es": "Gato",
+    "en": "Cat"
+  },
+  "d2-black-cat": {
+    "es": "Gato negro",
+    "en": "Black cat"
+  },
+  "d2-dog": {
+    "es": "Perro",
+    "en": "Dog"
+  },
+  "d2-rabbit": {
+    "es": "Conejo",
+    "en": "Rabbit"
+  },
+  "d2-bird": {
+    "es": "Pájaro",
+    "en": "Bird"
+  },
+  "d2-fish": {
+    "es": "Pez",
+    "en": "Fish"
+  },
+  "d2-turtle": {
+    "es": "Tortuga",
+    "en": "Turtle"
+  },
+  "d2-butterfly": {
+    "es": "Mariposa",
+    "en": "Butterfly"
+  },
+  "d2-flower": {
+    "es": "Flor",
+    "en": "Flower"
+  },
+  "d2-rose": {
+    "es": "Rosa",
+    "en": "Rose"
+  },
+  "d2-sprout": {
+    "es": "Brote",
+    "en": "Sprout"
+  },
+  "d2-leaf": {
+    "es": "Hoja",
+    "en": "Leaf"
+  },
+  "d2-clover": {
+    "es": "Trébol",
+    "en": "Clover"
+  },
+  "d2-mushroom": {
+    "es": "Hongo",
+    "en": "Mushroom"
+  },
+  "d2-cactus": {
+    "es": "Cactus",
+    "en": "Cactus"
+  },
+  "d2-sun": {
+    "es": "Sol",
+    "en": "Sun"
+  },
+  "d2-moon-star": {
+    "es": "Luna y estrella",
+    "en": "Moon and star"
+  },
+  "d2-rainbow": {
+    "es": "Arcoíris",
+    "en": "Rainbow"
+  },
+  "d2-cloud-sun": {
+    "es": "Sol entre nubes",
+    "en": "Partly sunny"
+  },
+  "d2-sparkles": {
+    "es": "Destellos",
+    "en": "Sparkles"
+  },
+  "d2-star": {
+    "es": "Estrella",
+    "en": "Star"
+  },
+  "d2-heart": {
+    "es": "Corazón",
+    "en": "Heart"
+  },
+  "d2-heart-gift": {
+    "es": "Regalo de corazón",
+    "en": "Heart gift"
+  },
+  "d2-heart-balloon": {
+    "es": "Globo de corazón",
+    "en": "Heart balloon"
+  },
+  "d2-book-open": {
+    "es": "Libro abierto",
+    "en": "Open book"
+  },
+  "d2-notebook": {
+    "es": "Cuaderno",
+    "en": "Notebook"
+  },
+  "d2-pencil": {
+    "es": "Lápiz",
+    "en": "Pencil"
+  },
+  "d2-camera": {
+    "es": "Cámara",
+    "en": "Camera"
+  },
+  "d2-headphones": {
+    "es": "Audífonos",
+    "en": "Headphones"
+  },
+  "d2-umbrella": {
+    "es": "Paraguas",
+    "en": "Umbrella"
+  },
+  "d2-gift": {
+    "es": "Regalo",
+    "en": "Gift"
+  },
+  "d2-grape": {
+    "es": "Uvas",
+    "en": "Grapes"
+  },
+  "d2-citrus": {
+    "es": "Cítrico",
+    "en": "Citrus"
+  },
+  "d2-burger": {
+    "es": "Hamburguesa",
+    "en": "Burger"
+  },
+  "d2-salad": {
+    "es": "Ensalada",
+    "en": "Salad"
+  },
+  "d2-dumpling": {
+    "es": "Empanadita",
+    "en": "Dumpling"
+  },
+  "d2-egg": {
+    "es": "Huevo",
+    "en": "Egg"
+  },
+  "d2-hot-cocoa": {
+    "es": "Chocolate caliente",
+    "en": "Hot chocolate"
+  },
+  "d2-teapot": {
+    "es": "Tetera",
+    "en": "Teapot"
+  },
+  "d2-milk": {
+    "es": "Leche",
+    "en": "Milk"
+  },
+  "d2-donut": {
+    "es": "Dona",
+    "en": "Donut"
+  },
+  "d2-cake": {
+    "es": "Pastel",
+    "en": "Cake"
+  },
+  "d2-popcorn": {
+    "es": "Palomitas",
+    "en": "Popcorn"
+  },
+  "d2-chef-hat": {
+    "es": "Gorro de chef",
+    "en": "Chef hat"
+  },
+  "d2-bee": {
+    "es": "Abeja",
+    "en": "Bee"
+  },
+  "d2-avatar-fox": {
+    "es": "Zorro",
+    "en": "Fox"
+  },
+  "d2-avatar-frog": {
+    "es": "Rana",
+    "en": "Frog"
+  },
+  "d2-avatar-panda": {
+    "es": "Panda",
+    "en": "Panda"
+  },
+  "d2-lotus": {
+    "es": "Loto",
+    "en": "Lotus"
+  },
+  "d2-potted-plant": {
+    "es": "Maceta",
+    "en": "Potted plant"
+  },
+  "d2-palm-tree": {
+    "es": "Palmera",
+    "en": "Palm tree"
+  },
+  "d2-mountain": {
+    "es": "Montaña",
+    "en": "Mountain"
+  },
+  "d2-peacock-feather": {
+    "es": "Pluma de pavo real",
+    "en": "Peacock feather"
+  },
+  "d2-cloud": {
+    "es": "Nube",
+    "en": "Cloud"
+  },
+  "d2-cloud-rain": {
+    "es": "Lluvia",
+    "en": "Rain"
+  },
+  "d2-cloud-lightning": {
+    "es": "Tormenta",
+    "en": "Storm"
+  },
+  "d2-sunset": {
+    "es": "Atardecer",
+    "en": "Sunset"
+  },
+  "d2-north-star": {
+    "es": "Estrella polar",
+    "en": "North star"
+  },
+  "d2-rocket": {
+    "es": "Cohete",
+    "en": "Rocket"
+  },
+  "d2-heart-pair": {
+    "es": "Corazones",
+    "en": "Hearts"
+  },
+  "d2-love-letter": {
+    "es": "Carta de amor",
+    "en": "Love letter"
+  },
+  "d2-hand-heart": {
+    "es": "Corazón en la mano",
+    "en": "Heart in hand"
+  },
+  "d2-cupid-bow": {
+    "es": "Arco de Cupido",
+    "en": "Cupid’s bow"
+  },
+  "d2-heart-crack": {
+    "es": "Corazón roto",
+    "en": "Broken heart"
+  },
+  "d2-guitar": {
+    "es": "Guitarra",
+    "en": "Guitar"
+  },
+  "d2-music-note": {
+    "es": "Nota musical",
+    "en": "Music note"
+  },
+  "d2-teddy-bear": {
+    "es": "Osito",
+    "en": "Teddy bear"
+  },
+  "d2-kite": {
+    "es": "Cometa",
+    "en": "Kite"
+  },
+  "d2-refrigerator": {
+    "es": "Nevera",
+    "en": "Fridge"
+  },
+  "d2-balloon": {
+    "es": "Globo",
+    "en": "Balloon"
+  },
+  "d2-party-popper": {
+    "es": "Confeti",
+    "en": "Party popper"
+  },
+  "d2-crown": {
+    "es": "Corona",
+    "en": "Crown"
+  },
+  "d2-gift-stack": {
+    "es": "Regalos",
+    "en": "Gifts"
+  }
+}

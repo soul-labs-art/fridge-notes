@@ -81,6 +81,7 @@ class TextIn(StrictModel):
     color: Ink
     font: Font
     size: Annotated[int, Field(ge=16, le=48)] | None = None
+    width: Annotated[float, Field(ge=0.2, le=1, allow_inf_nan=False)] | None = None
 
     def to_text(self) -> NoteText:
         text = NoteText(
@@ -93,6 +94,8 @@ class TextIn(StrictModel):
         )
         if self.size is not None:
             text["size"] = self.size
+        if self.width is not None:
+            text["width"] = self.width
         return text
 
 

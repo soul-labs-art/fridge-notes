@@ -66,7 +66,8 @@ describe('boundaries of the read-only fridge', () => {
     expect(square.hasAttribute('data-paper-shape')).toBe(false)
     expect(square.style.clipPath).toBe('')
     expect(cloud.getAttribute('data-paper-shape')).toBe('cloud')
-    expect(cloud.style.clipPath).toContain('polygon(')
+    expect(cloud.style.clipPath).toContain('#paper-cloud')
+    expect(document.querySelector('#paper-cloud path')?.getAttribute('d')).toContain('c')
   })
 
   it('does not crash on an unknown paper shape or drawing shape', async () => {

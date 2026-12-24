@@ -218,6 +218,12 @@
   height: 24px;
 }
 
+.cmptab > .cut__tape {
+  top: -11px;
+  right: -27px;
+  scale: .49;
+}
+
 /* ---- zoom group ---- */
 
 .zc {

@@ -172,7 +172,7 @@ describe('several text boxes on one note (S23)', () => {
     fireEvent.click(addButton())
     say(boxes()[1], 'dos')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete selected element' }))
 
     expect(boxes().map((b) => b.value)).toEqual(['uno'])
   })
@@ -189,7 +189,7 @@ describe('several text boxes on one note (S23)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Red ink' }))
     fireEvent.click(screen.getByRole('combobox', { name: /Handwriting/ }))
     fireEvent.click(screen.getByRole('option', { name: /Gaegu/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Larger' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Letter size' }), { target: { value: '27' } })
 
     fireEvent.focus(boxes()[0])
     expect((screen.getByRole('radio', { name: 'Blue ink' }) as HTMLInputElement).checked).toBe(true)

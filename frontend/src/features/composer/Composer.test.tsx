@@ -136,12 +136,12 @@ describe('composer panel', () => {
     expect(screen.getByRole('combobox', { name: /Forma del papel/ })).toBeTruthy()
   })
 
-  it('shows the OpenMoji attribution on the page', async () => {
+  it('links to the credits from the fridge footer', async () => {
     mockApi({})
     render(<App />)
 
-    expect(screen.getByRole('link', { name: 'OpenMoji' }).getAttribute('href')).toBe('https://openmoji.org')
-    expect(screen.getByText(/CC BY-SA 4\.0/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'About and credits' }).getAttribute('href')).toContain('/about')
+    expect(screen.queryByRole('link', { name: 'OpenMoji' })).toBeNull()
   })
 
   it('needs something to pin: whitespace-only text does not count', async () => {
@@ -188,10 +188,8 @@ describe('building the note', () => {
     stroke([[0.75, 0.75], [0.8, 0.8]])
     pickFrom('Shapes', 'Star')
     pickFrom('Stickers', 'Red apple')
-    fireEvent.click(screen.getByRole('button', { name: 'Move right' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Move down' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Rotate right' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Larger' }))
+    const sticker = screen.getByRole('group', { name: 'Red apple' })
+    for (const key of ['ArrowRight', 'ArrowDown', ']', '+']) fireEvent.keyDown(sticker, { key })
 
     fireEvent.click(pinButton())
     const start = startOf()
@@ -294,7 +292,7 @@ describe('building the note', () => {
     await openComposer()
     pickFrom('Stickers', 'Red apple')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete selected element' }))
 
     expect(screen.queryByRole('group', { name: 'Red apple' })).toBeNull()
     expect(pinButton().disabled).toBe(true)
@@ -327,7 +325,7 @@ describe('building the note', () => {
     fireEvent.pointerDown(grip, { pointerId: 5, button: 0, ...at(0.05, 0.05) })
     fireEvent.pointerMove(grip, { pointerId: 5, ...at(0.25, 0.35) })
     fireEvent.pointerUp(grip, { pointerId: 5, ...at(0.25, 0.35) })
-    fireEvent.click(screen.getByRole('button', { name: 'Larger' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Letter size' }), { target: { value: '30' } })
     const body = await pinWithEnter(fetchMock)
     expect(body.texts).toHaveLength(1)
     expect(body.texts[0]).toMatchObject({ body: 'texto arrastrado', size: 30 })
@@ -486,11 +484,11 @@ describe('placement on the fridge', () => {
     return api
   }
 
-  it('opens placement with an obvious on-note confirm, and Escape returns to the composer with the draft', async () => {
+  it('opens placement with a separate confirm, and Escape returns to the composer with the draft', async () => {
     await toPlacement()
 
     expect(screen.queryByRole('complementary', { name: 'New note' })).toBeNull()
-    expect(within(overlay()).getByRole('button', { name: /✓ Pin here/ })).toBeTruthy()
+    expect(within(screen.getByRole('group', { name: 'Place the note' })).getByRole('button', { name: /✓ Pin here/ })).toBeTruthy()
     fireEvent.keyDown(overlay(), { key: 'Escape' })
 
     expect(overlay).toThrow()
@@ -595,7 +593,7 @@ async function openComposerIfClosed() {
 }
 
 describe('after the server answers', () => {
-  it('puts the note on the fridge and clears the open composer', async () => {
+  it('puts the note on the fridge, closes the composer and starts the next draft empty', async () => {
     const fetchMock = mockApi({})
     render(<App />)
     await screen.findByText(/The fridge is empty/)
@@ -608,11 +606,13 @@ describe('after the server answers', () => {
     const note = await screen.findByRole('article', { name: 'recién pegada' })
     expect(note.style.getPropertyValue('--paper')).toBe('#d5f5df')
     expect(screen.queryByRole('group', { name: 'Note to pin' })).toBeNull()
-    expect(screen.getByRole('complementary', { name: 'New note' })).toBeTruthy()
+    expect(screen.queryByRole('complementary', { name: 'New note' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'New note' })).toBe(document.activeElement)
     expect(screen.getByText('Your note is on the fridge.')).toBeTruthy()
     const notesReads = fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith('/notes') && !init?.method)
     expect(notesReads).toHaveLength(1)
 
+    await openComposer()
     expect(textBox().value).toBe('')
     expect(pinButton().disabled).toBe(true)
     expect((screen.getByRole('radio', { name: 'Yellow paper' }) as HTMLInputElement).checked).toBe(true)

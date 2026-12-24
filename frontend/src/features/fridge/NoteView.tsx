@@ -7,13 +7,13 @@ import { useReport } from '../../store/report'
 import type { Leaving } from '../../store/realtime'
 import { ageLabel, fadeOf, lifeFraction, peelOf, sagOf } from './ageing'
 import { DrawingLayer } from './DrawingLayer'
-import { fitCanvasText, fontFor } from './fonts'
+import { fitCanvasText, fontFor, textBoxWidth } from './fonts'
 import { CANVAS } from './drawing'
 import { noteHalfSize } from './geometry'
 import { LikeAction } from './LikeAction'
 import { type Palette, inkHex, paperHex } from './palette'
 import { paperShapeOf, safeRect } from './paperShapes'
-import { isHexcode } from './hexcode'
+import { stickerSource } from './stickerLabels'
 import { StickerImage } from './Sticker'
 import { useReveal } from './useReveal'
 import { DOOR } from './view'
@@ -36,7 +36,7 @@ function hash(id: string): number {
 }
 
 /** One text box of a note: it hangs from its corner and turns about it (S23). On a shape it shrinks to fit the silhouette. */
-function NoteText({ text, palette, fit, right }: { text: NoteTextBox; palette: Palette; fit: number; right: string }) {
+function NoteText({ text, palette, fit, right }: { text: NoteTextBox; palette: Palette; fit: number; right: number }) {
   const box = useRef<HTMLParagraphElement>(null)
   useLayoutEffect(() => {
     if (fit && box.current) fitCanvasText(box.current, fontFor(text.font, text.size).fontSize, fit, 9)
@@ -50,7 +50,7 @@ function NoteText({ text, palette, fit, right }: { text: NoteTextBox; palette: P
           ...fontFor(text.font, text.size),
           left: pct(text.x),
           top: pct(text.y),
-          right,
+          width: pct(textBoxWidth(text, right)),
           transform: `rotate(${num(text.rotation ?? 0)}deg)`,
           transformOrigin: '0 0',
           '--ink': inkHex(palette, text.color),
@@ -117,7 +117,6 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
   const magnet = shape !== undefined || hash(note.id) % 2 === 0
   const [mx, my] = shape?.magnet ?? [50, 0]
   const [, safeTop, right, safeBottom] = safeRect(note.paper_shape)
-  const safeRight = 1 - right
 
   const style: Vars = {
     left: pct(note.x),
@@ -165,16 +164,16 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
         <div
           className="note__paper"
           data-paper-shape={shape ? note.paper_shape : undefined}
-          style={shape ? { clipPath: shape.clip } : undefined}
+          style={shape ? { clipPath: `url(#paper-${note.paper_shape})` } : undefined}
         >
           <div className="note__canvas" aria-hidden="true">
             <DrawingLayer className="note__draw" strokes={note.drawing.strokes} shapes={note.drawing.shapes} palette={palette} />
             {note.texts.map((text, i) =>
               text.body.trim() ? (
-                <NoteText key={i} text={text} palette={palette} fit={shape ? (safeBottom - safeTop) * CANVAS.h : 0} right={pct(safeRight)} />
+                <NoteText key={i} text={text} palette={palette} fit={shape ? (safeBottom - safeTop) * CANVAS.h : 0} right={right} />
               ) : null,
             )}
-            {note.stickers.filter((s) => isHexcode(s.id)).map((s, i) => (
+            {note.stickers.filter((s) => stickerSource(s.id)).map((s, i) => (
               <span
                 key={`${s.id}-${i}`}
                 className="note__sticker"

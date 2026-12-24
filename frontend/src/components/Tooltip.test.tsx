@@ -148,8 +148,6 @@ describe('tooltips', () => {
       [screen.getByRole('combobox', { name: /Handwriting/ }), 'Handwriting'],
       [screen.getByRole('combobox', { name: /Paper shape/ }), 'Paper shape'],
       [screen.getByRole('button', { name: 'Minimize the note panel' }), 'Minimize the note panel'],
-      [screen.getByRole('button', { name: 'Rotate left' }), 'Rotate left'],
-      [screen.getByRole('button', { name: 'Remove' }), 'Remove'],
     ]
     for (const [el, text] of expected) expect(hoverText(el), text).toBe(text)
   })

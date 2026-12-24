@@ -59,6 +59,7 @@ export function FridgeViewport() {
   // In a memory the clock stands at the instant travelled to: ageing and expiry are as they were then.
   const at = useTimeTravel((s) => s.at)
   const past = at !== null
+  const placing = useComposer((s) => s.phase === 'placing')
   const now = at ? Date.parse(at) : liveNow
   const ref = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture>({ pointers: new Map(), last: { x: 0, y: 0 }, moved: false })
@@ -127,6 +128,7 @@ export function FridgeViewport() {
   const cursor = useMemo(() => createCursorSender((x, y) => void sendCursor(x, y)), [])
   useEffect(() => () => cursor.stop(), [cursor])
   const trackCursor = (event: PointerEvent<HTMLDivElement>) => {
+    if (past) return
     const { x, y } = pointerToDoor(useFridgeView.getState(), event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY)
     if (x >= 0 && x <= 1 && y >= 0 && y <= 1) cursor.move(Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000)
     else cursor.stop()
@@ -220,7 +222,7 @@ export function FridgeViewport() {
     <div
       ref={ref}
       id="fridge"
-      className={`fv${past ? ' fv--memory' : ''}`}
+      className={`fv${past ? ' fv--memory' : ''}${placing ? ' fv--placing' : ''}`}
       style={style}
       tabIndex={0}
       role="region"
@@ -264,21 +266,23 @@ export function FridgeViewport() {
             {t('fridge.heading')}
           </h2>
           <DoorScraps />
-          {!catalogQuery.isPending &&
-            notes.map((note, rank) => (
-              <NoteView
-                key={note.id}
-                note={note}
-                rank={rank}
-                now={now}
-                palette={palette}
-                leaving={leaving[note.id]}
-                readOnly={past}
-                onGone={gone}
-              />
-            ))}
+          <div className="door__notes" inert={placing}>
+            {!catalogQuery.isPending &&
+              notes.map((note, rank) => (
+                <NoteView
+                  key={note.id}
+                  note={note}
+                  rank={rank}
+                  now={now}
+                  palette={palette}
+                  leaving={leaving[note.id]}
+                  readOnly={past}
+                  onGone={gone}
+                />
+              ))}
+          </div>
           <Placement rank={notes.length} now={now} palette={palette} />
-          <GhostCursors />
+          {!past && <GhostCursors />}
         </section>
       </div>
       {loading && (
@@ -286,7 +290,7 @@ export function FridgeViewport() {
           {t('fridge.loading')}
         </p>
       )}
-      {empty && (
+      {empty && !placing && (
         <p className="fv__slip" role="status">
           {past ? t('travel.empty') : t('fridge.empty')}
         </p>

@@ -1,19 +1,12 @@
 import { type CSSProperties, type ReactNode, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown } from 'pixelarticons/react/ArrowDown.js'
-import { ArrowLeft } from 'pixelarticons/react/ArrowLeft.js'
-import { ArrowRight } from 'pixelarticons/react/ArrowRight.js'
-import { ArrowUp } from 'pixelarticons/react/ArrowUp.js'
 import { Eraser } from 'pixelarticons/react/Eraser.js'
-import { Minus } from 'pixelarticons/react/Minus.js'
 import { Move } from 'pixelarticons/react/Move.js'
 import { Pencil } from 'pixelarticons/react/Pencil.js'
 import { Plus } from 'pixelarticons/react/Plus.js'
-import { Reload } from 'pixelarticons/react/Reload.js'
 import { Shapes } from 'pixelarticons/react/Shapes.js'
 import { Sticker } from 'pixelarticons/react/Sticker.js'
 import { TextStartA } from 'pixelarticons/react/TextStartA.js'
-import { Trash } from 'pixelarticons/react/Trash.js'
 import { Undo } from 'pixelarticons/react/Undo.js'
 
 import { useCatalog } from '../../api/queries'
@@ -22,11 +15,11 @@ import { Cutout } from '../../components/Cutout'
 import { FridgeIcon } from '../../components/pixelIcons'
 import { errorMessage } from '../../i18n'
 import { BRUSH_SIZES, type Tool, useComposer } from '../../store/composer'
-import { fontFor } from '../fridge/fonts'
 import { buildPalette } from '../fridge/palette'
-import { PAPER_SHAPES } from '../fridge/paperShapes'
+import { paperShapeOf } from '../fridge/paperShapes'
 import { CanvasEditor } from './CanvasEditor'
-import { NUDGE, SCALE_STEP, TEXTS_MAX, TURN, hasContent, totalChars } from './draft'
+import { TEXTS_MAX, hasContent, totalChars } from './draft'
+import { FontPicker, Swatches } from './FormatControls'
 import { PickerPopup } from './PickerPopup'
 import { SubmitError } from './SubmitError'
 import { ShapeTray, StickerTray } from './Trays'
@@ -38,7 +31,7 @@ const ICON = { width: 16, height: 16, 'aria-hidden': true, focusable: false } as
 export function Composer() {
   const phase = useComposer((s) => s.phase)
   useCollapseOutside(phase === 'open')
-  return phase === 'closed' ? null : <ComposerWindow placing={phase === 'placing'} />
+  return phase === 'open' ? <ComposerWindow /> : null
 }
 
 /** Controls that keep the draft open, including both ways of interacting with the date window. */
@@ -69,13 +62,13 @@ function useCollapseOutside(active: boolean) {
   }, [active])
 }
 
-function ComposerWindow({ placing }: { placing: boolean }) {
+function ComposerWindow() {
   const { t } = useTranslation()
   const catalogQuery = useCatalog()
 
   return (
     <Cutout className="cmp">
-      <aside id="composer" className="window cmp__window" aria-labelledby="composer-title" aria-hidden={placing || undefined} inert={placing}>
+      <aside id="composer" className="window cmp__window" aria-labelledby="composer-title" tabIndex={-1}>
         <div className="title-bar">
           <FridgeIcon className="cmp__title-icon" />
           <div className="title-bar-text">
@@ -95,7 +88,7 @@ function ComposerWindow({ placing }: { placing: boolean }) {
             <i className="cmp__decoration" aria-hidden="true">×</i>
           </div>
         </div>
-        <div className={`window-body cmp__body${placing ? ' cmp__body--dim' : ''}`}>
+        <div className="window-body cmp__body">
           {catalogQuery.data ? (
             <Workbench catalog={catalogQuery.data} />
           ) : catalogQuery.error ? (
@@ -118,28 +111,38 @@ function Workbench({ catalog }: { catalog: Catalog }) {
   const { t } = useTranslation()
   const { limits } = catalog
   const canPin = useComposer((s) => hasContent(s))
+  const ink = useComposer((s) => s.ink)
+  const paper = useComposer((s) => s.paper)
+  const font = useComposer((s) => s.font)
+  const textSelected = useComposer((s) => s.selection?.kind === 'text')
 
   return (
-    <div className="cmp__cols">
-      <div className="cmp__stage">
-        <SelectionBar />
-        <CanvasEditor catalog={catalog} />
-      </div>
-      <div className="cmp__side">
-        <Tools />
-        <Swatches catalog={catalog} kind="ink" />
-        <Brushes />
-        <Swatches catalog={catalog} kind="paper" />
-        <Selects catalog={catalog} />
-      </div>
-      <div className="cmp__pickers">
+    <>
+      <div className="cmp__cols">
+        <div className="cmp__stage">
+          <CanvasEditor catalog={catalog} />
+        </div>
+        <div className="cmp__side">
+          <Tools />
+          {!textSelected && (
+            <Swatches items={catalog.inks} kind="ink" value={ink} onChange={useComposer.getState().setInk} />
+          )}
+          <Brushes />
+          <Swatches items={catalog.papers} kind="paper" value={paper} onChange={useComposer.getState().setPaper} />
+          <div className="cmp__selects">
+            {!textSelected && <FontPicker fonts={catalog.fonts} value={font} />}
+            <PaperShapePicker catalog={catalog} />
+          </div>
+        </div>
+        <div className="cmp__pickers">
           <PickerPopup label={t('composer.shapes')} icon={<Shapes {...ICON} />}>
             {(close) => <ShapeTray catalog={catalog} close={close} />}
           </PickerPopup>
           <PickerPopup label={t('composer.stickers')} icon={<Sticker {...ICON} />}>
             {(close) => <StickerTray catalog={catalog} close={close} />}
           </PickerPopup>
-        <Counts limits={limits} />
+          <Counts limits={limits} />
+        </div>
       </div>
       <div className="cmp__send">
         <SubmitError />
@@ -148,7 +151,7 @@ function Workbench({ catalog }: { catalog: Catalog }) {
           <span>{t('composer.pin')}</span>
         </button>
       </div>
-    </div>
+    </>
   )
 }
 
@@ -200,7 +203,7 @@ function Tools() {
     { tool: 'text', label: t('composer.tool.write'), icon: <TextStartA {...ICON} /> },
   ]
   return (
-    <div className="grp" role="group" aria-label={t('composer.tools')}>
+    <div className="grp cmp__tools" role="group" aria-label={t('composer.tools')}>
       {TOOLS.map((item) => (
         <IconButton
           key={item.tool}
@@ -210,57 +213,9 @@ function Tools() {
           onClick={() => useComposer.getState().setTool(item.tool)}
         />
       ))}
-      <span className="grp__gap" aria-hidden="true" />
       <IconButton label={t('composer.undo')} icon={<Undo {...ICON} />} disabled={!canUndo} onClick={() => useComposer.getState().undo()} />
       <IconButton label={t('composer.addText')} icon={<TextBoxPlus />} disabled={!canAdd} onClick={addTextBox} />
     </div>
-  )
-}
-
-/** Move, turn, resize and remove whatever is selected: the same moves as dragging, one press at a time (WCAG 2.5.7). */
-function SelectionBar() {
-  const { t } = useTranslation()
-  const selection = useComposer((s) => s.selection)
-  const object = selection !== null
-  const state = useComposer.getState
-  const nudge = (dx: number, dy: number) => () => state().nudgeSelection(dx * NUDGE.small, dy * NUDGE.small)
-  return (
-    <div className="grp selbar" role="group" aria-label={t('composer.selection.group')}>
-      <IconButton label={t('move.left')} icon={<ArrowLeft {...ICON} />} disabled={!selection} onClick={nudge(-1, 0)} />
-      <IconButton label={t('move.up')} icon={<ArrowUp {...ICON} />} disabled={!selection} onClick={nudge(0, -1)} />
-      <IconButton label={t('move.down')} icon={<ArrowDown {...ICON} />} disabled={!selection} onClick={nudge(0, 1)} />
-      <IconButton label={t('move.right')} icon={<ArrowRight {...ICON} />} disabled={!selection} onClick={nudge(1, 0)} />
-      <span className="grp__gap" aria-hidden="true" />
-      <IconButton label={t('move.rotateLeft')} icon={<Reload {...ICON} className="flip" />} disabled={!object} onClick={() => state().turnSelection(-TURN)} />
-      <IconButton label={t('move.rotateRight')} icon={<Reload {...ICON} />} disabled={!object} onClick={() => state().turnSelection(TURN)} />
-      <IconButton label={t('composer.selection.smaller')} icon={<Minus {...ICON} />} disabled={!selection} onClick={() => state().scaleSelection(-SCALE_STEP)} />
-      <IconButton label={t('composer.selection.larger')} icon={<Plus {...ICON} />} disabled={!selection} onClick={() => state().scaleSelection(SCALE_STEP)} />
-      <IconButton label={t('composer.selection.remove')} icon={<Trash {...ICON} />} disabled={!object} onClick={() => state().removeSelection()} />
-    </div>
-  )
-}
-
-function Swatches({ catalog, kind }: { catalog: Catalog; kind: 'ink' | 'paper' }) {
-  const { t } = useTranslation()
-  const ink = useComposer((s) => s.ink)
-  const paper = useComposer((s) => s.paper)
-  const swatch = (name: 'ink' | 'paper', key: string, color: string, checked: boolean, choose: () => void) => {
-    const label = t(`${name}s.${key}`, { defaultValue: key })
-    return (
-      <label key={key} className="sw" data-tip={label} style={{ '--c': color } as CSSProperties}>
-        <input type="radio" name={name} value={key} checked={checked} onChange={choose} />
-        <i aria-hidden="true" />
-        <span className="vh">{label}</span>
-      </label>
-    )
-  }
-  return (
-    <fieldset className="grp">
-      <legend className="vh">{t(`composer.${kind}`)}</legend>
-      {kind === 'ink'
-        ? catalog.inks.map((i) => swatch('ink', i.key, i.color, ink === i.key, () => useComposer.getState().setInk(i.key)))
-        : catalog.papers.map((p) => swatch('paper', p.key, p.color, paper === p.key, () => useComposer.getState().setPaper(p.key)))}
-    </fieldset>
   )
 }
 
@@ -281,57 +236,28 @@ function Brushes() {
   )
 }
 
-/** "caveat", "patrick-hand" -> "Caveat", "Patrick Hand": the catalog slug names the family. */
-const fontLabel = (slug: string) => slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
-
-/** The silhouette's polygon (CSS percent) as SVG points on a 100 x 100 box. */
-const outline = (clip: string) => clip.slice(clip.indexOf('(') + 1, -1).replaceAll('%', '').replaceAll(', ', ' ').replaceAll(',', ' ')
-
-function Selects({ catalog }: { catalog: Catalog }) {
+function PaperShapePicker({ catalog }: { catalog: Catalog }) {
   const { t } = useTranslation()
-  const font = useComposer((s) => s.font)
   const paperShape = useComposer((s) => s.paperShape)
   const palette = buildPalette(catalog)
   const paper = useComposer((s) => palette.papers[s.paper] ?? '#ffffff')
   return (
-    <div className="cmp__selects">
-      <Win98Select
-        label={t('composer.font')}
-        value={font}
-        onChange={(slug) => useComposer.getState().setFont(slug)}
-        options={catalog.fonts.map((slug) => ({
-          value: slug,
-          content: (
-            <>
-              <b className="cbx__sample" style={{ fontFamily: fontFor(slug).fontFamily }}>
-                {t('composer.sample')}
-              </b>
-              <small>{fontLabel(slug)}</small>
-            </>
-          ),
-        }))}
-      />
-      <Win98Select
-        label={t('composer.paperShape')}
-        value={paperShape}
-        onChange={(key) => useComposer.getState().setPaperShape(key)}
-        options={catalog.paper_shapes.map((key) => ({
-          value: key,
-          content: (
-            <>
-              <svg className="cbx__shape" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-                {Object.hasOwn(PAPER_SHAPES, key) ? (
-                  <polygon points={outline(PAPER_SHAPES[key].clip)} fill={paper} stroke="#1a1209" strokeWidth="5" strokeLinejoin="round" />
-                ) : (
-                  <rect x="6" y="6" width="88" height="88" fill={paper} stroke="#1a1209" strokeWidth="5" strokeLinejoin="round" />
-                )}
-              </svg>
-              <small>{t(`paperShapes.${key}`, { defaultValue: key })}</small>
-            </>
-          ),
-        }))}
-      />
-    </div>
+    <Win98Select
+      label={t('composer.paperShape')}
+      value={paperShape}
+      onChange={(key) => useComposer.getState().setPaperShape(key)}
+      options={catalog.paper_shapes.map((key) => ({
+        value: key,
+        content: (
+          <>
+            <svg className="cbx__shape" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d={paperShapeOf(key)?.path ?? 'M2 2H22V22H2Z'} fill={paper} stroke="#1a1209" strokeWidth="1.4" strokeLinejoin="round" />
+            </svg>
+            <small>{t(`paperShapes.${key}`, { defaultValue: key })}</small>
+          </>
+        ),
+      }))}
+    />
   )
 }
 

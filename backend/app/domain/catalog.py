@@ -40,20 +40,35 @@ INKS = (
     Swatch("green", "#1f7a3a"),
     Swatch("violet", "#6d28a8"),
     Swatch("orange", "#a4510b"),
+    Swatch("rose", "#e981a6"),
+    Swatch("peach", "#f29a70"),
+    Swatch("honey", "#deac36"),
+    Swatch("sage", "#73b78f"),
+    Swatch("periwinkle", "#769ddd"),
+    Swatch("lavender", "#ac89db"),
 )
 FONTS = ("caveat", "gaegu", "patrick-hand", "reenie-beanie", "shadows-into-light")
 PAPER_SHAPES = tuple(shape.value for shape in PaperShape)
 _assets = json.loads(Path(__file__).with_name("catalog_assets.json").read_text(encoding="utf-8"))
-SHAPE_ICONS: dict[str, str] = {item["key"]: item["icon"] for item in _assets["shapes"]["shapes"]}
-SHAPES = tuple(SHAPE_ICONS)
-STICKER_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = tuple(
+_d2 = json.loads(Path(__file__).with_name("catalog_d2.json").read_text(encoding="utf-8"))
+LEGACY_SHAPE_ICONS: dict[str, str] = {
+    item["key"]: item["icon"] for item in _assets["shapes"]["shapes"]
+}
+LEGACY_STICKER_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = tuple(
     (group["key"], tuple(item["hexcode"] for item in group["stickers"]))
     for group in _assets["stickers"]["groups"]
+)
+SHAPES: tuple[str, ...] = tuple(_d2["shapes"])
+STICKER_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = tuple(
+    (key, tuple(ids)) for key, ids in _d2["sticker_groups"].items()
 )
 STICKERS = tuple(code for _, codes in STICKER_GROUPS for code in codes)
 
 PAPER_KEYS = frozenset(swatch.key for swatch in PAPERS)
 INK_KEYS = frozenset(swatch.key for swatch in INKS)
 FONT_KEYS = frozenset(FONTS)
-SHAPE_KEYS = frozenset(SHAPES)
-STICKER_IDS = frozenset(STICKERS)
+# Older clients and stored notes keep their original identifiers.
+SHAPE_KEYS = frozenset(SHAPES).union(LEGACY_SHAPE_ICONS)
+STICKER_IDS = frozenset(STICKERS).union(
+    sticker for _, ids in LEGACY_STICKER_GROUPS for sticker in ids
+)

@@ -13,11 +13,13 @@ const UUID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 const SLUG = /^[a-z0-9-]{1,64}$/
 let browser
 let active = 0
+let d2Notice
 
 /** Keep the attribution with the PNG, outside the artwork itself. */
-function withStickerAttribution(png) {
+function withAttribution(png, notices) {
+  if (!notices.length) return png
   const type = Buffer.from('iTXt')
-  const data = Buffer.from('Copyright\0\0\0\0\0Stickers: OpenMoji (https://openmoji.org/), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Unmodified artwork.')
+  const data = Buffer.from(`Copyright\0\0\0\0\0${notices.join('\n\n')}`)
   const length = Buffer.alloc(4)
   length.writeUInt32BE(data.length)
   const checksum = Buffer.alloc(4)
@@ -25,8 +27,25 @@ function withStickerAttribution(png) {
   return Buffer.concat([png.subarray(0, -12), length, type, data, checksum, png.subarray(-12)])
 }
 
+function d2License() {
+  d2Notice ??= fetch(new URL('/collage/D2-ICONS-LICENSE.txt', origin), {
+    signal: AbortSignal.timeout(5000),
+  }).then((response) => {
+    if (!response.ok) throw new Error('D2 license notice unavailable')
+    return response.text()
+  }).catch((error) => {
+    d2Notice = undefined
+    throw error
+  })
+  return d2Notice
+}
+
 createServer(async (request, response) => {
   const url = new URL(request.url, 'http://renderer')
+  if (request.method === 'GET' && url.pathname === '/health') {
+    response.writeHead(200).end('ok')
+    return
+  }
   const format = url.searchParams.get('format')
   const slug = url.searchParams.get('slug')
   const at = url.searchParams.get('at')
@@ -80,8 +99,14 @@ createServer(async (request, response) => {
     // The card reports its own readiness after layout, fonts and image decoding.
     await page.locator('[data-share-ready]').waitFor({ timeout: 15000 })
     const screenshot = await page.screenshot({ type: 'png', animations: 'disabled', timeout: 5000 })
-    const includesStickers = await page.locator('.sc-hero img[src^="/stickers/"]').count()
-    const png = includesStickers ? withStickerAttribution(screenshot) : screenshot
+    const notices = []
+    if (await page.locator('.sc-hero img[src^="/stickers/"]:not([src^="/stickers/d2/"])').count()) {
+      notices.push('Stickers: OpenMoji (https://openmoji.org/), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Unmodified artwork.')
+    }
+    if (await page.locator('.sc-hero :is(img[src^="/stickers/d2/"], path[data-shape^="d2-"], [data-paper-shape])').count()) {
+      notices.push(await d2License())
+    }
+    const png = withAttribution(screenshot, notices)
     response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }).end(png)
   } catch (error) {
     console.error('Share render failed:', error.message)
@@ -90,4 +115,4 @@ createServer(async (request, response) => {
     await context?.close().catch(() => {})
     active -= 1
   }
-}).listen(3030)
+}).listen(Number(process.env.PORT || 3030), '::')

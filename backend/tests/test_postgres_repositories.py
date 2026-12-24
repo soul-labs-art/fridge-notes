@@ -32,6 +32,9 @@ def test_paper_shapes() -> None:
         "star",
         "cloud",
         "circle",
+        "rounded",
+        "bubble",
+        "badge",
     }
 
 

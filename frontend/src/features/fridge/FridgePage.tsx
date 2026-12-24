@@ -30,7 +30,8 @@ export function FridgePage() {
   useFridgeRealtime()
   useTimeTravelUrl()
   const memory = useTimeTravel((s) => s.at !== null)
-  const editor = useComposer((s) => s.phase !== 'closed')
+  const phase = useComposer((s) => s.phase)
+  const calendar = useTimeTravel((s) => s.open)
   useEffect(() => {
     if (!useTimeTravel.getState().at && window.matchMedia(desktopQuery).matches) {
       useComposer.getState().open()
@@ -43,24 +44,28 @@ export function FridgePage() {
     useReport.getState().cancel()
   }, [memory])
   return (
-    <div className={`stage${editor ? ' stage--editor' : ''}`}>
+    <div className={`stage stage--${phase}${phase === 'open' ? ' stage--editor' : ''}${calendar ? ' stage--calendar' : ''}`}>
       <a className="skip" href="#fridge">
         {t('skip')}
       </a>
       <div className="stage__bg" aria-hidden="true" />
       <div className="stage__kraft stage__kraft--editor" aria-hidden="true" />
       <div className="stage__kraft stage__kraft--visitors" aria-hidden="true" />
-      <main>
-        <FridgeViewport />
+      <BrandPlate />
+      <main className="stage__main">
+        <div className="stage__door">
+          <FridgeViewport />
+          <PlacementBar />
+          <TimeBanner />
+        </div>
         <VisitorsWindow />
-        <NewNoteTab />
+        <div className="stage__tools">
+          <ZoomControls />
+          <NewNoteTab />
+        </div>
         <Composer />
-        <PlacementBar />
-        <ZoomControls />
         <Minimap />
-        <TimeBanner />
         <DateTimeWindow />
-        <Credits />
         <PinStatus />
         <RateLimitTimer />
         <RealtimeStatus />
@@ -68,8 +73,8 @@ export function FridgePage() {
         <TravelAnnouncement />
       </main>
       <ReportDialog />
-      <BrandPlate />
       <Taskbar />
+      <Credits />
     </div>
   )
 }

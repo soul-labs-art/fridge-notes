@@ -23,7 +23,7 @@ export interface DrawingShape {
 }
 
 export interface Sticker {
-  /** OpenMoji hexcode. */
+  /** Catalog ID, including legacy OpenMoji hexcodes. */
   id: string
   x: number
   y: number
@@ -40,6 +40,7 @@ export interface NoteText {
   color: string
   font: string
   size?: number
+  width?: number
 }
 
 /** Door and in-note positions are normalised 0-1; rotation is in degrees. */
@@ -114,7 +115,7 @@ export interface Catalog {
   fonts: string[]
   paper_shapes: string[]
   shapes: string[]
-  /** OpenMoji hexcodes. */
+  /** Sticker IDs offered in the composer. */
   stickers: string[]
   sticker_groups?: { key: string; stickers: string[] }[]
   limits: {

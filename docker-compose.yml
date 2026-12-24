@@ -47,7 +47,9 @@ services:
       start_period: 5s
 
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      target: dev
     environment:
       VITE_USE_POLLING: "true"
       VITE_API_PROXY: http://api:8000

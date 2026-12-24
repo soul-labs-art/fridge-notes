@@ -6,6 +6,7 @@ import { createQueryClient } from './api/queries'
 import { About } from './components/About'
 import { TooltipLayer } from './components/Tooltip'
 import { FridgePage } from './features/fridge/FridgePage'
+import { PaperClips } from './features/fridge/PaperClips'
 import { ShareCard } from './features/share/ShareCard'
 import { ShareDialog } from './features/share/ShareDialog'
 import i18n from './i18n'
@@ -41,6 +42,7 @@ export default function App() {
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
         <DocumentLanguage />
+        <PaperClips />
         <TooltipLayer />
         {location.pathname === '/about' ? <About /> : target ? (
           <ShareCard

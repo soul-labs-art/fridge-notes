@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 import type { Catalog } from '../../api/types'
 import { useComposer } from '../../store/composer'
 import { toLocal } from '../../ui/scale'
-import { SHAPE_VIEWBOX, shapePath } from '../fridge/drawing'
-import { stickerName } from '../fridge/stickerLabels'
+import { shapeGlyph, shapeLabelKey } from '../fridge/drawing'
+import { stickerName, stickerSource } from '../fridge/stickerLabels'
 import { overCanvas } from './canvas'
 import type { Point } from './draft'
 
@@ -16,17 +16,19 @@ type Item = { kind: 'shape' | 'sticker'; id: string; name: string }
 type Ghost = { item: Item; x: number; y: number }
 
 function Artwork({ item }: { item: Item }) {
-  if (item.kind === 'sticker') return <img src={`/stickers/${item.id}.svg`} alt="" draggable={false} />
+  if (item.kind === 'sticker') return <img src={stickerSource(item.id)} alt="" draggable={false} />
+  const glyph = shapeGlyph(item.id)
+  if (!glyph) return null
   return (
-    <svg viewBox={`0 0 ${SHAPE_VIEWBOX} ${SHAPE_VIEWBOX}`} aria-hidden="true" focusable="false">
-      <path d={shapePath(item.id) ?? ''} fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+    <svg viewBox={`0 0 ${glyph.viewBox} ${glyph.viewBox}`} aria-hidden="true" focusable="false">
+      <path d={glyph.path} fill="none" stroke="currentColor" strokeWidth={glyph.viewBox === 24 ? 2 : 3.4} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
 
 export function ShapeTray({ catalog, close }: { catalog: Catalog; close: () => void }) {
   const { t } = useTranslation()
-  return <Tray items={catalog.shapes.map((id) => ({ kind: 'shape', id, name: t(`shapes.${id}`, { defaultValue: id }) }))} catalog={catalog} close={close} />
+  return <Tray items={catalog.shapes.map((id) => ({ kind: 'shape', id, name: t(`shapes.${shapeLabelKey(id)}`, { defaultValue: id }) }))} catalog={catalog} close={close} />
 }
 
 export function StickerTray({ catalog, close }: { catalog: Catalog; close: () => void }) {

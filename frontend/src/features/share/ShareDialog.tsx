@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Close } from 'pixelarticons/react/Close.js'
 
 import { shareImagePath, shareUrl, type ShareFormat, type ShareTarget, useShare } from './share'
 
@@ -24,8 +25,8 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   const imagePath = shareImagePath(target, format, lang)
   const image = useQuery({
     queryKey: ['share-png', imagePath],
-    queryFn: async () => {
-      const response = await fetch(imagePath, { cache: 'no-store' })
+    queryFn: async ({ signal }) => {
+      const response = await fetch(imagePath, { cache: 'no-store', signal })
       if (!response.ok) throw new Error('share_unavailable')
       return new File([await response.blob()], `fridge-notes-${format}.png`, { type: 'image/png' })
     },
@@ -75,11 +76,7 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   }
 
   const share = async () => {
-    if (!file) return
-    if (!nativeShare) {
-      await copy()
-      return
-    }
+    if (!file || !nativeShare) return
     try {
       await navigator.share({ files: [file], url, title: 'fridge-notes' })
     } catch (error) {
@@ -95,38 +92,38 @@ function ShareOptions({ target }: { target: ShareTarget }) {
       <i className="share-dialog__tape share-dialog__tape--right" aria-hidden="true" />
       <div className="title-bar">
         <h2 id="share-title" className="title-bar-text">{t('share.trigger')}</h2>
-        <button type="button" className="tbb" aria-label={t('share.close')} data-tip={t('share.close')} onClick={close}>×</button>
+        <button type="button" className="tbb" aria-label={t('share.close')} data-tip={t('share.close')} onClick={close}>
+          <Close width={16} height={16} aria-hidden="true" focusable={false} />
+        </button>
       </div>
       <div className="window-body share-dialog__body">
-        <figure className="share-dialog__preview">
+        <div className={`share-dialog__preview share-dialog__preview--${format}`} aria-busy={image.isFetching}>
           {file && <img ref={preview} alt={t('share.preview')} />}
-          <figcaption>{dimensions[format]}</figcaption>
-        </figure>
+          {!file && <p>{image.isError ? t('share.unavailable') : t('share.preparing')}</p>}
+        </div>
         <div className="share-dialog__controls">
-        <strong>{'note' in target ? t('share.noteTitle') : t('share.fridgeTitle')}</strong>
-        <fieldset className="share-dialog__formats">
-          <legend>{t('share.format')}</legend>
-          {formats.map((item) => (
-            <label className="share-dialog__format" key={item}>
-              <input type="radio" name="share-format" checked={format === item} onChange={() => { setFormat(item); setNotice('') }} />
-              <i className={`share-format share-format--${item}`} aria-hidden="true" />
-              <span><b>{t(`share.${item}`)}</b><small aria-hidden="true">{dimensions[item]}</small></span>
-            </label>
-          ))}
-        </fieldset>
-        <label htmlFor="share-link">{t('share.link')}</label>
-        <div className="share-dialog__row">
-          <input id="share-link" ref={linkField} value={url} readOnly />
-          <button type="button" onClick={() => void copy()}>{t('share.copy')}</button>
-        </div>
-        <div className="share-dialog__row">
-          <button type="button" disabled={!file} onClick={() => void share()}>{t('share.send')}</button>
-          <button type="button" disabled={!file} onClick={download}>{t('share.download')}</button>
-          {image.isError && <button type="button" onClick={() => void image.refetch()}>{t('fridge.retry')}</button>}
-        </div>
-        <p role="status" className="share-dialog__status">
-          {notice || (image.isFetching ? t('share.preparing') : image.isError ? t('share.unavailable') : '')}
-        </p>
+          <fieldset className="share-dialog__formats">
+            <legend>{t('share.format')}</legend>
+            {formats.map((item) => (
+              <label className="share-dialog__format" key={item}>
+                <input type="radio" name="share-format" checked={format === item} onChange={() => { setFormat(item); setNotice('') }} />
+                <i className={`share-format share-format--${item}`} aria-hidden="true" />
+                <span><b>{t(`share.${item}`)}</b><small>{dimensions[item]}</small></span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="share-dialog__row share-dialog__link">
+            <input id="share-link" aria-label={t('share.link')} ref={linkField} value={url} readOnly />
+            <button type="button" onClick={() => void copy()}>{t('share.copy')}</button>
+          </div>
+          <div className="share-dialog__row">
+            <button type="button" className="chunk" disabled={!file} onClick={download}>{t('share.download')}</button>
+            {nativeShare && <button type="button" onClick={() => void share()}>{t('share.send')}</button>}
+            {image.isError && <button type="button" onClick={() => void image.refetch()}>{t('fridge.retry')}</button>}
+          </div>
+          <p role="status" className={notice ? 'share-dialog__status' : 'vh'}>
+            {notice || (image.isFetching ? t('share.preparing') : image.isError ? t('share.unavailable') : '')}
+          </p>
         </div>
       </div>
     </dialog>

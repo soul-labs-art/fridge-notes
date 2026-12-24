@@ -395,7 +395,7 @@
   width: 74px;
   height: 22px;
   background: var(--c-tape);
-  clip-path: polygon(0 0, 4% 22%, 0 44%, 4% 66%, 0 88%, 3% 100%, 100% 100%, 96% 78%, 100% 56%, 96% 34%, 100% 12%, 97% 0);
+  clip-path: var(--tape-cut);
   pointer-events: none;
 }
 
