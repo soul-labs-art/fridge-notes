@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { getShareView } from '../../api/client'
 import { useCatalog, useVisitors } from '../../api/queries'
 import type { Note, NotesResponse } from '../../api/types'
-import { BenchIcon } from '../../components/pixelIcons'
+import { BenchIcon, FridgeIcon } from '../../components/pixelIcons'
 import { DoorScraps } from '../fridge/DoorScraps'
 import { FridgeBackdrop } from '../fridge/FridgeBackdrop'
 import { ageLabel } from '../fridge/ageing'
@@ -138,7 +138,7 @@ export function ShareCard({ target, format, slug = 'global', render, preview }: 
             {snapshot.isError || catalog.isError ? t('share.missing') : t('fridge.loading')}
           </p>
         )}
-        <div className="sc-info">
+        <div className={`sc-info${showLink ? ' sc-info--link' : ''}`}>
           <div className="sc-win">
             <div className="sc-tb">{note ? t('share.noteFile') : t('share.fridgeFile')}</div>
             <ul className="sc-st">
@@ -168,7 +168,12 @@ export function ShareCard({ target, format, slug = 'global', render, preview }: 
           {(only || showLink) && (
             <div className="sc-foot">
               {only && <Silhouette note={only} color={paperHex(palette, only.paper)} />}
-              {showLink && <a className="sc-url" href="/">{t('share.openFridge')}</a>}
+              {showLink && (
+                <a className="sc-url" href="/">
+                  <FridgeIcon className="sc-url__icon" />
+                  <span>{t('share.openFridge')}</span>
+                </a>
+              )}
             </div>
           )}
         </div>

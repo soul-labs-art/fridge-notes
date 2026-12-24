@@ -381,15 +381,37 @@
   max-width: 25cqw;
 }
 
+.sc-info--link {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 34cqw);
+  align-items: end;
+}
+
+.sc-info--link .sc-foot {
+  width: 100%;
+  max-width: none;
+}
+
 .sc-url {
-  max-width: 100%;
-  padding: .3em .6em;
-  background: #f5f1e8;
-  box-shadow: 0 .2cqw .4cqw rgba(0,0,0,.4);
-  font: 700 var(--us)/1.2 "Courier New",Courier,monospace;
-  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  width: 100%;
+  min-height: 44px;
+  padding: .65em .7em;
+  color: #17170e;
+  background: #ffefa7;
+  box-shadow: inset -2px -2px #746947, inset 2px 2px #fffdf2, 0 .3cqw .5cqw rgb(0 0 0 / 40%);
+  font: 700 clamp(12px, 3.2cqw, 22px)/1.15 var(--font-w98);
+  text-align: center;
+  text-decoration: none;
   transform: rotate(.6deg);
 }
+
+.sc-url:hover { background: #fff6c8; }
+.sc-url:active { box-shadow: inset 2px 2px #746947, inset -2px -2px #fffdf2; }
+.sc-url:focus-visible { outline: 3px solid #172dc7; outline-offset: 2px; }
+.sc-url__icon { flex: none; width: 1.3em; height: 1.8em; }
 
 .sc-sil {
   width: 7cqw;
