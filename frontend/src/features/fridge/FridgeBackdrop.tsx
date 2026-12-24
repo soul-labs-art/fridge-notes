@@ -6,7 +6,7 @@ export function FridgeBackdrop() {
       <div className="fridge" aria-hidden="true">
         <div className="fridge__body">
           <div className="fridge__cut">
-            <div className="fridge__top" />
+            <div className="fridge__top"><i /></div>
             <div className="fridge__bottom"><i /></div>
             <i className="fridge__handle" />
           </div>

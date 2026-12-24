@@ -8,7 +8,22 @@ import { parseMessage } from './messages'
 import { applyNoteEvent, clearLeaving } from './notes'
 import { FridgeSocket } from './socket'
 
-const socketUrl = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/fridges/global`
+function socketUrl() {
+  const url = new URL('/ws/fridges/global', location.href)
+  url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+  // Use a fresh anonymous ID each day, shared by tabs and reloads of this browser.
+  try {
+    const key = 'fridge-visit'
+    const day = new Date().toISOString().slice(0, 10)
+    const saved = localStorage.getItem(key)
+    if (!saved?.startsWith(day + ':')) localStorage.setItem(key, day + ':' + crypto.randomUUID())
+    const id = localStorage.getItem(key)?.slice(day.length + 1)
+    if (id) url.searchParams.set('visitor', id)
+  } catch {
+    // Storage or secure random IDs can be unavailable in private browsing.
+  }
+  return url.href
+}
 
 /**
  * Keeps the page in the fridge: connects, comes back after a drop and reads the notes again when it does (events may

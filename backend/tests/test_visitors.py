@@ -89,6 +89,18 @@ def test_the_same_visitor_connecting_many_times_counts_once_a_day(
     assert total(a, fridge.slug) == total(b, fridge.slug) == 1
 
 
+def test_two_browsers_on_one_network_count_once_each(workers: Workers, new_fridge: NewFridge) -> None:
+    fridge = new_fridge()
+    client = workers()
+    first = "9de5d886-8017-472a-b9b6-012eb8483c30"
+    second = "48cb20b6-b6e3-47d0-beb3-11258d6412b3"
+    for browser, ip, expected in ((first, IP_1, 1), (second, IP_1, 2), (first, IP_2, 2)):
+        with connect(client, f"{fridge.slug}?visitor={browser}", **from_ip(ip)) as socket:
+            socket.joined()
+            assert socket.recv_type("visitors")["count"] == expected
+    assert total(client, fridge.slug) == 2
+
+
 def test_another_visitor_counts_again_and_each_greeting_shows_the_total_so_far(
     workers: Workers, new_fridge: NewFridge
 ) -> None:

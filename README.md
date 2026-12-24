@@ -188,8 +188,9 @@ an upper bound on a note's lifetime, old instants must read every note created b
 The counter displays **lifetime visits per fridge**, with no cookies. A client contributes at most
 one visit to the total per UTC day. A visit is a WebSocket
 connect to `/ws/fridges/{slug}` (the page always opens one); a refused handshake or an unknown fridge counts
-nothing. The visitor is the same HMAC client hash as everywhere else (see Moderation: the raw IP is never stored),
-so the count follows `TRUSTED_PROXY_HOPS`.
+nothing. The browser sends an anonymous daily UUID in the `visitor` query parameter. The API stores only
+its HMAC for visit deduplication, falling back to the client IP for older clients or unavailable storage.
+Moderation and rate limits still use the trusted client IP.
 
 Two tables (migration `0004`): `fridge_visits (fridge_id, day, visitor_hash)` with the hash of each visitor of
 the day, and `fridge_visitor_totals (fridge_id, day, count)`. In one transaction a connect inserts its visit row

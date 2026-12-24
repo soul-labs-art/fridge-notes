@@ -227,6 +227,25 @@
   background: #e9e4d8 url(/collage/fridge.jpg) -93px -74.2px / 1166.7px 1014.5px no-repeat;
 }
 
+/* Reuse the plain enamel below the magnets. Leave the original rim and handle visible. */
+.fridge__top > i {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(110px 110px, 900px 110px, 900px 100%, 110px 100%, 110px 735px,
+    215px 718px, 215px 604px, 110px 596px);
+  mask-image: linear-gradient(transparent 110px, black 132px);
+}
+
+.fridge__top > i::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  height: 25px;
+  background: url(/collage/fridge.jpg) -93px -980px / 1166.7px 1014.5px no-repeat;
+  transform-origin: 0 0;
+  transform: scaleY(35);
+}
+
 /* The photo ends at the fridge's freezer line: its last pixel row is stretched to make the tall door. */
 .fridge__bottom {
   position: absolute;
@@ -243,10 +262,10 @@
   left: 0;
   top: 0;
   width: 990px;
-  height: 33.7px;
-  background: url(/collage/fridge.jpg) -93px -952.4px / 1166.7px 1014.5px no-repeat;
+  height: 25px;
+  background: url(/collage/fridge.jpg) -93px -980px / 1166.7px 1014.5px no-repeat;
   transform-origin: 0 0;
-  transform: scaleY(16.6);
+  transform: scaleY(22.4);
 }
 
 .fridge__handle {

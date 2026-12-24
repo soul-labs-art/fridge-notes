@@ -203,7 +203,7 @@ function ShareScene({ view, note, palette, onLaidOut }: { view: NotesResponse; n
   const [scale, setScale] = useState(0)
   const [openedAt] = useState(Date.now)
   // Paper, caption and decoration must fit even at the maximum rotation.
-  const rotation = Math.abs((view.notes[0]?.rotation ?? 0) - 2) * Math.PI / 180
+  const rotation = Math.abs(view.notes[0]?.rotation ?? 0) * Math.PI / 180
   const paperHeight = CANVAS.h + 40
   const size = note ? {
     w: Math.cos(rotation) * CANVAS.w + Math.sin(rotation) * paperHeight + 36,
@@ -235,17 +235,18 @@ function ShareScene({ view, note, palette, onLaidOut }: { view: NotesResponse; n
       <div
         className={`${note ? 'share-card__paper' : 'world'}${memory ? ' share-card__memory' : ''}`}
         style={{
-          width: size.w,
-          height: size.h,
-          // A single note is stuck on a little askew, as on the canvas.
-          transform: `translate(-50%, -50%) scale(${scale})${note ? ' rotate(-2deg)' : ''}`,
-          '--sc': note ? 1 : NOTE_SCALE,
+          // Lay out the paper at door size, then enlarge the entire composition together.
+          width: note ? size.w * NOTE_SCALE : size.w,
+          height: note ? size.h * NOTE_SCALE : size.h,
+          transform: `translate(-50%, -50%) scale(${note ? scale / NOTE_SCALE : scale})`,
+          '--sc': NOTE_SCALE,
+          '--shaped-layer': view.notes.length,
         } as CSSProperties}
       >
         {note ? (
           view.notes.map((item) => (
             <NoteView key={item.id} note={{ ...item, x: 0.5, y: 0.5 }} rank={0}
-              now={Date.parse(item.created_at)} palette={palette} staticNote />
+              now={now} palette={palette} staticNote />
           ))
         ) : (
           <>

@@ -14,4 +14,4 @@ Download sources:
 - `kitchen.jpg`: https://images.pexels.com/photos/35996718/pexels-photo-35996718.jpeg?auto=compress&w=1600
 - `kraft.jpg`: https://images.pexels.com/photos/20490986/pexels-photo-20490986.jpeg?auto=compress&w=1200
 
-Handling in the app: the fridge photo is cut out along its outline; the magnets showing people (a child, a couple), the "FAMOUS" word cut-out and the "Elektrosvit" brand logo are covered with kraft scraps and washi tape (`frontend/src/features/fridge/DoorScraps.tsx`) so no face of a stranger and no brand logo is visible. Attribution is not required by CC0 or the Pexels License but is recorded here for traceability. Copied unchanged from `design/fridge-notes/assets/`.
+Handling in the app: the fridge photo is cut out along its outline. The door uses the plain enamel from the bottom of the photograph to cover the original magnets and lettering, with kraft scraps and washi tape layered on top. Attribution is not required by CC0 or the Pexels License but is recorded here for traceability. Copied unchanged from `design/fridge-notes/assets/`.

@@ -10,7 +10,7 @@ from app.domain.ports import ClientIdentity, Clock, UnitOfWorkFactory
 @dataclass(frozen=True)
 class CountVisitCommand:
     fridge_id: UUID
-    client_ip: str = field(repr=False)
+    visitor_key: str = field(repr=False)
 
 
 class CountVisit:
@@ -24,7 +24,7 @@ class CountVisit:
         self._clock = clock
 
     async def execute(self, command: CountVisitCommand) -> DayVisitors:
-        visitor_hash = self._identity.hash(command.client_ip)
+        visitor_hash = self._identity.hash(command.visitor_key)
         at = self._clock().astimezone(UTC)
         async with self._uow_factory() as uow:
             outcome = await uow.visitors.record(command.fridge_id, at, visitor_hash)

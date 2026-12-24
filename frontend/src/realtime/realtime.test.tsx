@@ -29,7 +29,9 @@ describe('connection', () => {
     render(<App />)
 
     await waitFor(() => expect(MockSocket.instances).toHaveLength(1))
-    expect(MockSocket.instances[0].url).toMatch(/^ws:\/\/localhost(:\d+)?\/ws\/fridges\/global$/)
+    const url = new URL(MockSocket.instances[0].url)
+    expect(url.pathname).toBe('/ws/fridges/global')
+    expect(url.searchParams.get('visitor')).toMatch(/^[a-f0-9-]{36}$/)
   })
 
   it.each([1006, 1011, 1012, 1013, 4400])('reconnects after close code %s and reads the notes again', async (code) => {

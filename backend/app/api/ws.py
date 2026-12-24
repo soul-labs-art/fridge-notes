@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from typing import Annotated
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, WebSocket
 from pydantic import ValidationError
@@ -76,7 +77,15 @@ async def fridge_socket(
         # Accepted first so that a browser can read the code (a refused handshake hides it).
         await websocket.close(CLOSE_FRIDGE_NOT_FOUND)
         return
-    visitors = await count_visit.execute(CountVisitCommand(summary.fridge.id, client_ip))
+    # A browser ID is for visit statistics only. Abuse controls still use the trusted IP.
+    visitor = client_ip
+    try:
+        browser_id = UUID(websocket.query_params.get("visitor", ""))
+        if browser_id.version == 4:
+            visitor = f"browser:{browser_id}"
+    except ValueError:
+        pass
+    visitors = await count_visit.execute(CountVisitCommand(summary.fridge.id, visitor))
     connection = await hub.join(summary.fridge.id, websocket, visitors)
     try:
         await _serve(websocket, connection, hub)

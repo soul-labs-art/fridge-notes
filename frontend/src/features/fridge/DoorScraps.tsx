@@ -23,17 +23,7 @@ const DECOR: { stitch: ReactNode; tapes: Tape[] }[] = [
     ],
   },
   {
-    stitch: (
-      <svg viewBox="0 0 160 165" width="160" height="165">
-        <path
-          d="M80 34l12 30 32 3-25 21 8 32-27-18-27 18 8-32-25-21 32-3z"
-          fill="#f4d03f"
-          stroke="#3b2a14"
-          strokeWidth="3"
-          strokeLinejoin="round"
-        />
-      </svg>
-    ),
+    stitch: null,
     tapes: [{ style: { left: 30, top: -12 }, rotate: -4 }],
   },
   {
@@ -57,7 +47,7 @@ const DECOR: { stitch: ReactNode; tapes: Tape[] }[] = [
   },
 ]
 
-/** Scraps of kraft paper and washi tape stuck over the photo's magnets with strangers' faces and brand logos. */
+/** The same kraft scraps and washi tape appear on the door and in shared cards. */
 export function DoorScraps() {
   return (
     <div aria-hidden="true">
