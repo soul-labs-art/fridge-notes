@@ -58,12 +58,12 @@ export function isFit(view: View, viewport: Viewport): boolean {
   return Math.abs(view.zoom - fitZoom(viewport)) < 0.001
 }
 
-/** Zooms keeping the world point under (cx, cy) in place. Never below the fit zoom. */
-export function zoomAt(view: View, viewport: Viewport, nextZoom: number, cx: number, cy: number): View {
+/** Carries the world point under (cx, cy) with the gesture's centre. Never below the fit zoom. */
+export function zoomAt(view: View, viewport: Viewport, nextZoom: number, cx: number, cy: number, offset = { x: 0, y: 0 }): View {
   const zoom = clamp(nextZoom, fitZoom(viewport), MAX_ZOOM)
   const wx = (cx - view.tx) / view.zoom
   const wy = (cy - view.ty) / view.zoom
-  return clampView({ zoom, tx: cx - wx * zoom, ty: cy - wy * zoom }, viewport)
+  return clampView({ zoom, tx: cx + offset.x - wx * zoom, ty: cy + offset.y - wy * zoom }, viewport)
 }
 
 export function panBy(view: View, viewport: Viewport, dx: number, dy: number): View {

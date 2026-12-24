@@ -147,6 +147,10 @@
   cursor: grabbing;
 }
 
+.fv--panning .world {
+  will-change: transform;
+}
+
 .fv--memory .world {
   filter: sepia(0.62) saturate(0.78) contrast(0.94) brightness(0.97);
 }

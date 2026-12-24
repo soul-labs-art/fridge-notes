@@ -19,7 +19,7 @@ interface FridgeViewState extends View {
   attach: (viewport: Viewport) => void
   /** Follows a resized viewport: keeps the whole-fridge view, or the centre of what was shown. */
   resize: (viewport: Viewport) => void
-  zoomBy: (factor: number, cx?: number, cy?: number) => void
+  zoomBy: (factor: number, cx?: number, cy?: number, offset?: { x: number; y: number }) => void
   pan: (dx: number, dy: number) => void
   fit: () => void
   /** Pans so the world point (x, y) is at the centre of the viewport (the minimap's click and drag). */
@@ -43,9 +43,9 @@ export const useFridgeView = create<FridgeViewState>((set, get) => ({
     const nextZoom = Math.max(zoom, fitZoom(viewport))
     set({ viewport, ...clampView({ zoom: nextZoom, tx: viewport.w / 2 - centreX * nextZoom, ty }, viewport) })
   },
-  zoomBy: (factor, cx, cy) => {
+  zoomBy: (factor, cx, cy, offset) => {
     const { viewport, zoom, tx, ty } = get()
-    set(zoomAt({ zoom, tx, ty }, viewport, zoom * factor, cx ?? viewport.w / 2, cy ?? viewport.h / 2))
+    set(zoomAt({ zoom, tx, ty }, viewport, zoom * factor, cx ?? viewport.w / 2, cy ?? viewport.h / 2, offset))
   },
   pan: (dx, dy) => {
     const { viewport, zoom, tx, ty } = get()

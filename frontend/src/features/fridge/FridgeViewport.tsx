@@ -43,10 +43,13 @@ interface Gesture {
   pointers: Map<number, Point>
   last: Point
   moved: boolean
-  pinch?: { distance: number; zoom: number }
+  frame?: number
+  pinchDistance?: number
+  cursor?: Point
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
 /** The whole fridge: photo, door and notes inside a world you can zoom and pan (S16, S19). */
 export function FridgeViewport() {
@@ -62,10 +65,26 @@ export function FridgeViewport() {
   const placing = useComposer((s) => s.phase === 'placing')
   const now = at ? Date.parse(at) : liveNow
   const ref = useRef<HTMLDivElement>(null)
+  const world = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture>({ pointers: new Map(), last: { x: 0, y: 0 }, moved: false })
-  const zoom = useFridgeView((s) => s.zoom)
-  const tx = useFridgeView((s) => s.tx)
-  const ty = useFridgeView((s) => s.ty)
+
+  useLayoutEffect(() => {
+    const viewport = ref.current
+    const scene = world.current
+    if (!viewport || !scene) return
+    // Move one layer without rerendering the fridge, its notes or the live cursors.
+    const paint = ({ zoom, tx, ty }: ReturnType<typeof useFridgeView.getState>, previous?: ReturnType<typeof useFridgeView.getState>) => {
+      if (!previous || zoom !== previous.zoom || tx !== previous.tx || ty !== previous.ty) {
+        scene.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`
+      }
+      if (!previous || zoom !== previous.zoom) {
+        viewport.style.setProperty('--hs', hoverScale(zoom).toFixed(2))
+        viewport.style.setProperty('--inv', (1 / zoom).toFixed(3))
+      }
+    }
+    paint(useFridgeView.getState())
+    return useFridgeView.subscribe(paint)
+  }, [])
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -127,9 +146,9 @@ export function FridgeViewport() {
   // Where the pointer is on the fridge door, 0-1, for the other visitors' ghost cursors. Off the door: nothing.
   const cursor = useMemo(() => createCursorSender((x, y) => void sendCursor(x, y)), [])
   useEffect(() => () => cursor.stop(), [cursor])
-  const trackCursor = (event: PointerEvent<HTMLDivElement>) => {
+  const trackCursor = (point: Point, box: { left: number; top: number }) => {
     if (past) return
-    const { x, y } = pointerToDoor(useFridgeView.getState(), event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY)
+    const { x, y } = pointerToDoor(useFridgeView.getState(), box, point.x, point.y)
     if (x >= 0 && x <= 1 && y >= 0 && y <= 1) cursor.move(Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000)
     else cursor.stop()
   }
@@ -165,48 +184,81 @@ export function FridgeViewport() {
     }
   }
 
+  const flushGesture = (element: HTMLDivElement) => {
+    const g = gesture.current
+    if (g.frame === undefined) return
+    cancelAnimationFrame(g.frame)
+    g.frame = undefined
+    const [a, b] = g.pointers.values()
+    if (!a) return
+    const view = useFridgeView.getState()
+    const box = b || (!past && g.cursor) ? element.getBoundingClientRect() : undefined
+    if (b && box) {
+      const center = midpoint(a, b)
+      const gap = Math.max(1, distance(a, b))
+      view.zoomBy(gap / (g.pinchDistance ?? gap), toLocal(g.last.x - box.left), toLocal(g.last.y - box.top), {
+        x: toLocal(center.x - g.last.x),
+        y: toLocal(center.y - g.last.y),
+      })
+      g.pinchDistance = gap
+      g.last = center
+    } else if (g.moved || distance(a, g.last) >= 4) {
+      g.moved = true
+      element.classList.add('fv--panning')
+      view.pan(toLocal(a.x - g.last.x), toLocal(a.y - g.last.y))
+      g.last = a
+    }
+    if (box && g.cursor) trackCursor(g.cursor, box)
+  }
+
+  useEffect(() => {
+    const active = gesture.current
+    return () => {
+      if (active.frame !== undefined) cancelAnimationFrame(active.frame)
+    }
+  }, [])
+
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button > 0 || (event.target instanceof Element && event.target.closest('button, a'))) return
     const g = gesture.current
-    g.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    g.last = { x: event.clientX, y: event.clientY }
-    g.moved = false
-    if (g.pointers.size === 2) {
-      const [a, b] = [...g.pointers.values()]
-      g.pinch = { distance: distance(a, b), zoom: useFridgeView.getState().zoom }
-    }
+    if (g.pointers.size >= 2) return
+    flushGesture(event.currentTarget)
+    const point = { x: event.clientX, y: event.clientY }
+    g.pointers.set(event.pointerId, point)
+    const [a, b] = g.pointers.values()
+    g.moved = Boolean(b)
+    if (b) {
+      g.last = midpoint(a, b)
+      g.pinchDistance = Math.max(1, distance(a, b))
+      event.currentTarget.classList.add('fv--panning')
+    } else g.last = point
     capture(event.currentTarget, event.pointerId)
   }
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    trackCursor(event)
     const g = gesture.current
-    if (!g.pointers.has(event.pointerId)) return
-    g.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    const view = useFridgeView.getState()
-    if (g.pointers.size >= 2 && g.pinch) {
-      const [a, b] = [...g.pointers.values()]
-      const box = event.currentTarget.getBoundingClientRect()
-      const target = (g.pinch.zoom * distance(a, b)) / g.pinch.distance
-      view.zoomBy(target / view.zoom, toLocal((a.x + b.x) / 2 - box.left), toLocal((a.y + b.y) / 2 - box.top))
-      g.moved = true
+    const element = event.currentTarget
+    const point = { x: event.clientX, y: event.clientY }
+    if (!g.pointers.has(event.pointerId)) {
+      if (!past && !g.pointers.size) trackCursor(point, element.getBoundingClientRect())
       return
     }
-    if (!g.moved && Math.hypot(event.clientX - g.last.x, event.clientY - g.last.y) < 4) return
-    g.moved = true
-    ref.current?.classList.add('fv--panning')
-    view.pan(toLocal(event.clientX - g.last.x), toLocal(event.clientY - g.last.y))
-    g.last = { x: event.clientX, y: event.clientY }
+    g.pointers.set(event.pointerId, point)
+    g.cursor = point
+    g.frame ??= requestAnimationFrame(() => flushGesture(element))
   }
 
   const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
     const g = gesture.current
-    const wasPanning = g.pointers.delete(event.pointerId)
-    g.pinch = undefined
-    const [rest] = [...g.pointers.values()]
+    if (!g.pointers.has(event.pointerId)) return
+    flushGesture(event.currentTarget)
+    g.pointers.delete(event.pointerId)
+    g.pinchDistance = undefined
+    g.cursor = undefined
+    const [rest] = g.pointers.values()
     if (rest) g.last = rest
     else ref.current?.classList.remove('fv--panning')
-    if (!wasPanning || rest || g.moved || event.type !== 'pointerup') return
+    if (rest || g.moved || event.type !== 'pointerup') return
     const draft = useComposer.getState()
     if (draft.phase !== 'placing' || draft.submitting) return
     const { x, y } = pointerToDoor(useFridgeView.getState(), event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY)
@@ -215,15 +267,11 @@ export function FridgeViewport() {
     event.currentTarget.querySelector<HTMLElement>('.placement')?.focus({ preventScroll: true })
   }
 
-  // --inv keeps things that must stay readable (ghost cursors) at their screen size whatever the zoom.
-  const style: Vars = { '--hs': hoverScale(zoom).toFixed(2), '--inv': (1 / zoom).toFixed(3) }
-
   return (
     <div
       ref={ref}
       id="fridge"
       className={`fv${past ? ' fv--memory' : ''}${placing ? ' fv--placing' : ''}`}
-      style={style}
       tabIndex={0}
       role="region"
       aria-label={t('fridge.region')}
@@ -232,6 +280,7 @@ export function FridgeViewport() {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
+      onLostPointerCapture={onPointerEnd}
       onPointerLeave={() => cursor.stop()}
       onScroll={(event) => {
         // Focusing an off-screen note makes the browser scroll this clipped box; the store pans instead.
@@ -240,11 +289,9 @@ export function FridgeViewport() {
       }}
     >
       <div
+        ref={world}
         className="world"
         data-world
-        style={{
-          transform: `translate(${Math.round(tx * 100) / 100}px, ${Math.round(ty * 100) / 100}px) scale(${zoom.toFixed(4)})`,
-        }}
       >
         <FridgeBackdrop />
         <section

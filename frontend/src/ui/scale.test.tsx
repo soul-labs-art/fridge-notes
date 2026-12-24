@@ -181,6 +181,7 @@ describe('pointer math under the 90 % scale', () => {
 
     fireEvent.pointerDown(region(), { pointerId: 1, button: 0, clientX: 500, clientY: 400 })
     fireEvent.pointerMove(region(), { pointerId: 1, clientX: 450, clientY: 400 })
+    fireEvent.pointerUp(region(), { pointerId: 1, clientX: 450, clientY: 400 })
 
     // 50 screen px are 55.6 page px.
     expect(useFridgeView.getState().tx - before).toBeCloseTo(-50 / UI_SCALE, 5)
