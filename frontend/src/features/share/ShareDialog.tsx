@@ -54,6 +54,7 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     gcTime: 0,
   })
   const file = image.isSuccess && !image.isFetching ? image.data : null
+  const storyImage = nativeShare && format === 'story' && file ? { files: [file] } : null
 
   useEffect(() => {
     frame.current?.showModal()
@@ -87,9 +88,8 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     window.setTimeout(() => URL.revokeObjectURL(source), 1000)
   }
 
-  const share = async () => {
+  const share = async (data: ShareData) => {
     setNotice('')
-    const data = { text: message, url }
     if (navigator.canShare?.(data) === false) {
       setNotice(t('share.nativeUnavailable'))
       return
@@ -137,7 +137,10 @@ function ShareOptions({ target }: { target: ShareTarget }) {
           <div className="share-dialog__row">
             {nativeShare && (
               <button type="button" className="chunk"
-                onClick={() => void share()}>{t('share.send')}</button>
+                onClick={() => void share({ text: message, url })}>{t('share.send')}</button>
+            )}
+            {storyImage && navigator.canShare?.(storyImage) && (
+              <button type="button" onClick={() => void share(storyImage)}>{t('share.sendImage')}</button>
             )}
             <button type="button" disabled={image.isFetching} onClick={() => void download()}>{t('share.download')}</button>
           </div>

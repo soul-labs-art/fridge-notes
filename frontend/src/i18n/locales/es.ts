@@ -52,6 +52,7 @@ const es = {
     copyManually: 'Enlace seleccionado. Cópialo para compartirlo.',
     download: 'Descargar',
     send: 'Compartir',
+    sendImage: 'Compartir imagen',
     preparing: 'Preparando la imagen…',
     unavailable: 'La imagen no está disponible. Puedes copiar el enlace.',
     nativeUnavailable: 'No se pudo abrir el menú para compartir.',
