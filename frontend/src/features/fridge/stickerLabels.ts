@@ -10,6 +10,6 @@ export function stickerName(id: string, language: string): string | undefined {
 }
 
 export function stickerSource(id: string): string | undefined {
-  if (Object.hasOwn(d2StickerNames, id)) return `/stickers/d2/${id.slice(3)}.svg`
+  if (/^d2-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return `/stickers/d2/${id.slice(3)}.svg`
   if (isHexcode(id)) return `/stickers/${id}.svg`
 }
