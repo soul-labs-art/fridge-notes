@@ -276,21 +276,50 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   await expect(page.getByRole('button', { name: 'Share this moment' })).toBeFocused()
 })
 
-test('shares the selected PNG as a photo with the native device picker', async ({ page, request }) => {
+test('shares the selected PNG with the native picker on a touch device', async ({ browser, request, baseURL }) => {
+  const { at } = await (await request.get('/api/fridges/global/share/instant')).json()
+  const page = await browser.newPage({ baseURL, hasTouch: true, isMobile: true, locale: 'en-US', viewport: { width: 390, height: 667 } })
+  try {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { value: (data: ShareData) => Boolean(data.files?.length) })
+      Object.defineProperty(navigator, 'share', { value: async (data: ShareData) => {
+        const file = data.files?.[0]
+        document.body.dataset.sharedFile = `${file?.name}:${file?.type}:${Boolean(file?.size)}:${Boolean(data.url)}`
+      } })
+    })
+    await page.goto(`/?at=${encodeURIComponent(at)}`)
+    await page.getByRole('button', { name: 'Share this moment' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByText('Square 1:1').click()
+    await dialog.getByRole('button', { name: 'Share', exact: true }).click({ timeout: 20_000 })
+    await expect(page.locator('body')).toHaveAttribute('data-shared-file', 'fridge-notes-square.png:image/png:true:false')
+  } finally {
+    await page.close()
+  }
+})
+
+test('desktop share stays in the page and can close while native sharing is pending', async ({ page, request }) => {
   const { at } = await (await request.get('/api/fridges/global/share/instant')).json()
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'canShare', { value: (data: ShareData) => Boolean(data.files?.length) })
-    Object.defineProperty(navigator, 'share', { value: async (data: ShareData) => {
-      const file = data.files?.[0]
-      document.body.dataset.sharedFile = `${file?.name}:${file?.type}:${Boolean(file?.size)}:${Boolean(data.url)}`
+    Object.defineProperty(navigator, 'share', { value: () => {
+      document.body.dataset.nativeShareStarted = 'true'
+      return new Promise<void>(() => {})
     } })
+    Object.defineProperty(navigator, 'canShare', { value: () => true })
   })
   await page.goto(`/?at=${encodeURIComponent(at)}`)
-  await page.getByRole('button', { name: 'Share this moment' }).click()
+  const trigger = page.getByRole('button', { name: 'Share this moment' })
+  await trigger.click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByText('Square 1:1').click()
-  await dialog.getByRole('button', { name: 'Share', exact: true }).click({ timeout: 20_000 })
-  await expect(page.locator('body')).toHaveAttribute('data-shared-file', 'fridge-notes-square.png:image/png:true:false')
+  await dialog.getByRole('button', { name: 'Share', exact: true }).click()
+  await expect(dialog.getByRole('link', { name: 'Send link via WhatsApp' })).toBeVisible()
+  await expect(page.locator('body')).not.toHaveAttribute('data-native-share-started', 'true')
+  await dialog.getByRole('button', { name: 'More apps', exact: true }).click({ timeout: 20_000 })
+  await expect(page.locator('body')).toHaveAttribute('data-native-share-started', 'true')
+  await expect(dialog.getByRole('button', { name: 'Share', exact: true })).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
 })
 
 test('pins Icons D2 artwork and includes its license in the download', async ({ page, context, request }) => {

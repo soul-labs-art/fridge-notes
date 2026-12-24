@@ -55,6 +55,7 @@ const es = {
     preparing: 'Preparando la imagen…',
     unavailable: 'La imagen no está disponible. Puedes copiar el enlace.',
     whatsapp: 'Enviar enlace por WhatsApp',
+    moreApps: 'Más aplicaciones',
     instagramFallback: 'Para Historias de Instagram, descarga la imagen y ábrela desde Instagram.',
     storyLink: 'Añadir enlace a Instagram Stories',
     storyLinkHelp: 'Pulsa «Copiar enlace». En tu historia, abre Stickers → Enlace y pega la dirección.',
