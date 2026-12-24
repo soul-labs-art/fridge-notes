@@ -149,7 +149,7 @@ limits; downgrading it drops the stored reports.
 
 **Fridge slugs.** A slug is `[a-z0-9-]{1,64}`. Any other value (a NUL, uppercase, spaces, non-ASCII, over 64 characters) names no fridge: every HTTP route answers `404 fridge_not_found` and the WebSocket closes with `4404`, without asking the database.
 
-**Proxy headers.** Both Dockerfile `CMD`s start uvicorn with `--no-proxy-headers`, so uvicorn never rewrites the
+**Proxy headers.** Both container entry points disable uvicorn proxy headers, so uvicorn never rewrites the
 client address from `X-Forwarded-For`: only the app's `TRUSTED_PROXY_HOPS` logic decides client identity.
 
 **Text filter nicknames.** "Kike" is a common Spanish nickname and is not in the word list.
@@ -288,7 +288,7 @@ per socket without telling the client.
 | `4403` | `Origin` not allowed. Sent before the handshake completes, so a real server answers HTTP 403. |
 | `4404` | Unknown fridge (the socket is accepted first so that browsers can read the code). |
 | `1003` | Binary frame. |
-| `1009` | Frame over 1 KiB. uvicorn buffers a whole message before the app sees it, so both Dockerfile `CMD`s (dev and prod) start it with `--ws-max-size 1024` to cut oversize frames before they are buffered. |
+| `1009` | Frame over 1 KiB. Both entry points set uvicorn's WebSocket limit to 1024 bytes so oversize frames are rejected before buffering. |
 | `1012` | This worker lost its database listener. Events may have been missed: reconnect and reload the fridge (`GET …/notes`). |
 | `1013` | The client reads slower than events arrive (256 queued messages); reconnect and reload. |
 
