@@ -39,7 +39,17 @@ function hash(id: string): number {
 function NoteText({ text, palette, fit, right }: { text: NoteTextBox; palette: Palette; fit: number; right: number }) {
   const box = useRef<HTMLParagraphElement>(null)
   useLayoutEffect(() => {
-    if (fit && box.current) fitCanvasText(box.current, fontFor(text.font, text.size).fontSize, fit, 9)
+    const el = box.current
+    if (!fit || !el) return
+    const { fontSize, fontFamily } = fontFor(text.font, text.size)
+    const refit = () => fitCanvasText(el, fontSize, fit, 9)
+    refit()
+    // A cold render may lay out with a fallback font that wraps at different widths.
+    let current = true
+    void document.fonts?.load(`${fontSize}px ${fontFamily}`, text.body).then(() => {
+      if (current) refit()
+    }).catch(() => undefined)
+    return () => { current = false }
   }, [fit, text])
   return (
     <p

@@ -66,6 +66,8 @@ function useReady(root: React.RefObject<HTMLElement | null>, enabled: boolean, n
       })
       await Promise.all([...css, ...[...card.querySelectorAll('img')].map(decoded)])
       await fonts?.ready
+      // Let the text boxes refit with their loaded fonts before taking the screenshot.
+      await nextFrame()
       if (!cancelled) setReady(true)
     })()
     return () => {

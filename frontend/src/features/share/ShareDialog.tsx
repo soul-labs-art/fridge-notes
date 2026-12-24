@@ -14,6 +14,19 @@ export function ShareDialog() {
   return target ? <ShareOptions key={shareUrl(target)} target={target} /> : null
 }
 
+function ExportPreview({ file, label }: { file: File; label: string }) {
+  const image = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    const element = image.current
+    if (!element) return
+    const source = URL.createObjectURL(file)
+    element.src = source
+    return () => URL.revokeObjectURL(source)
+  }, [file])
+
+  return <div className="share-frame share-frame--preview"><img ref={image} alt={label} /></div>
+}
+
 function ShareOptions({ target }: { target: ShareTarget }) {
   const { t, i18n } = useTranslation()
   const [format, setFormat] = useState<ShareFormat>('story')
@@ -26,6 +39,8 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     navigator.canShare?.({ files: [new File(['png'], 'fridge-notes.png', { type: 'image/png' })] }) === true)
   const lang = i18n.resolvedLanguage ?? i18n.language
   const url = shareUrl(target, lang)
+  const whatsappText = `${t('note' in target ? 'share.whatsappNote' : 'share.whatsappFridge')}\n${url}`
+  const whatsappUrl = `https://wa.me/?${new URLSearchParams({ text: whatsappText })}`
   const imagePath = shareImagePath(target, format, lang)
   const image = useQuery({
     queryKey: ['share-png', imagePath],
@@ -106,7 +121,7 @@ function ShareOptions({ target }: { target: ShareTarget }) {
       </div>
       <div className="window-body share-dialog__body">
         <div className={`share-dialog__preview share-dialog__preview--${format}`}>
-          <ShareCard target={target} format={format} preview />
+          {file ? <ExportPreview file={file} label={t('share.preview')} /> : <ShareCard target={target} format={format} preview />}
         </div>
         <div className="share-dialog__controls">
           <fieldset className="share-dialog__formats">
@@ -129,6 +144,7 @@ function ShareOptions({ target }: { target: ShareTarget }) {
                 onClick={() => void share()}>{t('share.send')}</button>
             )}
             <button type="button" disabled={image.isFetching} onClick={() => void download()}>{t('share.download')}</button>
+            <a className="share-dialog__whatsapp" href={whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </div>
           <p role="status" className={notice || image.isFetching || image.isError ? 'share-dialog__status' : 'vh'}>
             {notice || (image.isFetching ? t('share.preparing') : image.isError ? t('share.unavailable') : '')}

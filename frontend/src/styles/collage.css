@@ -416,6 +416,8 @@
   transform: scale(var(--sc));
   transform-origin: 0 0;
   pointer-events: none;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
 }
 
 .note__draw {
