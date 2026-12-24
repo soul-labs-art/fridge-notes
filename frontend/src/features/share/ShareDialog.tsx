@@ -31,6 +31,7 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   const { t, i18n } = useTranslation()
   const [format, setFormat] = useState<ShareFormat>('story')
   const [notice, setNotice] = useState('')
+  const [storyNeedsTap, setStoryNeedsTap] = useState(false)
   const frame = useRef<HTMLDialogElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
   const [nativeShare] = useState(() => typeof navigator.share === 'function' &&
@@ -89,7 +90,6 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   }
 
   const share = async (data: ShareData) => {
-    setNotice('')
     if (navigator.canShare?.(data) === false) {
       setNotice(t('share.nativeUnavailable'))
       return
@@ -99,6 +99,20 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) setNotice(t('share.nativeUnavailable'))
     }
+  }
+
+  const shareStory = async (data: ShareData) => {
+    if (!storyNeedsTap) {
+      await copy()
+      if (!frame.current?.open) return
+      // The clipboard prompt can outlast the tap required to open the system share menu.
+      if (navigator.userActivation?.isActive === false) {
+        setStoryNeedsTap(true)
+        return
+      }
+    }
+    setStoryNeedsTap(false)
+    await share(data)
   }
 
   return (
@@ -124,7 +138,11 @@ function ShareOptions({ target }: { target: ShareTarget }) {
             <legend>{t('share.format')}</legend>
             {formats.map((item) => (
               <label className="share-dialog__format" key={item}>
-                <input type="radio" name="share-format" checked={format === item} onChange={() => { setFormat(item); setNotice('') }} />
+                <input type="radio" name="share-format" checked={format === item} onChange={() => {
+                  setFormat(item)
+                  setNotice('')
+                  setStoryNeedsTap(false)
+                }} />
                 <i className={`share-format share-format--${item}`} aria-hidden="true" />
                 <span><b>{t(`share.${item}`)}</b><small>{dimensions[item]}</small></span>
               </label>
@@ -137,10 +155,12 @@ function ShareOptions({ target }: { target: ShareTarget }) {
           <div className="share-dialog__row">
             {nativeShare && (
               <button type="button" className="chunk"
-                onClick={() => void share({ text: message, url })}>{t('share.send')}</button>
+                onClick={() => { setNotice(''); void share({ text: message, url }) }}>{t('share.send')}</button>
             )}
             {storyImage && navigator.canShare?.(storyImage) && (
-              <button type="button" onClick={() => void share(storyImage)}>{t('share.sendImage')}</button>
+              <button type="button" onClick={() => void shareStory(storyImage)}>
+                {t(storyNeedsTap ? 'share.sendImage' : 'share.copyAndSendImage')}
+              </button>
             )}
             <button type="button" disabled={image.isFetching} onClick={() => void download()}>{t('share.download')}</button>
           </div>

@@ -53,6 +53,7 @@ const es = {
     download: 'Descargar',
     send: 'Compartir',
     sendImage: 'Compartir imagen',
+    copyAndSendImage: 'Copiar enlace y compartir imagen',
     preparing: 'Preparando la imagen…',
     unavailable: 'La imagen no está disponible. Puedes copiar el enlace.',
     nativeUnavailable: 'No se pudo abrir el menú para compartir.',

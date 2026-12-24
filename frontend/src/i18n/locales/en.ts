@@ -57,6 +57,7 @@ const en: Messages = {
     download: 'Download',
     send: 'Share',
     sendImage: 'Share image',
+    copyAndSendImage: 'Copy link and share image',
     preparing: 'Preparing the image…',
     unavailable: 'The image is unavailable. You can still copy the link.',
     nativeUnavailable: 'Could not open the share menu.',
