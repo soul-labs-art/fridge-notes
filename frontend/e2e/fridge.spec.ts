@@ -261,10 +261,6 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible()
-  const whatsapp = new URL((await dialog.getByRole('link', { name: 'WhatsApp' }).getAttribute('href'))!)
-  const sharedLink = await dialog.getByRole('textbox', { name: 'Link' }).inputValue()
-  expect(whatsapp.origin).toBe('https://wa.me')
-  expect(whatsapp.searchParams.get('text')).toBe(`Here’s a moment from the fridge on Fridge Notes.\n${sharedLink}`)
   const downloaded = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   expect((await downloaded).suggestedFilename()).toBe('fridge-notes-story.png')
@@ -276,15 +272,14 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   await expect(page.getByRole('button', { name: 'Share this moment' })).toBeFocused()
 })
 
-test('shares the selected PNG with the native picker on a touch device', async ({ browser, request, baseURL }) => {
+test('shares a personalized link with the native picker on a touch device', async ({ browser, request, baseURL }) => {
   const { at } = await (await request.get('/api/fridges/global/share/instant')).json()
   const page = await browser.newPage({ baseURL, hasTouch: true, isMobile: true, locale: 'en-US', viewport: { width: 390, height: 667 } })
   try {
     await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'canShare', { value: (data: ShareData) => Boolean(data.files?.length) })
+      Object.defineProperty(navigator, 'canShare', { value: (data: ShareData) => Boolean(data.url) })
       Object.defineProperty(navigator, 'share', { value: async (data: ShareData) => {
-        const file = data.files?.[0]
-        document.body.dataset.sharedFile = `${file?.name}:${file?.type}:${Boolean(file?.size)}:${Boolean(data.url)}`
+        document.body.dataset.sharedMessage = JSON.stringify(data)
       } })
     })
     await page.goto(`/?at=${encodeURIComponent(at)}`)
@@ -292,7 +287,10 @@ test('shares the selected PNG with the native picker on a touch device', async (
     const dialog = page.getByRole('dialog')
     await dialog.getByText('Square 1:1').click()
     await dialog.getByRole('button', { name: 'Share', exact: true }).click({ timeout: 20_000 })
-    await expect(page.locator('body')).toHaveAttribute('data-shared-file', 'fridge-notes-square.png:image/png:true:false')
+    const url = await dialog.getByRole('textbox', { name: 'Link' }).inputValue()
+    await expect(page.locator('body')).toHaveAttribute('data-shared-message', JSON.stringify({
+      text: 'Here’s a moment from the fridge on Fridge Notes.', url,
+    }))
   } finally {
     await page.close()
   }

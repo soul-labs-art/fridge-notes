@@ -43,7 +43,20 @@ function NoteText({ text, palette, fit, right }: { text: NoteTextBox; palette: P
     const el = box.current
     if (!fit || !el) return
     const { fontSize, fontFamily } = fontFor(text.font, text.size)
-    const refit = () => fitCanvasText(el, fontSize, fit, 9)
+    const refit = () => {
+      // A short line above another box should not wrap over it when font metrics vary.
+      el.style.whiteSpace = ''
+      if (fit < fontSize * 1.18 * 2 && !text.body.includes('\n')) {
+        el.style.whiteSpace = 'pre'
+        const size = Math.min(fontSize, Math.floor(fit / 1.18))
+        for (let candidate = size; candidate >= fontSize * 0.75; candidate--) {
+          el.style.fontSize = `${candidate}px`
+          if (el.scrollWidth <= el.clientWidth) return
+        }
+        el.style.whiteSpace = ''
+      }
+      fitCanvasText(el, fontSize, fit, 9)
+    }
     refit()
     // A cold render may lay out with a fallback font that wraps at different widths.
     let current = true
@@ -128,6 +141,17 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
   const magnet = shape !== undefined || hash(note.id) % 2 === 0
   const [mx, my] = shape?.magnet ?? [50, 0]
   const [, safeTop, right, safeBottom] = safeRect(note.paper_shape)
+  const textSpace = (text: NoteTextBox) => {
+    if (!shape) return 0
+    const end = text.x + textBoxWidth(text, right)
+    let height = safeBottom - safeTop
+    for (const other of note.texts) {
+      if (other.y > text.y && other.x < end && other.x + textBoxWidth(other, right) > text.x) {
+        height = Math.min(height, other.y - text.y)
+      }
+    }
+    return height * CANVAS.h
+  }
 
   const style: Vars = {
     left: pct(note.x),
@@ -182,7 +206,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
             <DrawingLayer className="note__draw" strokes={note.drawing.strokes} shapes={note.drawing.shapes} palette={palette} />
             {note.texts.map((text, i) =>
               text.body.trim() ? (
-                <NoteText key={i} text={text} palette={palette} fit={shape ? (safeBottom - safeTop) * CANVAS.h : 0} right={right} />
+                <NoteText key={i} text={text} palette={palette} fit={textSpace(text)} right={right} />
               ) : null,
             )}
             {note.stickers.filter((s) => stickerSource(s.id)).map((s, i) => (

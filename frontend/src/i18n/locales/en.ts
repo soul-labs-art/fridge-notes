@@ -59,8 +59,8 @@ const en: Messages = {
     preparing: 'Preparing the image…',
     unavailable: 'The image is unavailable. You can still copy the link.',
     nativeUnavailable: 'Could not open the share menu.',
-    whatsappNote: 'Here’s a note from Fridge Notes.',
-    whatsappFridge: 'Here’s a moment from the fridge on Fridge Notes.',
+    messageNote: 'Here’s a note from Fridge Notes.',
+    messageFridge: 'Here’s a moment from the fridge on Fridge Notes.',
   },
   zoom: {
     group: 'Zoom',

@@ -35,12 +35,9 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   const linkField = useRef<HTMLInputElement>(null)
   const [nativeShare] = useState(() => typeof navigator.share === 'function' &&
     window.matchMedia('(hover: none) and (pointer: coarse)').matches)
-  const [shareFiles] = useState(() => nativeShare &&
-    navigator.canShare?.({ files: [new File(['png'], 'fridge-notes.png', { type: 'image/png' })] }) === true)
   const lang = i18n.resolvedLanguage ?? i18n.language
   const url = shareUrl(target, lang)
-  const whatsappText = `${t('note' in target ? 'share.whatsappNote' : 'share.whatsappFridge')}\n${url}`
-  const whatsappUrl = `https://wa.me/?${new URLSearchParams({ text: whatsappText })}`
+  const message = t('note' in target ? 'share.messageNote' : 'share.messageFridge')
   const imagePath = shareImagePath(target, format, lang)
   const image = useQuery({
     queryKey: ['share-png', imagePath],
@@ -49,8 +46,8 @@ function ShareOptions({ target }: { target: ShareTarget }) {
       if (!response.ok) throw new Error('share_unavailable')
       return new File([await response.blob()], `fridge-notes-${format}.png`, { type: 'image/png' })
     },
-    // Native sharing must already have its file when the user taps the button.
-    enabled: shareFiles,
+    // Prepare the actual preview in the background, independently of sharing the link.
+    enabled: nativeShare,
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 0,
@@ -92,13 +89,12 @@ function ShareOptions({ target }: { target: ShareTarget }) {
 
   const share = async () => {
     setNotice('')
-    const data = file && navigator.canShare?.({ files: [file] }) ? { files: [file] } : { url }
+    const data = { text: message, url }
     if (navigator.canShare?.(data) === false) {
       setNotice(t('share.nativeUnavailable'))
       return
     }
     try {
-      // Send the image by itself so the OS can offer apps that accept a photo.
       await navigator.share(data)
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) setNotice(t('share.nativeUnavailable'))
@@ -140,11 +136,10 @@ function ShareOptions({ target }: { target: ShareTarget }) {
           </div>
           <div className="share-dialog__row">
             {nativeShare && (
-              <button type="button" className="chunk" disabled={shareFiles && image.isFetching}
+              <button type="button" className="chunk"
                 onClick={() => void share()}>{t('share.send')}</button>
             )}
             <button type="button" disabled={image.isFetching} onClick={() => void download()}>{t('share.download')}</button>
-            <a className="share-dialog__whatsapp" href={whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </div>
           <p role="status" className={notice || image.isFetching || image.isError ? 'share-dialog__status' : 'vh'}>
             {notice || (image.isFetching ? t('share.preparing') : image.isError ? t('share.unavailable') : '')}

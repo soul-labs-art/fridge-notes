@@ -55,8 +55,8 @@ const es = {
     preparing: 'Preparando la imagen…',
     unavailable: 'La imagen no está disponible. Puedes copiar el enlace.',
     nativeUnavailable: 'No se pudo abrir el menú para compartir.',
-    whatsappNote: 'Te comparto una nota de Fridge Notes.',
-    whatsappFridge: 'Te comparto un momento de la nevera en Fridge Notes.',
+    messageNote: 'Te comparto una nota de Fridge Notes.',
+    messageFridge: 'Te comparto un momento de la nevera en Fridge Notes.',
   },
   zoom: {
     group: 'Zoom',
