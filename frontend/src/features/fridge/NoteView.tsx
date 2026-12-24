@@ -5,6 +5,7 @@ import type { Note, NoteText as NoteTextBox } from '../../api/types'
 import { useFridgeView } from '../../store/fridgeView'
 import { useReport } from '../../store/report'
 import type { Leaving } from '../../store/realtime'
+import { UI_SCALE } from '../../ui/scale'
 import { ageLabel, fadeOf, lifeFraction, peelOf, sagOf } from './ageing'
 import { DrawingLayer } from './DrawingLayer'
 import { fitCanvasText, fontFor, textBoxWidth } from './fonts'
@@ -139,6 +140,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
     '--sag': `${((hash(note.id) % 2 ? 1 : -1) * sagOf(life)).toFixed(2)}deg`,
     ...(leaving === 'fall' ? fallVars(note.id, note.y) : {}),
     '--paper': paperHex(palette, note.paper),
+    '--note-layout-zoom': `calc(${UI_SCALE} / var(--ui-scale, 1))`,
     '--mx': `${mx}%`,
     '--my': `${my}%`,
     '--magnet': MAGNETS[hash(note.id) % MAGNETS.length],

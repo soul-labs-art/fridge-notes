@@ -420,6 +420,15 @@
   text-size-adjust: none;
 }
 
+/* Keep glyph rounding and line wrapping the same on the fridge and in unzoomed exports.
+   The transform compensates for layout zoom so the paper, ink and stickers still align. */
+@supports (zoom: 0.9) {
+  .note__canvas {
+    zoom: var(--note-layout-zoom);
+    transform: scale(calc(var(--sc) / var(--note-layout-zoom)));
+  }
+}
+
 .note__draw {
   position: absolute;
   inset: 0;
