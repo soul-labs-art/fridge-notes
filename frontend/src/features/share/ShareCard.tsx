@@ -169,7 +169,7 @@ export function ShareCard({ target, format, slug = 'global', render, preview }: 
             <div className="sc-foot">
               {only && <Silhouette note={only} color={paperHex(palette, only.paper)} />}
               {showLink && (
-                <a className="sc-url" href="/">
+                <a className="sc-url" href={`/?lang=${i18n.language}`}>
                   <FridgeIcon className="sc-url__icon" />
                   <span>{t('share.openFridge')}</span>
                 </a>

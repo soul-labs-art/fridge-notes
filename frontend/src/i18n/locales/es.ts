@@ -39,7 +39,7 @@ const es = {
     note: 'Compartir esta nota',
     fridgeTitle: 'Un momento en la heladera',
     noteTitle: 'Una nota de la nevera',
-    openFridge: 'Abrir la nevera',
+    openFridge: 'Ver la nevera',
     missing: 'Este momento o nota ya no está disponible.',
     close: 'Cerrar opciones para compartir',
     format: 'Formato de la imagen',

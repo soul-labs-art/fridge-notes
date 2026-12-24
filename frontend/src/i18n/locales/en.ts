@@ -43,7 +43,7 @@ const en: Messages = {
     note: 'Share this note',
     fridgeTitle: 'A moment on the fridge',
     noteTitle: 'A note from the fridge',
-    openFridge: 'Open the fridge',
+    openFridge: 'View the fridge',
     missing: 'This moment or note is unavailable.',
     close: 'Close sharing',
     format: 'Image format',
