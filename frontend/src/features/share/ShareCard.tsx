@@ -19,11 +19,11 @@ import { shareQuery, type ShareFormat, type ShareTarget } from './share'
 
 interface Props {
   target: ShareTarget
-  /** Chosen by the renderer; a link opened in a browser fits the window. */
+  /** The dialog and renderer pick a format; a link opened in a browser fits the window. */
   format?: ShareFormat
   slug?: string
   render?: boolean
-  publicHost?: string
+  preview?: boolean
 }
 
 /** Pictures the card paints with CSS: they must be decoded before it is photographed. */
@@ -76,7 +76,7 @@ function useReady(root: React.RefObject<HTMLElement | null>, enabled: boolean, n
   return ready
 }
 
-export function ShareCard({ target, format, slug = 'global', render, publicHost }: Props) {
+export function ShareCard({ target, format, slug = 'global', render, preview }: Props) {
   const { t, i18n } = useTranslation()
   const [windowFormat, setWindowFormat] = useState(fitWindow)
   const chosen = format ?? windowFormat
@@ -96,7 +96,7 @@ export function ShareCard({ target, format, slug = 'global', render, publicHost 
   })
   const note = 'note' in target
   const visits = useVisitors('at' in target ? target.at : null)
-  const view = snapshot.data
+  const view = snapshot.isError ? undefined : snapshot.data
   const only = note ? view?.notes[0] : undefined
   const dateAt = only?.created_at ?? view?.at
   const date = dateAt && new Intl.DateTimeFormat(i18n.language, {
@@ -106,16 +106,20 @@ export function ShareCard({ target, format, slug = 'global', render, publicHost 
   }).format(new Date(dateAt))
   const heading = note ? t('share.noteTitle') : t('share.fridgeTitle')
   const loaded = Boolean(view && catalog.data)
-  const ready = useReady(root, loaded && laidOut && (note || !visits.isPending), view?.notes)
+  const ready = useReady(root, Boolean(render) && loaded && laidOut && (note || !visits.isPending), view?.notes)
   const hearts = view?.notes.reduce((sum, item) => sum + item.like_count, 0) ?? 0
   const palette = buildPalette(catalog.data)
   const age = only && view ? ageLabel(only, Date.parse(view.at)) : undefined
+  const Card = preview ? 'section' : 'main'
+  const Title = preview ? 'h3' : 'h1'
+  const showLink = !render && !preview
 
   return (
-    <div className={render ? 'share-frame' : 'share-frame share-frame--link'}>
-      <main
+    <div className={`share-frame${preview ? ' share-frame--preview' : showLink ? ' share-frame--link' : ''}`}>
+      <Card
         ref={root}
-        className={`share-card share-card--${chosen}`}
+        className={`share-card share-card--${chosen}${note ? ' share-card--note' : ''}`}
+        aria-label={preview ? t('share.preview') : undefined}
         data-ready={ready ? 'true' : undefined}
         data-share-ready={ready ? '' : undefined}
       >
@@ -123,7 +127,7 @@ export function ShareCard({ target, format, slug = 'global', render, publicHost 
           <i className="sc-tp a" aria-hidden="true" />
           <i className="sc-tp b" aria-hidden="true" />
           <span className="sc-site">fridge-notes</span>
-          <h1>{heading}</h1>
+          <Title>{heading}</Title>
         </header>
         {view && catalog.data ? (
           <ShareScene view={view} note={note} palette={palette} onLaidOut={() => setLaidOut(true)} />
@@ -159,12 +163,14 @@ export function ShareCard({ target, format, slug = 'global', render, publicHost 
               <BenchIcon className="share-card__bench" />
             </p>
           </div>
-          <div className="sc-foot">
-            {only && <Silhouette note={only} color={paperHex(palette, only.paper)} />}
-            {render ? publicHost && <span className="sc-url">{publicHost}</span> : <a className="sc-url" href="/">{t('share.openFridge')}</a>}
-          </div>
+          {(only || showLink) && (
+            <div className="sc-foot">
+              {only && <Silhouette note={only} color={paperHex(palette, only.paper)} />}
+              {showLink && <a className="sc-url" href="/">{t('share.openFridge')}</a>}
+            </div>
+          )}
         </div>
-      </main>
+      </Card>
     </div>
   )
 }

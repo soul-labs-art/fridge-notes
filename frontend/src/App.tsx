@@ -50,7 +50,6 @@ export default function App() {
             format={format === 'story' || format === 'square' || format === 'wide' ? format : undefined}
             slug={render ? params.get('slug') ?? 'global' : 'global'}
             render={render}
-            publicHost={render ? params.get('publicHost') ?? undefined : undefined}
           />
         ) : (
           <>

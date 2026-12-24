@@ -34,11 +34,12 @@ const AT = encodeURIComponent(NOW.toISOString())
 
 describe('the share card looks like the canvas artboard (S22)', () => {
   it.each(['story', 'square', 'wide'])('has the artboard\'s composition in %s', async (format) => {
-    openCard(`/_render/share?at=${AT}&format=${format}`)
+    openCard(`/_render/share?at=${AT}&format=${format}&publicHost=example.com`)
 
     await screen.findByText('2 notes')
     const root = card()
     expect(root.classList.contains(`share-card--${format}`)).toBe(true)
+    expect(root.textContent).not.toContain('example.com')
     // A taped paper title with the site name, the picture of the fridge, an info window and the phrase.
     const head = root.querySelector('.sc-head')!
     expect(head.querySelectorAll('.sc-tp')).toHaveLength(2)

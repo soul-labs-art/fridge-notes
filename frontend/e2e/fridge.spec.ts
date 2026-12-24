@@ -244,13 +244,23 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
     expect(png.readUInt32BE(20)).toBe(height)
   }
   await page.setViewportSize({ width: 390, height: 667 })
+  const imageRequests: string[] = []
+  await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/share/image')) imageRequests.push(request.url())
+  })
   await page.goto(link)
   await page.getByRole('button', { name: 'Share this moment' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeEnabled({ timeout: 20000 })
-  const preview = (await page.locator('.share-dialog__preview img').boundingBox())!
+  await expect(page.locator('.share-dialog__preview .sc-hero .fridge')).toBeVisible()
+  expect(imageRequests).toHaveLength(0)
+  const preview = (await page.locator('.share-dialog__preview .share-card').boundingBox())!
   const controls = (await page.locator('.share-dialog__controls').boundingBox())!
   expect(preview.y + preview.height).toBeLessThan(controls.y)
+  const downloaded = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  expect((await downloaded).suggestedFilename()).toBe('fridge-notes-story.png')
+  expect(imageRequests).toHaveLength(1)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Share this moment' })).toBeFocused()

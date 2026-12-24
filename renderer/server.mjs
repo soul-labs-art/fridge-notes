@@ -3,7 +3,6 @@ import { crc32 } from 'node:zlib'
 import { chromium } from 'playwright-core'
 
 const origin = new URL(process.env.RENDER_WEB_ORIGIN || 'http://web:5173').origin
-const publicHost = new URL(process.env.RENDER_PUBLIC_ORIGIN || 'http://localhost:5173').host
 const formats = {
   story: { width: 1080, height: 1920 },
   square: { width: 1080, height: 1080 },
@@ -85,7 +84,7 @@ createServer(async (request, response) => {
       reducedMotion: 'reduce',
     })
     const target = new URL('/_render/share', origin)
-    target.search = new URLSearchParams({ slug, format, lang, publicHost, ...(at ? { at } : { note }) })
+    target.search = new URLSearchParams({ slug, format, lang, ...(at ? { at } : { note }) })
     // A rendered card only needs the app's own scripts, assets and read-only data.
     await context.route('**/*', route => {
       const resource = new URL(route.request().url())

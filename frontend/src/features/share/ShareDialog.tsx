@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Close } from 'pixelarticons/react/Close.js'
 
+import { ShareCard } from './ShareCard'
 import { shareImagePath, shareUrl, type ShareFormat, type ShareTarget, useShare } from './share'
 
 const formats: ShareFormat[] = ['story', 'square', 'wide']
@@ -19,7 +20,8 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   const [notice, setNotice] = useState('')
   const frame = useRef<HTMLDialogElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
-  const preview = useRef<HTMLImageElement>(null)
+  const [nativeShare] = useState(() => typeof navigator.share === 'function' &&
+    navigator.canShare?.({ files: [new File([], 'fridge-notes.png', { type: 'image/png' })] }))
   const lang = i18n.resolvedLanguage ?? i18n.language
   const url = shareUrl(target, lang)
   const imagePath = shareImagePath(target, format, lang)
@@ -30,25 +32,17 @@ function ShareOptions({ target }: { target: ShareTarget }) {
       if (!response.ok) throw new Error('share_unavailable')
       return new File([await response.blob()], `fridge-notes-${format}.png`, { type: 'image/png' })
     },
+    // Native sharing must already have its file when the user taps the button.
+    enabled: Boolean(nativeShare),
     retry: false,
     staleTime: 0,
     gcTime: 0,
   })
   const file = image.isSuccess && !image.isFetching ? image.data : null
-  const nativeShare = file && typeof navigator.share === 'function' &&
-    navigator.canShare?.({ files: [file] })
 
   useEffect(() => {
     frame.current?.showModal()
   }, [])
-
-  useEffect(() => {
-    const img = preview.current
-    if (!file || !img) return
-    const source = URL.createObjectURL(file)
-    img.src = source
-    return () => URL.revokeObjectURL(source)
-  }, [file])
 
   const close = () => {
     frame.current?.close()
@@ -65,12 +59,15 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     }
   }
 
-  const download = () => {
-    if (!file) return
-    const source = URL.createObjectURL(file)
+  const download = async () => {
+    setNotice('')
+    const result = file ? undefined : await image.refetch()
+    const exportFile = file ?? (result?.isSuccess ? result.data : null)
+    if (!exportFile || !frame.current?.open) return
+    const source = URL.createObjectURL(exportFile)
     const link = document.createElement('a')
     link.href = source
-    link.download = file.name
+    link.download = exportFile.name
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(source), 1000)
   }
@@ -78,6 +75,10 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   const share = async () => {
     if (!file || !nativeShare) return
     try {
+      if (!navigator.canShare?.({ files: [file] })) {
+        setNotice(t('share.useDownload'))
+        return
+      }
       await navigator.share({ files: [file], url, title: 'fridge-notes' })
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) setNotice(t('share.useDownload'))
@@ -97,9 +98,8 @@ function ShareOptions({ target }: { target: ShareTarget }) {
         </button>
       </div>
       <div className="window-body share-dialog__body">
-        <div className={`share-dialog__preview share-dialog__preview--${format}`} aria-busy={image.isFetching}>
-          {file && <img ref={preview} alt={t('share.preview')} />}
-          {!file && <p>{image.isError ? t('share.unavailable') : t('share.preparing')}</p>}
+        <div className={`share-dialog__preview share-dialog__preview--${format}`}>
+          <ShareCard target={target} format={format} preview />
         </div>
         <div className="share-dialog__controls">
           <fieldset className="share-dialog__formats">
@@ -117,11 +117,10 @@ function ShareOptions({ target }: { target: ShareTarget }) {
             <button type="button" onClick={() => void copy()}>{t('share.copy')}</button>
           </div>
           <div className="share-dialog__row">
-            <button type="button" className="chunk" disabled={!file} onClick={download}>{t('share.download')}</button>
-            {nativeShare && <button type="button" onClick={() => void share()}>{t('share.send')}</button>}
-            {image.isError && <button type="button" onClick={() => void image.refetch()}>{t('fridge.retry')}</button>}
+            <button type="button" className="chunk" disabled={image.isFetching} onClick={() => void download()}>{t('share.download')}</button>
+            {nativeShare && <button type="button" disabled={!file} onClick={() => void share()}>{t('share.send')}</button>}
           </div>
-          <p role="status" className={notice ? 'share-dialog__status' : 'vh'}>
+          <p role="status" className={notice || image.isFetching || image.isError ? 'share-dialog__status' : 'vh'}>
             {notice || (image.isFetching ? t('share.preparing') : image.isError ? t('share.unavailable') : '')}
           </p>
         </div>

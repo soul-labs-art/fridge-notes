@@ -107,6 +107,11 @@ export function applyNoteEvent(qc: QueryClient, message: NoteEvent) {
       ...old,
       notes: old.notes.filter((note) => note.id !== message.id),
     })
+    qc.setQueriesData<NotesResponse>({ queryKey: ['share-view'] }, (old) => old && {
+      ...old,
+      notes: old.notes.filter((note) => note.id !== message.id),
+    })
+    void qc.invalidateQueries({ queryKey: ['share-view'] })
     void qc.invalidateQueries({ queryKey: ['share-png'] })
   }
   if (qc.isFetching({ queryKey: notesKey }) > 0) {
