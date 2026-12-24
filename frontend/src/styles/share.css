@@ -11,6 +11,17 @@
   line-height: 1.5;
 }
 
+.about__story {
+  padding: 4px 14px 8px;
+  margin: 16px 0;
+  background: #fff9df;
+  border: 1px solid #a99d7c;
+  box-shadow: 3px 3px 0 #c8bca4;
+}
+
+.about__story h2 { margin-bottom: .3em; }
+.about__story p { margin-top: .3em; }
+
 .about h1,
 .about h2 {
   font-size: 1.25rem;

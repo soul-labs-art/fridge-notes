@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useCalendar } from '../../api/queries'
 import { Cutout } from '../../components/Cutout'
 import { dateOfAt, useTimeTravel } from '../../store/timeTravel'
+import { desktopQuery } from '../../ui/scale'
 import { Clock } from './AnalogClock'
 import {
   addDays,
@@ -67,12 +68,13 @@ function Properties() {
     setYearText(next.slice(0, 4))
   }
 
-  const travel = (date: string, nextMode = mode) => {
+  const travel = (date: string, nextMode = mode, closeOnMobile = false) => {
     if (date > today) return
     const time = useTimeTravel.getState()
     if (nextMode === 'week') time.goToWeek(date)
     else time.goToDay(date)
     goTo(date, false)
+    if (closeOnMobile && !window.matchMedia(desktopQuery).matches) close()
   }
 
   const close = () => {
@@ -89,7 +91,7 @@ function Properties() {
     else if (key === 'Home') goTo(weekStart(focus))
     else if (key === 'End') goTo(weekEnd(focus))
     else if (key === 'PageUp' || key === 'PageDown') goTo(sameDayIn(focus, shiftMonth(month, key === 'PageUp' ? -1 : 1), today))
-    else if (key === 'Enter') travel(focus)
+    else if (key === 'Enter') travel(focus, mode, true)
     else return
     event.preventDefault()
   }
@@ -203,7 +205,7 @@ function Properties() {
                             className="wk"
                           aria-label={t('travel.weekButton', { n: isoWeek(anchor), date: longDate(t, lang, end) })}
                           aria-disabled={weekStart(anchor) > today}
-                          onClick={() => weekStart(anchor) <= today && useTimeTravel.getState().goToWeek(anchor)}
+                          onClick={() => weekStart(anchor) <= today && travel(anchor, 'week', true)}
                         >
                           {isoWeek(anchor)}
                         </button>
@@ -227,7 +229,7 @@ function Properties() {
                             aria-selected={active}
                             aria-current={date === today ? 'date' : undefined}
                             tabIndex={date === focus ? 0 : -1}
-                            onClick={() => travel(date)}
+                            onClick={() => travel(date, mode, true)}
                           >
                             {Number(date.slice(8))}
                             {known && count > 0 && <i className="dc__n">{count}</i>}

@@ -12,7 +12,6 @@ import { PinStatus } from '../composer/PinStatus'
 import { PlacementBar } from '../composer/Placement'
 import { RateLimitTimer } from '../composer/SubmitError'
 import { useFridgeRealtime } from '../../realtime/useFridgeRealtime'
-import { desktopQuery } from '../../ui/scale'
 import { useComposer } from '../../store/composer'
 import { useReport } from '../../store/report'
 import { useTimeTravel } from '../../store/timeTravel'
@@ -32,11 +31,6 @@ export function FridgePage() {
   const memory = useTimeTravel((s) => s.at !== null)
   const phase = useComposer((s) => s.phase)
   const calendar = useTimeTravel((s) => s.open)
-  useEffect(() => {
-    if (!useTimeTravel.getState().at && window.matchMedia(desktopQuery).matches) {
-      useComposer.getState().open()
-    }
-  }, [])
   // A memory cannot be written on or reported: whatever was open for that is put away.
   useEffect(() => {
     if (!memory) return
