@@ -58,11 +58,7 @@ const en: Messages = {
     send: 'Share',
     preparing: 'Preparing the image…',
     unavailable: 'The image is unavailable. You can still copy the link.',
-    whatsapp: 'Send link via WhatsApp',
-    moreApps: 'More apps',
-    instagramFallback: 'For Instagram Stories, download the image and open it from Instagram.',
-    storyLink: 'Add a link to Instagram Stories',
-    storyLinkHelp: 'Select “Copy link”. In your story, open Stickers → Link and paste the address.',
+    nativeUnavailable: 'Could not open the share menu.',
   },
   zoom: {
     group: 'Zoom',

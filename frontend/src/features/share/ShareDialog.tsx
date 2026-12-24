@@ -18,13 +18,11 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   const { t, i18n } = useTranslation()
   const [format, setFormat] = useState<ShareFormat>('story')
   const [notice, setNotice] = useState('')
-  const [shareOptions, setShareOptions] = useState(false)
   const frame = useRef<HTMLDialogElement>(null)
   const linkField = useRef<HTMLInputElement>(null)
-  const hasNativeShare = typeof navigator.share === 'function'
-  const [nativeOnPrimary] = useState(() => hasNativeShare &&
+  const [nativeShare] = useState(() => typeof navigator.share === 'function' &&
     window.matchMedia('(hover: none) and (pointer: coarse)').matches)
-  const [shareFiles] = useState(() => hasNativeShare &&
+  const [shareFiles] = useState(() => nativeShare &&
     navigator.canShare?.({ files: [new File(['png'], 'fridge-notes.png', { type: 'image/png' })] }) === true)
   const lang = i18n.resolvedLanguage ?? i18n.language
   const url = shareUrl(target, lang)
@@ -37,15 +35,13 @@ function ShareOptions({ target }: { target: ShareTarget }) {
       return new File([await response.blob()], `fridge-notes-${format}.png`, { type: 'image/png' })
     },
     // Native sharing must already have its file when the user taps the button.
-    enabled: shareFiles && (nativeOnPrimary || shareOptions),
+    enabled: shareFiles,
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 0,
     gcTime: 0,
   })
   const file = image.isSuccess && !image.isFetching ? image.data : null
-  const preparingShare = shareFiles && image.isFetching
-  const showNativeDirectly = nativeOnPrimary && !shareOptions
 
   useEffect(() => {
     frame.current?.showModal()
@@ -79,27 +75,19 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     window.setTimeout(() => URL.revokeObjectURL(source), 1000)
   }
 
-  const shareWithDevice = async () => {
+  const share = async () => {
     setNotice('')
     const data = file && navigator.canShare?.({ files: [file] }) ? { files: [file] } : { url }
-    if (typeof navigator.share !== 'function' || navigator.canShare?.(data) === false) {
-      setShareOptions(true)
+    if (navigator.canShare?.(data) === false) {
+      setNotice(t('share.nativeUnavailable'))
       return
     }
     try {
       // Send the image by itself so the OS can offer apps that accept a photo.
       await navigator.share(data)
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setShareOptions(true)
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setNotice(t('share.nativeUnavailable'))
     }
-  }
-
-  const share = () => {
-    if (showNativeDirectly) {
-      void shareWithDevice()
-      return
-    }
-    setShareOptions((visible) => !visible)
   }
 
   return (
@@ -136,30 +124,12 @@ function ShareOptions({ target }: { target: ShareTarget }) {
             <button type="button" onClick={() => void copy()}>{t('share.copy')}</button>
           </div>
           <div className="share-dialog__row">
-            <button type="button" className="chunk" disabled={showNativeDirectly && preparingShare}
-              aria-expanded={showNativeDirectly ? undefined : shareOptions}
-              onClick={share}>{t('share.send')}</button>
+            {nativeShare && (
+              <button type="button" className="chunk" disabled={shareFiles && image.isFetching}
+                onClick={() => void share()}>{t('share.send')}</button>
+            )}
             <button type="button" disabled={image.isFetching} onClick={() => void download()}>{t('share.download')}</button>
           </div>
-          {format === 'story' && (
-            <details className="share-dialog__story-help">
-              <summary>{t('share.storyLink')}</summary>
-              <p>{t('share.storyLinkHelp')}</p>
-            </details>
-          )}
-          {shareOptions && (
-            <div className="share-dialog__fallback">
-              <a href={`https://wa.me/?${new URLSearchParams({ text: url })}`} target="_blank" rel="noopener noreferrer">
-                {t('share.whatsapp')}
-              </a>
-              {hasNativeShare && (
-                <button type="button" disabled={preparingShare} onClick={() => void shareWithDevice()}>
-                  {t('share.moreApps')}
-                </button>
-              )}
-              <p>{t('share.instagramFallback')}</p>
-            </div>
-          )}
           <p role="status" className={notice || image.isFetching || image.isError ? 'share-dialog__status' : 'vh'}>
             {notice || (image.isFetching ? t('share.preparing') : image.isError ? t('share.unavailable') : '')}
           </p>

@@ -259,14 +259,8 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   const controls = (await page.locator('.share-dialog__controls').boundingBox())!
   expect(preview.y + preview.height).toBeLessThan(controls.y)
   const dialog = page.getByRole('dialog')
-  await dialog.getByText('Add a link to Instagram Stories').click()
-  await expect(dialog.getByText(/open Stickers → Link/)).toBeVisible()
-  await dialog.getByRole('button', { name: 'Share', exact: true }).click()
-  const whatsapp = dialog.getByRole('link', { name: 'Send link via WhatsApp' })
-  expect(new URL((await whatsapp.getAttribute('href'))!).searchParams.get('text')).toBe(
-    await dialog.getByRole('textbox', { name: 'Link', exact: true }).inputValue(),
-  )
-  expect(imageRequests).toHaveLength(0)
+  await expect(dialog.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible()
   const downloaded = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   expect((await downloaded).suggestedFilename()).toBe('fridge-notes-story.png')
@@ -298,7 +292,7 @@ test('shares the selected PNG with the native picker on a touch device', async (
   }
 })
 
-test('desktop share stays in the page and can close while native sharing is pending', async ({ page, request }) => {
+test('desktop offers download and copy without opening a native picker', async ({ page, request }) => {
   const { at } = await (await request.get('/api/fridges/global/share/instant')).json()
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { value: () => {
@@ -311,12 +305,10 @@ test('desktop share stays in the page and can close while native sharing is pend
   const trigger = page.getByRole('button', { name: 'Share this moment' })
   await trigger.click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: 'Share', exact: true }).click()
-  await expect(dialog.getByRole('link', { name: 'Send link via WhatsApp' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Download', exact: true })).toBeEnabled()
+  await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeEnabled()
   await expect(page.locator('body')).not.toHaveAttribute('data-native-share-started', 'true')
-  await dialog.getByRole('button', { name: 'More apps', exact: true }).click({ timeout: 20_000 })
-  await expect(page.locator('body')).toHaveAttribute('data-native-share-started', 'true')
-  await expect(dialog.getByRole('button', { name: 'Share', exact: true })).toBeEnabled()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(trigger).toBeFocused()
