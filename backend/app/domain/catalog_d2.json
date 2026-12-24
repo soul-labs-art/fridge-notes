@@ -17,7 +17,17 @@
       "d2-burger",
       "d2-salad",
       "d2-dumpling",
-      "d2-egg"
+      "d2-egg",
+      "d2-candy",
+      "d2-lollipop",
+      "d2-choco-strawberry",
+      "d2-chocolate-box",
+      "d2-candy-cane",
+      "d2-candy-corn",
+      "d2-mandarin-orange",
+      "d2-jalebi",
+      "d2-laddoo",
+      "d2-mithai-box"
     ],
     "kitchen": [
       "d2-coffee",
@@ -31,7 +41,14 @@
       "d2-donut",
       "d2-cake",
       "d2-popcorn",
-      "d2-chef-hat"
+      "d2-chef-hat",
+      "d2-baguette",
+      "d2-soup",
+      "d2-cooking-pot",
+      "d2-cup-soda",
+      "d2-glass-water",
+      "d2-chopsticks",
+      "d2-baby-bottle"
     ],
     "animals": [
       "d2-cat",
@@ -45,7 +62,22 @@
       "d2-bee",
       "d2-avatar-fox",
       "d2-avatar-frog",
-      "d2-avatar-panda"
+      "d2-avatar-panda",
+      "d2-avatar-bear",
+      "d2-avatar-bunny",
+      "d2-avatar-cat",
+      "d2-avatar-dino",
+      "d2-avatar-dog",
+      "d2-avatar-koala",
+      "d2-avatar-owl",
+      "d2-avatar-penguin",
+      "d2-avatar-tiger",
+      "d2-avatar-unicorn",
+      "d2-paw-print",
+      "d2-lion-head",
+      "d2-dragon-head",
+      "d2-ghost",
+      "d2-bug"
     ],
     "nature": [
       "d2-flower",
@@ -59,7 +91,16 @@
       "d2-potted-plant",
       "d2-palm-tree",
       "d2-mountain",
-      "d2-peacock-feather"
+      "d2-peacock-feather",
+      "d2-bamboo",
+      "d2-tree-pine",
+      "d2-tree-deciduous",
+      "d2-snowflake",
+      "d2-marigold",
+      "d2-holly",
+      "d2-mistletoe",
+      "d2-feather",
+      "d2-mountain-snow"
     ],
     "sky": [
       "d2-sun",
@@ -73,7 +114,14 @@
       "d2-cloud-lightning",
       "d2-sunset",
       "d2-north-star",
-      "d2-rocket"
+      "d2-rocket",
+      "d2-moon",
+      "d2-globe",
+      "d2-cloud-snow",
+      "d2-cloud-drizzle",
+      "d2-cloud-moon",
+      "d2-cloud-hail",
+      "d2-cloud-sun-rain"
     ],
     "hearts": [
       "d2-heart",
@@ -83,7 +131,14 @@
       "d2-love-letter",
       "d2-hand-heart",
       "d2-cupid-bow",
-      "d2-heart-crack"
+      "d2-heart-crack",
+      "d2-heart-handshake",
+      "d2-heart-pulse",
+      "d2-heart-plus",
+      "d2-heart-off",
+      "d2-love-lock",
+      "d2-love-scroll",
+      "d2-message-circle-heart"
     ],
     "objects": [
       "d2-book-open",
@@ -97,13 +152,42 @@
       "d2-music-note",
       "d2-teddy-bear",
       "d2-kite",
-      "d2-refrigerator"
+      "d2-refrigerator",
+      "d2-backpack",
+      "d2-book",
+      "d2-book-marked",
+      "d2-bookmark",
+      "d2-paintbrush",
+      "d2-palette",
+      "d2-bike",
+      "d2-piano",
+      "d2-radio",
+      "d2-film",
+      "d2-lamp",
+      "d2-glasses",
+      "d2-key",
+      "d2-crayon",
+      "d2-crystal-ball",
+      "d2-gamepad",
+      "d2-lamp-desk",
+      "d2-notebook-pen",
+      "d2-paper-fan",
+      "d2-clapperboard",
+      "d2-hourglass",
+      "d2-magnet"
     ],
     "party": [
       "d2-balloon",
       "d2-party-popper",
       "d2-crown",
-      "d2-gift-stack"
+      "d2-gift-stack",
+      "d2-bauble",
+      "d2-flag",
+      "d2-wand-sparkles",
+      "d2-trophy",
+      "d2-medal",
+      "d2-award",
+      "d2-megaphone"
     ]
   },
   "shapes": [
