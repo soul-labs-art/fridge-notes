@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Eraser } from 'pixelarticons/react/Eraser.js'
 import { Move } from 'pixelarticons/react/Move.js'
@@ -30,8 +30,26 @@ const ICON = { width: 16, height: 16, 'aria-hidden': true, focusable: false } as
 /** The collapsible note composer (L24, L25): a Win98 window on the right, opened by the "New note" tab. */
 export function Composer() {
   const phase = useComposer((s) => s.phase)
+  const [closing, setClosing] = useState(false)
   useCollapseOutside(phase === 'open')
-  return phase === 'open' ? <ComposerWindow /> : null
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const unsubscribe = useComposer.subscribe((next, previous) => {
+      if (next.phase === previous.phase) return
+      clearTimeout(timer)
+      if (next.phase === 'open') {
+        setClosing(false)
+      } else if (previous.phase === 'open' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setClosing(true)
+        timer = setTimeout(() => setClosing(false), 160)
+      }
+    })
+    return () => {
+      clearTimeout(timer)
+      unsubscribe()
+    }
+  }, [])
+  return phase === 'open' || closing ? <ComposerWindow closing={phase !== 'open'} /> : null
 }
 
 /** Controls that keep the draft open, including both ways of interacting with the date window. */
@@ -62,13 +80,14 @@ function useCollapseOutside(active: boolean) {
   }, [active])
 }
 
-function ComposerWindow() {
+function ComposerWindow({ closing }: { closing: boolean }) {
   const { t } = useTranslation()
   const catalogQuery = useCatalog()
 
   return (
-    <Cutout className="cmp">
-      <aside id="composer" className="window cmp__window" aria-labelledby="composer-title" tabIndex={-1}>
+    <Cutout className={closing ? 'cmp cmp--closing' : 'cmp'}>
+      <aside id="composer" className="window cmp__window" aria-labelledby="composer-title" tabIndex={-1}
+        inert={closing} aria-hidden={closing || undefined}>
         <div className="title-bar">
           <FridgeIcon className="cmp__title-icon" />
           <div className="title-bar-text">

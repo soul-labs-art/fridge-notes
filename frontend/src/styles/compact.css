@@ -384,6 +384,11 @@
     visibility: hidden;
   }
 
+  /* The hidden fridge keeps its drawing, so its notes are not redone each time a panel opens over it or closes. */
+  :is(.stage--open, .stage--calendar) .world {
+    content-visibility: hidden;
+  }
+
   .stage .dtp__window {
     max-height: 100%;
     overflow: auto;

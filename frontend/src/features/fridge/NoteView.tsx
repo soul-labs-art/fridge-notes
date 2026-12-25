@@ -87,6 +87,51 @@ function NoteText({ text, palette, fit, right }: { text: NoteTextBox; palette: P
 }
 
 /**
+ * What was written and drawn on a note. Tracing the strokes is the costly part of a note and depends on nothing else, so
+ * a language switch, the clock's minute or revealing the note leaves it alone. Its language is the author's, unknown:
+ * `lang=""` says so, and keeps the page's language from redoing its text.
+ */
+const NoteCanvas = memo(function NoteCanvas({ note, palette }: { note: Note; palette: Palette }) {
+  const shape = paperShapeOf(note.paper_shape)
+  const [, safeTop, right, safeBottom] = safeRect(note.paper_shape)
+  const textSpace = (text: NoteTextBox) => {
+    if (!shape) return 0
+    const end = text.x + textBoxWidth(text, right)
+    let height = safeBottom - safeTop
+    for (const other of note.texts) {
+      if (other.y > text.y && other.x < end && other.x + textBoxWidth(other, right) > text.x) {
+        height = Math.min(height, other.y - text.y)
+      }
+    }
+    return height * CANVAS.h
+  }
+  return (
+    <div className="note__canvas" lang="" aria-hidden="true">
+      <DrawingLayer className="note__draw" strokes={note.drawing.strokes} shapes={note.drawing.shapes} palette={palette} />
+      {note.texts.map((text, i) =>
+        text.body.trim() ? (
+          <NoteText key={i} text={text} palette={palette} fit={textSpace(text)} right={right} />
+        ) : null,
+      )}
+      {note.stickers.filter((s) => stickerSource(s.id)).map((s, i) => (
+        <span
+          key={`${s.id}-${i}`}
+          className="note__sticker"
+          data-sticker={s.id}
+          style={{
+            left: pct(s.x),
+            top: pct(s.y),
+            transform: `translate(-50%, -50%) rotate(${num(s.rotation)}deg) scale(${num(s.scale)})`,
+          }}
+        >
+          <StickerImage id={s.id} />
+        </span>
+      ))}
+    </div>
+  )
+})
+
+/**
  * How this note lets go: it turns off to its own side, drifts a little and drops past the bottom of the door (every
  * note, wherever it hangs, leaves the door). Fixed by its id, so nothing about it is known before it falls.
  */
@@ -140,18 +185,6 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
 
   const magnet = shape !== undefined || hash(note.id) % 2 === 0
   const [mx, my] = shape?.magnet ?? [50, 0]
-  const [, safeTop, right, safeBottom] = safeRect(note.paper_shape)
-  const textSpace = (text: NoteTextBox) => {
-    if (!shape) return 0
-    const end = text.x + textBoxWidth(text, right)
-    let height = safeBottom - safeTop
-    for (const other of note.texts) {
-      if (other.y > text.y && other.x < end && other.x + textBoxWidth(other, right) > text.x) {
-        height = Math.min(height, other.y - text.y)
-      }
-    }
-    return height * CANVAS.h
-  }
 
   const style: Vars = {
     left: pct(note.x),
@@ -203,28 +236,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
           data-paper-shape={shape ? note.paper_shape : undefined}
           style={shape ? { clipPath: `url(#paper-${note.paper_shape})` } : undefined}
         >
-          <div className="note__canvas" aria-hidden="true">
-            <DrawingLayer className="note__draw" strokes={note.drawing.strokes} shapes={note.drawing.shapes} palette={palette} />
-            {note.texts.map((text, i) =>
-              text.body.trim() ? (
-                <NoteText key={i} text={text} palette={palette} fit={textSpace(text)} right={right} />
-              ) : null,
-            )}
-            {note.stickers.filter((s) => stickerSource(s.id)).map((s, i) => (
-              <span
-                key={`${s.id}-${i}`}
-                className="note__sticker"
-                data-sticker={s.id}
-                style={{
-                  left: pct(s.x),
-                  top: pct(s.y),
-                  transform: `translate(-50%, -50%) rotate(${num(s.rotation)}deg) scale(${num(s.scale)})`,
-                }}
-              >
-                <StickerImage id={s.id} />
-              </span>
-            ))}
-          </div>
+          <NoteCanvas note={note} palette={palette} />
         </div>
       </div>
       {magnet ? (

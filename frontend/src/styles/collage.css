@@ -147,7 +147,8 @@
   cursor: grabbing;
 }
 
-.fv--panning .world {
+.fv--panning .world,
+.fv--zooming .world {
   will-change: transform;
 }
 
@@ -206,6 +207,8 @@
   top: 12px;
   width: 990px;
   height: 1530px;
+  /* Its own layer: the photo and its cut-out shadows are not redrawn when a note above it moves. */
+  transform: translateZ(0);
 }
 
 /* White cut-out edge and drop shadow around the clipped photo. */
@@ -397,12 +400,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .note {
     transition: transform var(--dur-fast);
-  }
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .note {
-    transition: none;
   }
 }
 

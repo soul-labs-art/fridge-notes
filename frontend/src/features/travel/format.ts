@@ -2,9 +2,16 @@ import type { TFunction } from 'i18next'
 
 import { dateKey, dateMs } from './dates'
 
+/** Creating a formatter is slow, and the calendar names a month in every one of its days: keep one per language. */
+const monthFormats = new Map<string, Intl.DateTimeFormat>()
+function monthFormat(lang: string) {
+  let format = monthFormats.get(lang)
+  if (!format) monthFormats.set(lang, (format = new Intl.DateTimeFormat(lang, { month: 'long', timeZone: 'UTC' })))
+  return format
+}
+
 /** Month name of a UTC date in the UI language ("December" / "diciembre"). */
-export const monthName = (lang: string, date: string) =>
-  new Intl.DateTimeFormat(lang, { month: 'long', timeZone: 'UTC' }).format(dateMs(date))
+export const monthName = (lang: string, date: string) => monthFormat(lang).format(dateMs(date))
 
 const parts = (lang: string, date: string) => ({ day: Number(date.slice(8, 10)), month: monthName(lang, date) })
 

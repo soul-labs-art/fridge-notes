@@ -2,6 +2,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -35,6 +36,8 @@ import { DOOR, PAN_STEP, PAN_STEP_FAST, ZOOM_STEP, pointerToDoor, type View } fr
 
 /** setTimeout cannot wait longer than this (a signed 32-bit number of milliseconds). */
 const MAX_TIMER_MS = 2 ** 31 - 1
+/** A wheel zoom is over after this long without a step. */
+const WHEEL_REST_MS = 140
 const NOTHING_LEAVING: Record<string, Leaving> = {}
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
@@ -56,7 +59,7 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
 /** The whole fridge: photo, door and notes inside a world you can zoom and pan (S16, S19). */
-export function FridgeViewport() {
+export const FridgeViewport = memo(function FridgeViewport() {
   const { t } = useTranslation()
   const notesQuery = useNotes()
   const fridgeQuery = useFridge()
@@ -108,15 +111,23 @@ export function FridgeViewport() {
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    let rest: ReturnType<typeof setTimeout> | undefined
     const onWheel = (event: WheelEvent) => {
       event.preventDefault()
+      // While the wheel turns the painted fridge is only scaled; it is drawn sharp again once the wheel rests.
+      el.classList.add('fv--zooming')
+      clearTimeout(rest)
+      rest = setTimeout(() => el.classList.remove('fv--zooming'), WHEEL_REST_MS)
       const box = el.getBoundingClientRect()
       const dy = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
       const rate = event.ctrlKey ? 0.012 : 0.0016
       useFridgeView.getState().zoomBy(Math.exp(-dy * rate), toLocal(event.clientX - box.left), toLocal(event.clientY - box.top))
     }
     el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
+    return () => {
+      clearTimeout(rest)
+      el.removeEventListener('wheel', onWheel)
+    }
   }, [])
 
   const queryClient = useQueryClient()
@@ -383,4 +394,4 @@ export function FridgeViewport() {
       )}
     </div>
   )
-}
+})

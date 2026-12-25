@@ -109,9 +109,8 @@ function Properties() {
   const base = selected ?? today
   const previous = addDays(base, mode === 'week' ? -7 : -1)
   const next = addDays(base, mode === 'week' ? 7 : 1)
-  const weekdays = Array.from({ length: 7 }, (_, i) =>
-    new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' }).format(Date.UTC(2024, 0, 1 + i)),
-  )
+  const weekdayFormat = new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' })
+  const weekdays = Array.from({ length: 7 }, (_, i) => weekdayFormat.format(Date.UTC(2024, 0, 1 + i)))
 
   return (
     <Cutout className="dtp">
