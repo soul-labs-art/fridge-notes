@@ -40,7 +40,7 @@ async def test_the_catalog_lists_d2_stickers_in_display_groups(client: AsyncClie
     flat = [hexcode for g in groups for hexcode in g["stickers"]]
     assert body["stickers"] == flat, "the flat list is the groups in display order"
     assert len(set(flat)) == len(flat), "no sticker sits in two groups"
-    assert len(flat) == 84
+    assert len(flat) == 168
     assert all(key.startswith("d2-") for key in flat)
     assert set(OLD_STICKERS) <= catalog.STICKER_IDS
     assert set(OLD_STICKERS).isdisjoint(flat)

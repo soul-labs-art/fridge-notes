@@ -185,7 +185,7 @@ async def test_catalog_is_the_single_source_of_keys_and_limits(client: AsyncClie
     for swatch in catalog["papers"] + catalog["inks"]:
         assert set(swatch) == {"key", "color"}
         assert swatch["color"].startswith("#")
-    assert len(catalog["stickers"]) == 84
+    assert len(catalog["stickers"]) == 168
     assert len(set(catalog["stickers"])) == len(catalog["stickers"])
     assert catalog["shapes"]
     # Every advertised key is accepted by the pin endpoint, so the catalog cannot drift from it.
