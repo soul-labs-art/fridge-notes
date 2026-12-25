@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import App from '../../App'
 import { HOURS, makeNote, mockApi, notesBody, reported } from '../../test/fixtures'
@@ -67,6 +67,36 @@ describe('on-note actions follow hover, focus and touch (L35)', () => {
     expect(reportButton(other)).toBeTruthy()
     fireEvent.pointerDown(document.body, { pointerId: 5, pointerType: 'touch' })
     expect(reportButton(other)).toBeNull()
+  })
+
+  it('go on a touch elsewhere on the fridge even if a button of the note kept the focus', async () => {
+    const { note } = await fridgeWith()
+    const touch = { pointerId: 5, pointerType: 'touch' }
+    fireEvent.pointerDown(note, touch)
+    fireEvent.pointerUp(note, touch)
+    act(() => reportButton(note)!.focus())
+
+    const fridge = document.getElementById('fridge')!
+    fireEvent.pointerDown(fridge, touch)
+    fireEvent.pointerUp(fridge, touch)
+
+    expect(reportButton(note)).toBeNull()
+  })
+
+  it('paint the heart as soon as it is pressed, and unpaint it if the server refuses', async () => {
+    const { fetchMock, note } = await fridgeWith()
+    let refuse: (reason: Error) => void = () => undefined
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url.endsWith('/like') ? new Promise((_, reject) => { refuse = reject }) : (fetchMock as unknown as typeof fetch)(url, init))
+    fireEvent.mouseEnter(note)
+    const like = note.querySelector('.note__like-button')!
+    expect(like.getAttribute('aria-pressed')).toBe('false')
+
+    fireEvent.click(like)
+    await waitFor(() => expect(like.getAttribute('aria-pressed')).toBe('true'))
+    act(() => refuse(new TypeError('Failed to fetch')))
+
+    await waitFor(() => expect(like.getAttribute('aria-pressed')).toBe('false'))
   })
 
   it('never change the note or call the server just by being revealed', async () => {

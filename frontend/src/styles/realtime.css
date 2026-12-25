@@ -206,7 +206,7 @@
   color: #2b2216;
 }
 
-.note__like-button[aria-pressed='true'] svg {
+.note__like-button[aria-pressed='true'] :is(svg, .note__like-fill) {
   fill: #c0262d;
 }
 
