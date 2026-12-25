@@ -74,12 +74,12 @@ function Properties() {
     if (nextMode === 'week') time.goToWeek(date)
     else time.goToDay(date)
     goTo(date, false)
-    if (closeOnMobile && !window.matchMedia(desktopQuery).matches) close()
+    if (closeOnMobile && !window.matchMedia(desktopQuery).matches) close(false)
   }
 
-  const close = () => {
+  const close = (restoreFocus = true) => {
     useTimeTravel.getState().setOpen(false)
-    document.getElementById(CLOCK_BUTTON_ID)?.focus()
+    if (restoreFocus) document.getElementById(CLOCK_BUTTON_ID)?.focus()
   }
 
   const onGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -130,7 +130,7 @@ function Properties() {
           <div className="title-bar-text">
             <h2 id="dtp-title">{t('travel.window')}</h2>
           </div>
-          <button type="button" className="tbb" aria-label={t('travel.close')} data-tip={t('travel.close')} onClick={close}>
+          <button type="button" className="tbb" aria-label={t('travel.close')} data-tip={t('travel.close')} onClick={(event) => close(event.detail === 0)}>
             <svg viewBox="0 0 12 12" width="12" height="12" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
               <path d="M2 2h2v2H2zM4 4h2v2H4zM6 6h2v2H6zM8 8h2v2H8zM8 2h2v2H8zM6 4h2v2H6zM4 6h2v2H4zM2 8h2v2H2z" />
             </svg>

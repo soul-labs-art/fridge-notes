@@ -80,7 +80,10 @@ function ComposerWindow() {
             className="tbb"
             aria-label={t('composer.minimize')}
             data-tip={t('composer.minimize')}
-            onClick={() => useComposer.getState().close()}
+            onClick={(event) => {
+              if (event.detail === 0) useComposer.getState().close()
+              else useComposer.getState().collapse()
+            }}
           >
             <i aria-hidden="true" />
             </button>

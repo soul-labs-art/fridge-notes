@@ -48,6 +48,7 @@ button {
   color: #000;
   text-shadow: none;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 button:disabled {
