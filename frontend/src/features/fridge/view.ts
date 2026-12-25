@@ -87,7 +87,7 @@ export function reveal(view: View, viewport: Viewport, rect: Rect, margin = REVE
 
 /** How much a hovered or focused note grows so it is readable at low zoom. */
 export function hoverScale(zoom: number): number {
-  return clamp(0.85 / zoom, 1.12, 2.2)
+  return 1.25 * clamp(0.85 / zoom, 1.12, 2.2)
 }
 
 /** The memory banner is a paper cut-out this wide, taped over the centre of the door (S27). */

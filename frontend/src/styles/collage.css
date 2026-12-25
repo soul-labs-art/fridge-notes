@@ -400,6 +400,12 @@
   }
 }
 
+@media (hover: none) and (pointer: coarse) {
+  .note {
+    transition: none;
+  }
+}
+
 .note--square {
   background-color: color-mix(in srgb, var(--paper) calc(100% - var(--age) * 46%), var(--c-aged));
   box-shadow:
