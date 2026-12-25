@@ -89,7 +89,9 @@ def test_the_same_visitor_connecting_many_times_counts_once_a_day(
     assert total(a, fridge.slug) == total(b, fridge.slug) == 1
 
 
-def test_two_browsers_on_one_network_count_once_each(workers: Workers, new_fridge: NewFridge) -> None:
+def test_two_browsers_on_one_network_count_once_each(
+    workers: Workers, new_fridge: NewFridge
+) -> None:
     fridge = new_fridge()
     client = workers()
     first = "9de5d886-8017-472a-b9b6-012eb8483c30"
