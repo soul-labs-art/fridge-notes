@@ -380,12 +380,12 @@
 }
 
 /* Hover or keyboard focus raises a note over the ones covering it; stored z is untouched (L21). */
-.note:is(:hover, :focus-within, [data-revealed]) {
+.note:is(:focus-within, [data-revealed]) {
   z-index: var(--zraise);
   --fade-now: 0;
 }
 
-.note:is(:hover, :focus-visible, [data-revealed]) {
+.note:is(:focus-visible, [data-revealed]) {
   transform: translate(-50%, -50%) rotate(var(--tilt)) scale(var(--hs, 1.2));
 }
 

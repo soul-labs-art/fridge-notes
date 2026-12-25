@@ -53,12 +53,15 @@ describe('on-note actions follow hover, focus and touch (L35)', () => {
     const other = screen.getByRole('article', { name: 'body b' })
 
     fireEvent.pointerDown(note, { pointerId: 5, pointerType: 'touch' })
+    expect(reportButton(note)).toBeNull()
+    fireEvent.pointerUp(note, { pointerId: 5, pointerType: 'touch' })
     expect(reportButton(note)).toBeTruthy()
     fireEvent.mouseLeave(note)
     expect(reportButton(note)).toBeTruthy()
     fireEvent.pointerDown(within(note).getByRole('button', { name: 'Report this note' }), { pointerId: 5, pointerType: 'touch' })
     expect(reportButton(note)).toBeTruthy()
     fireEvent.pointerDown(other, { pointerId: 5, pointerType: 'touch' })
+    fireEvent.pointerUp(other, { pointerId: 5, pointerType: 'touch' })
 
     expect(reportButton(note)).toBeNull()
     expect(reportButton(other)).toBeTruthy()

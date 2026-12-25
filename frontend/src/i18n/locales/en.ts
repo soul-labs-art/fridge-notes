@@ -91,12 +91,6 @@ const en: Messages = {
     count_one: '{{count}} person in the kitchen',
     count_other: '{{count}} people in the kitchen',
   },
-  realtime: {
-    retrying: 'Reconnecting live updates…',
-    failed: 'Live updates stopped because of a connection problem. Reload the page to connect again.',
-    forbidden: 'This page is not allowed to connect to the live fridge.',
-    not_found: 'This fridge does not exist, so there are no live updates.',
-  },
   report: {
     open: 'Report this note',
     reported: 'You reported this note',

@@ -119,7 +119,7 @@ interface Props {
 export const NoteView = memo(function NoteView({ note, rank, now, palette, leaving, onGone, readOnly, staticNote }: Props) {
   const { t } = useTranslation()
   const root = useRef<HTMLElement>(null)
-  const reveal = useReveal(() => root.current)
+  const reveal = useReveal(root, staticNote || leaving ? null : note.id)
   const reported = useReport((s) => s.reported.includes(note.id))
   const life = lifeFraction(note, now)
   const shape = paperShapeOf(note.paper_shape)
@@ -189,6 +189,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
       tabIndex={staticNote ? undefined : leaving ? -1 : 0}
       aria-label={name}
       data-revealed={(!staticNote && reveal.revealed) || undefined}
+      data-tap-note={!staticNote && !leaving ? note.id : undefined}
       {...reveal.handlers}
       onFocus={(event) => {
         reveal.handlers.onFocus()

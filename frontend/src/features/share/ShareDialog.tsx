@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQueries } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Close } from 'pixelarticons/react/Close.js'
@@ -13,7 +13,7 @@ export function ShareDialog() {
   return target ? <ShareOptions key={shareUrl(target)} target={target} /> : null
 }
 
-function ExportPreview({ file, label }: { file: File; label: string }) {
+function ExportPreview({ file, label, hidden }: { file: File; label: string; hidden: boolean }) {
   const image = useRef<HTMLImageElement>(null)
   useEffect(() => {
     const element = image.current
@@ -23,7 +23,7 @@ function ExportPreview({ file, label }: { file: File; label: string }) {
     return () => URL.revokeObjectURL(source)
   }, [file])
 
-  return <img ref={image} alt={label} />
+  return <img ref={image} alt={label} hidden={hidden} />
 }
 
 function ShareOptions({ target }: { target: ShareTarget }) {
@@ -40,23 +40,36 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   const lang = i18n.resolvedLanguage ?? i18n.language
   const url = shareUrl(target, lang)
   const message = t('note' in target ? 'share.messageNote' : 'share.messageFridge')
-  const imagePath = shareImagePath(target, format, lang)
-  const image = useQuery({
-    queryKey: ['share-png', imagePath],
-    queryFn: async ({ signal }) => {
-      const timeout = AbortSignal.timeout(35_000)
-      const response = await fetch(imagePath, { cache: 'no-store', signal: AbortSignal.any([signal, timeout]) })
-      if (!response.ok) throw new Error('share_unavailable')
-      const blob = await response.blob()
-      if (blob.type !== 'image/png' || blob.size === 0) throw new Error('share_unavailable')
-      return new File([blob], `fridge-notes-${format}.png`, { type: blob.type })
-    },
-    retry: false,
-    refetchOnWindowFocus: false,
-    staleTime: 0,
-    gcTime: 0,
+  const images = useQueries({
+    queries: formats.map((item) => {
+      const path = shareImagePath(target, item, lang)
+      return {
+        queryKey: ['share-png', path],
+        queryFn: async ({ signal }: { signal: AbortSignal }) => {
+          const timeout = AbortSignal.timeout(35_000)
+          const response = await fetch(path, { cache: 'no-store', signal: AbortSignal.any([signal, timeout]) })
+          if (!response.ok) throw new Error('share_unavailable')
+          const blob = await response.blob()
+          if (blob.type !== 'image/png' || blob.size === 0) throw new Error('share_unavailable')
+          return new File([blob], `fridge-notes-${item}.png`, { type: blob.type })
+        },
+        enabled: false,
+        retry: false,
+        staleTime: Infinity,
+        gcTime: 0,
+      }
+    }),
   })
-  const file = image.isSuccess && !image.isFetching ? image.data : null
+  const image = images[formats.indexOf(format)]
+  const preparing = images.some((item) => item.fetchStatus !== 'idle')
+  // Keep all three results while the dialog is open. Generate one at a time, starting with the selected format.
+  const next = preparing || image.isError
+    ? undefined
+    : (image.isPending ? image : images.find((item) => item.isPending))?.refetch
+  useEffect(() => {
+    void next?.({ cancelRefetch: false })
+  }, [next])
+  const file = image.data
   const storyImage = nativeShare && format === 'story' && file ? { files: [file] } : null
 
   useEffect(() => {
@@ -137,11 +150,14 @@ function ShareOptions({ target }: { target: ShareTarget }) {
       <div className="window-body share-dialog__body">
         <div className={`share-dialog__preview share-dialog__preview--${format}`}>
           <div className="share-frame share-frame--preview">
-            {file ? <ExportPreview file={file} label={t('share.preview')} /> : (
+            {images.map((item, index) => item.data && (
+              <ExportPreview key={formats[index]} file={item.data} label={t('share.preview')} hidden={format !== formats[index]} />
+            ))}
+            {!file && (
               <div className="share-dialog__placeholder">
-                <p role="status">{t(image.isFetching ? 'share.preparing' : 'share.unavailable')}</p>
-                {!image.isFetching && image.isError && (
-                  <button type="button" onClick={() => void image.refetch()}>{t('fridge.retry')}</button>
+                <p role="status">{t(image.isError && !image.isFetching ? 'share.unavailable' : 'share.preparing')}</p>
+                {image.isError && !image.isFetching && (
+                  <button type="button" disabled={preparing} onClick={() => void image.refetch()}>{t('fridge.retry')}</button>
                 )}
               </div>
             )}

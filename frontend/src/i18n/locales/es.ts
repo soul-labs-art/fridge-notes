@@ -87,12 +87,6 @@ const es = {
     count_one: '{{count}} persona en la cocina',
     count_other: '{{count}} personas en la cocina',
   },
-  realtime: {
-    retrying: 'Reconectando las actualizaciones en vivo…',
-    failed: 'Las actualizaciones en vivo se detuvieron por un problema de conexión. Recarga la página para volver a conectar.',
-    forbidden: 'Esta página no tiene permiso para conectarse a la heladera en vivo.',
-    not_found: 'Esta heladera no existe, así que no hay actualizaciones en vivo.',
-  },
   report: {
     open: 'Reportar esta nota',
     reported: 'Reportaste esta nota',

@@ -110,14 +110,14 @@ describe('reconnect backoff', () => {
 })
 
 describe('what a client does not retry', () => {
-  it.each([1003, 1009])('close %s says live updates stopped, and does not reconnect', async (code) => {
+  it.each([1003, 1009])('close %s stops silently and does not reconnect', (code) => {
     mockApi({})
     render(<App />)
     act(() => lastSocket().open())
 
     act(() => lastSocket().drop(code))
 
-    expect((await screen.findByRole('alert')).textContent).toContain('Live updates stopped because of a connection problem.')
+    expect(screen.queryByRole('alert')).toBeNull()
     expect(MockSocket.instances).toHaveLength(1)
   })
 })

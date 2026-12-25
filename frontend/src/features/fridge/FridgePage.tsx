@@ -21,7 +21,6 @@ import { TimeBanner, TravelAnnouncement } from '../travel/TimeBanner'
 import { useTimeTravelUrl } from '../travel/useTimeTravelUrl'
 import { FridgeViewport } from './FridgeViewport'
 import { Minimap } from './Minimap'
-import { RealtimeStatus } from './RealtimeStatus'
 
 /** Fridge page, live, laid out like the approved collage (design/fridge-notes/05-collage.html). */
 export function FridgePage() {
@@ -62,7 +61,6 @@ export function FridgePage() {
         <DateTimeWindow />
         <PinStatus />
         <RateLimitTimer />
-        <RealtimeStatus />
         <ReportNotice />
         <TravelAnnouncement />
       </main>

@@ -63,19 +63,12 @@ describe('connection', () => {
     expect([0, 1, 5, 20].map(retryDelay)).toEqual([250, 500, 5000, 5000])
   })
 
-  it.each([
-    [4404, 'en', 'This fridge does not exist, so there are no live updates.'],
-    [4403, 'en', 'This page is not allowed to connect to the live fridge.'],
-    [4404, 'es', 'Esta heladera no existe, así que no hay actualizaciones en vivo.'],
-    [4403, 'es', 'Esta página no tiene permiso para conectarse a la heladera en vivo.'],
-  ] as const)('stops for close code %s and says why (%s)', async (code, lang, message) => {
+  it.each([4404, 4403])('stops silently for close code %s', async (code) => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
     const { socket } = await connect()
-    fireEvent.click(screen.getByRole('button', { name: lang === 'es' ? 'Español' : 'English' }))
-
     act(() => socket.drop(code))
 
-    expect((await screen.findByRole('alert')).textContent).toContain(message)
+    expect(screen.queryByRole('alert')).toBeNull()
     await new Promise((resolve) => setTimeout(resolve, 900))
     expect(MockSocket.instances).toHaveLength(1)
   })

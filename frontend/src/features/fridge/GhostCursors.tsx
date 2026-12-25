@@ -1,8 +1,9 @@
-import { type CSSProperties, useEffect } from 'react'
+import { type CSSProperties, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { uniqueNamesGenerator } from 'unique-names-generator'
 
 import { useRealtime } from '../../store/realtime'
+import { useFridgeView } from '../../store/fridgeView'
 
 const SWEEP_MS = 250
 const pct = (v: number) => `${Math.round(v * 10000) / 100}%`
@@ -39,6 +40,17 @@ export function GhostCursors() {
   const { i18n } = useTranslation()
   const cursors = useRealtime((s) => s.cursors)
   const any = Object.keys(cursors).length > 0
+  const layer = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const element = layer.current
+    if (!any || !element) return
+    const scaleCursors = (zoom: number) => element.style.setProperty('--inv', (1 / zoom).toFixed(3))
+    scaleCursors(useFridgeView.getState().zoom)
+    return useFridgeView.subscribe(({ zoom }, previous) => {
+      if (zoom !== previous.zoom) scaleCursors(zoom)
+    })
+  }, [any])
 
   // A cursor nobody has updated for ~3 s belongs to someone who left or went still.
   useEffect(() => {
@@ -48,7 +60,7 @@ export function GhostCursors() {
   }, [any])
 
   return (
-    <div className="ghosts" aria-hidden="true">
+    <div className="ghosts" aria-hidden="true" ref={layer}>
       {Object.entries(cursors).map(([id, ghost]) => (
         <div
           key={id}

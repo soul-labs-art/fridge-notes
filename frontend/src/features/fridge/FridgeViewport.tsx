@@ -30,7 +30,8 @@ import { NOTE_SCALE } from './geometry'
 import { NoteView } from './NoteView'
 import { buildPalette } from './palette'
 import { toLocal } from '../../ui/scale'
-import { DOOR, PAN_STEP, PAN_STEP_FAST, ZOOM_STEP, hoverScale, pointerToDoor, type View } from './view'
+import { tapFridgeNote } from './useReveal'
+import { DOOR, PAN_STEP, PAN_STEP_FAST, ZOOM_STEP, pointerToDoor, type View } from './view'
 
 /** setTimeout cannot wait longer than this (a signed 32-bit number of milliseconds). */
 const MAX_TIMER_MS = 2 ** 31 - 1
@@ -47,15 +48,12 @@ interface Gesture {
   pinchDistance?: number
   cursor?: Point
   box?: { left: number; top: number }
+  note?: string
+  touch?: boolean
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
-
-function updateAffordanceScale(viewport: HTMLElement, zoom: number) {
-  viewport.style.setProperty('--hs', hoverScale(zoom).toFixed(2))
-  viewport.style.setProperty('--inv', (1 / zoom).toFixed(3))
-}
 
 /** The whole fridge: photo, door and notes inside a world you can zoom and pan (S16, S19). */
 export function FridgeViewport() {
@@ -75,17 +73,12 @@ export function FridgeViewport() {
   const gesture = useRef<Gesture>({ pointers: new Map(), last: { x: 0, y: 0 }, moved: false })
 
   useLayoutEffect(() => {
-    const viewport = ref.current
     const scene = world.current
-    if (!viewport || !scene) return
+    if (!scene) return
     // Move one layer without rerendering the fridge, its notes or the live cursors.
     const paint = ({ zoom, tx, ty }: View, previous?: View) => {
       if (!previous || zoom !== previous.zoom || tx !== previous.tx || ty !== previous.ty) {
         scene.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${zoom})`
-      }
-      // Updating inherited CSS variables on every pinch frame restyles the notes.
-      if ((!previous || zoom !== previous.zoom) && gesture.current.pinchDistance === undefined) {
-        updateAffordanceScale(viewport, zoom)
       }
     }
     paint(useFridgeView.getState())
@@ -213,7 +206,7 @@ export function FridgeViewport() {
       g.last = center
     } else if (g.moved || distance(a, g.last) >= 4) {
       g.moved = true
-      element.classList.add('fv--panning')
+      if (!g.touch) element.classList.add('fv--panning')
       view.pan(toLocal(a.x - g.last.x), toLocal(a.y - g.last.y))
       g.last = a
     }
@@ -222,8 +215,14 @@ export function FridgeViewport() {
 
   useEffect(() => {
     const active = gesture.current
+    const outside = (event: globalThis.PointerEvent) => {
+      if (event.target instanceof Node && !ref.current?.contains(event.target)) tapFridgeNote(null)
+    }
+    document.addEventListener('pointerdown', outside)
     return () => {
       if (active.frame !== undefined) cancelAnimationFrame(active.frame)
+      document.removeEventListener('pointerdown', outside)
+      tapFridgeNote(null)
     }
   }, [])
 
@@ -232,7 +231,15 @@ export function FridgeViewport() {
     const g = gesture.current
     if (g.pointers.size >= 2) return
     flushGesture(event.currentTarget)
-    if (!g.pointers.size) g.box = event.currentTarget.getBoundingClientRect()
+    if (!g.pointers.size) {
+      g.box = event.currentTarget.getBoundingClientRect()
+      g.touch = event.pointerType === 'touch'
+      g.note = event.target instanceof Element
+        ? event.target.closest<HTMLElement>('[data-tap-note]')?.dataset.tapNote
+        : undefined
+    }
+    // A touch that starts on a note can become a drag. Delay focus and reveal until it is a tap.
+    if (g.touch) event.preventDefault()
     const point = { x: event.clientX, y: event.clientY }
     g.pointers.set(event.pointerId, point)
     const [a, b] = g.pointers.values()
@@ -240,7 +247,7 @@ export function FridgeViewport() {
     if (b) {
       g.last = midpoint(a, b)
       g.pinchDistance = Math.max(1, distance(a, b))
-      event.currentTarget.classList.add('fv--panning')
+      if (!g.touch) event.currentTarget.classList.add('fv--panning')
     } else g.last = point
     capture(event.currentTarget, event.pointerId)
   }
@@ -262,7 +269,6 @@ export function FridgeViewport() {
     const g = gesture.current
     if (!g.pointers.has(event.pointerId)) return
     flushGesture(event.currentTarget)
-    if (g.pinchDistance !== undefined) updateAffordanceScale(event.currentTarget, useFridgeView.getState().zoom)
     g.pointers.delete(event.pointerId)
     g.pinchDistance = undefined
     g.cursor = undefined
@@ -270,11 +276,15 @@ export function FridgeViewport() {
     if (rest) g.last = rest
     else {
       g.box = undefined
-      ref.current?.classList.remove('fv--panning')
+      if (!g.touch) event.currentTarget.classList.remove('fv--panning')
     }
     if (rest || g.moved || event.type !== 'pointerup') return
     const draft = useComposer.getState()
-    if (draft.phase !== 'placing' || draft.submitting) return
+    if (draft.phase !== 'placing') {
+      if (g.touch) tapFridgeNote(g.note ?? null)
+      return
+    }
+    if (draft.submitting) return
     const { x, y } = pointerToDoor(useFridgeView.getState(), event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY)
     if (x < 0 || x > 1 || y < 0 || y > 1) return
     draft.moveDoor(x, y)

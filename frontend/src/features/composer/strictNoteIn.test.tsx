@@ -376,7 +376,7 @@ describe('translations cover everything the catalog and the server can name', ()
       'past_view_read_only', 'payload_too_large', 'network', 'unknown', 'invalid_note_field.text',
       'invalid_note_field.drawing', 'invalid_note_field.stickers',
     ]
-    const others = ['realtime.forbidden', 'realtime.not_found', 'presence.none', 'report.open', 'report.title', 'report.question', 'report.registered', 'report.removed']
+    const others = ['presence.none', 'report.open', 'report.title', 'report.question', 'report.registered', 'report.removed']
 
     expect([...codes.map((c) => `errors.${c}`), ...others].filter((k) => !i18n.exists(k))).toEqual([])
     expect(i18n.exists('presence.count', { count: 1 })).toBe(true)

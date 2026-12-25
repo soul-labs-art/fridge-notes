@@ -470,7 +470,7 @@
   aspect-ratio: var(--preview-ratio);
 }
 
-.share-frame--preview > img {
+.share-frame--preview > img:not([hidden]) {
   display: block;
   width: 100%;
   height: 100%;
