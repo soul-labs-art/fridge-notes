@@ -334,12 +334,27 @@ describe('timers', () => {
     mockApi({ notes: { body: notesBody([makeNote('a', HOURS, { expires_at: soon }), makeNote('b', HOURS, { x: 0.2 })]) } })
     render(<App />)
     await settle(50)
-    expect(screen.getByText('2 / 150 notes')).toBeTruthy()
+    expect(screen.getByText('Room for 148 more notes')).toBeTruthy()
 
     await settle(1100)
 
     expect(screen.getByRole('article', { name: 'body a' }).classList.contains('note--fall')).toBe(true)
-    expect(screen.getByText('1 / 150 notes')).toBeTruthy()
+    expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
+  })
+
+  it('the room left follows pins and falls up to full and back, in the singular too', async () => {
+    mockApi({ fridge: { body: { ...fridge, visible_count: 148 } } })
+    render(<App />)
+    act(() => lastSocket().open())
+    expect(await screen.findByText('Room for 2 more notes')).toBeTruthy()
+
+    act(() => lastSocket().receive(pinned('p1')))
+    expect(await screen.findByText('Room for 1 more note')).toBeTruthy()
+    act(() => lastSocket().receive(pinned('p2', { x: 0.2 })))
+    expect(await screen.findByText('The fridge is full')).toBeTruthy()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    act(() => lastSocket().receive({ type: 'note.fallen', id: 'p1', fell_at: NOW.toISOString(), reason: 'capacity' }))
+    expect(await screen.findByText('Room for 1 more note')).toBeTruthy()
   })
 })
 
@@ -481,7 +496,7 @@ describe('reports', () => {
 
   it('hidden:true and then the live hidden event fade the note once and count it once', async () => {
     await boot(() => ({ status: 202, body: { hidden: true } }))
-    expect(screen.getByText('2 / 150 notes')).toBeTruthy()
+    expect(screen.getByText('Room for 148 more notes')).toBeTruthy()
     const { note, dialog } = await open()
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Report' }))
@@ -491,10 +506,10 @@ describe('reports', () => {
 
     expect(note.classList.contains('note--fade')).toBe(true)
     expect(document.querySelectorAll('.note--fade')).toHaveLength(1)
-    expect(screen.getByText('1 / 150 notes')).toBeTruthy()
+    expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
     fireEvent.animationEnd(note)
     await settle(0)
     expect(screen.queryByRole('article', { name: 'body a' })).toBeNull()
-    expect(screen.getByText('1 / 150 notes')).toBeTruthy()
+    expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
   })
 })

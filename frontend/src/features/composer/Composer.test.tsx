@@ -140,7 +140,7 @@ describe('composer panel', () => {
     mockApi({})
     render(<App />)
 
-    expect(screen.getByRole('link', { name: 'About and credits' }).getAttribute('href')).toContain('/about')
+    expect(screen.getByRole('link', { name: 'About this fridge' }).getAttribute('href')).toContain('/about')
     expect(screen.queryByRole('link', { name: 'OpenMoji' })).toBeNull()
   })
 
@@ -179,7 +179,7 @@ describe('building the note', () => {
     choose(/Paper shape/, /Heart/)
     tool('Write')
     tap(0.3, 0.4)
-    type('Hola nevera')
+    type('Hola heladera')
     choose(/Handwriting/, /Gaegu/)
     fireEvent.click(screen.getByRole('radio', { name: 'Blue ink' }))
     tool('Draw')
@@ -210,7 +210,7 @@ describe('building the note', () => {
       x: body.x,
       y: body.y,
       rotation: 6,
-      texts: [{ body: 'Hola nevera', x: 0.3, y: 0.4, rotation: 0, color: 'blue', font: 'gaegu' }],
+      texts: [{ body: 'Hola heladera', x: 0.3, y: 0.4, rotation: 0, color: 'blue', font: 'gaegu' }],
       drawing: {
         strokes: [
           { points: [[0.1, 0.1], [0.5, 0.5]], color: 'blue' },

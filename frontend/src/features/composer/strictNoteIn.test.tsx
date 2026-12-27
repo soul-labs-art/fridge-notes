@@ -108,7 +108,7 @@ function rng(seed: number) {
 }
 
 const TOOLS: Tool[] = ['select', 'pen', 'eraser', 'text']
-const WORDS = ['hola', 'nevera', '  ', '\n', 'ñandú', '😀', 'té', '\u0000', '<b>', '   ', 'a'.repeat(40)]
+const WORDS = ['hola', 'heladera', '  ', '\n', 'ñandú', '😀', 'té', '\u0000', '<b>', '   ', 'a'.repeat(40)]
 
 describe('every note the composer can build satisfies the API schema', () => {
   const limits = CATALOG.limits

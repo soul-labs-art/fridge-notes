@@ -42,32 +42,16 @@
   top: 22px;
   width: 228px;
   height: 66px;
+  display: flex;
+  align-items: center;
   transform: rotate(1.8deg);
   color: #000;
 }
 
 .capacity {
-  display: grid;
-  gap: 4px;
-  padding: 6px 8px;
-}
-
-.capacity__count {
   margin: 0;
+  padding: 6px 8px;
   font: 700 14px/1.2 var(--font-w98);
-}
-
-.capacity__bar {
-  height: 16px;
-  padding: 3px;
-  background: #fff;
-  box-shadow: var(--bevel-sunken);
-}
-
-.capacity__bar i {
-  display: block;
-  height: 100%;
-  background: repeating-linear-gradient(90deg, var(--w98-title-from) 0 10px, transparent 10px 12px);
 }
 
 /* ---- visitors window (98.css .window / .title-bar / .window-body) ---- */
@@ -311,7 +295,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  width: min(576px, calc(100 * var(--vw) - 28px));
+  width: min(640px, calc(100 * var(--vw) - 28px));
   height: 42px;
   padding: 3px 6px;
   background: var(--w98-face);
@@ -389,6 +373,12 @@
 
 .presence i[data-online='true'] {
   background: #169049;
+}
+
+/* The bare number stands in for the sentence where the taskbar is tight (compact.css). */
+.presence__n {
+  display: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .taskbar .share-trigger {
@@ -536,7 +526,7 @@
     width: 150px;
   }
 
-  .capacity__count {
+  .capacity {
     font-size: 12px;
   }
 
@@ -550,10 +540,6 @@
     top: auto;
     bottom: 96px;
     width: min(300px, calc(100 * var(--vw) - 40px));
-  }
-
-  .presence {
-    display: none;
   }
 }
 

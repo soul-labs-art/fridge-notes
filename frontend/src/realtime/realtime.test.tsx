@@ -136,16 +136,16 @@ describe('live notes', () => {
 
   it('moves the capacity count with pins, falls and hides', async () => {
     const { socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS), makeNote('b', HOURS, { x: 0.2 })]) } })
-    await screen.findByText('2 / 150 notes')
+    await screen.findByText('Room for 148 more notes')
 
     receive(socket, { type: 'note.pinned', note: makeNote('c', 0, { x: 0.3 }) })
-    expect(await screen.findByText('3 / 150 notes')).toBeTruthy()
+    expect(await screen.findByText('Room for 147 more notes')).toBeTruthy()
     receive(socket, { type: 'note.fallen', id: 'a', fell_at: NOW.toISOString(), reason: 'capacity' })
-    expect(await screen.findByText('2 / 150 notes')).toBeTruthy()
+    expect(await screen.findByText('Room for 148 more notes')).toBeTruthy()
     receive(socket, { type: 'note.hidden', id: 'b' })
-    expect(await screen.findByText('1 / 150 notes')).toBeTruthy()
+    expect(await screen.findByText('Room for 149 more notes')).toBeTruthy()
     receive(socket, { type: 'note.hidden', id: 'b' })
-    expect(screen.getByText('1 / 150 notes')).toBeTruthy()
+    expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
   })
 
   it('lets a fallen note fall, then takes it off the fridge', async () => {

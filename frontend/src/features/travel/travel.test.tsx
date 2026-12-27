@@ -35,8 +35,8 @@ const calendarReads = (fetchMock: ReturnType<typeof mockApi>) =>
     .filter((u) => u.pathname === '/api/fridges/global/calendar')
     .map((u) => u.searchParams.get('month'))
 
-const openClock = () => fireEvent.click(screen.getByRole('button', { name: /Date and time/ }))
-const dialog = () => screen.getByRole('dialog', { name: 'Date/Time Properties' })
+const openClock = () => fireEvent.click(screen.getByRole('button', { name: /Memories · travel to another day/ }))
+const dialog = () => screen.getByRole('dialog', { name: 'Memories · Date/Time Properties' })
 const day = (name: string) => within(dialog()).getByRole('gridcell', { name })
 const onScreen = () => screen.queryAllByRole('article').map((n) => n.getAttribute('aria-label'))
 const tab = () => screen.getByRole('button', { name: 'New note' }) as HTMLButtonElement
@@ -65,7 +65,7 @@ describe('the clock opens the date and time window', () => {
     expect(calendarReads(fetchMock)).toEqual(['2026-12'])
     expect((within(dialog()).getByRole('combobox', { name: 'Month' }) as HTMLSelectElement).value).toBe('12')
     expect((within(dialog()).getByRole('textbox', { name: 'Year' }) as HTMLInputElement).value).toBe('2026')
-    expect(screen.getByRole('button', { name: /Date and time/ }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('button', { name: /Memories · travel to another day/ }).getAttribute('aria-expanded')).toBe('true')
   })
 
   it('draws an analog clock and a digital one', async () => {
@@ -101,7 +101,7 @@ describe('the clock opens the date and time window', () => {
     openClock()
     fireEvent.keyDown(dialog(), { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('button', { name: /Date and time/ })).toBe(document.activeElement)
+    expect(screen.getByRole('button', { name: /Memories · travel to another day/ })).toBe(document.activeElement)
     openClock()
     openClock()
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -111,9 +111,9 @@ describe('the clock opens the date and time window', () => {
     await boot()
     fireEvent.click(screen.getByRole('button', { name: 'Español' }))
 
-    fireEvent.click(screen.getByRole('button', { name: /Fecha y hora/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Recuerdos · viajar a otro día/ }))
 
-    const win = screen.getByRole('dialog', { name: 'Propiedades de Fecha y hora' })
+    const win = screen.getByRole('dialog', { name: 'Recuerdos · Propiedades de Fecha y hora' })
     expect(await within(win).findByRole('gridcell', { name: '12 de diciembre, 3 notas' })).toBeTruthy()
     expect(within(win).getByRole('button', { name: 'Volver a hoy' })).toBeTruthy()
   })
@@ -137,7 +137,7 @@ describe('one click travels', () => {
   it('says so in Spanish', async () => {
     await boot()
     fireEvent.click(screen.getByRole('button', { name: 'Español' }))
-    fireEvent.click(screen.getByRole('button', { name: /Fecha y hora/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Recuerdos · viajar a otro día/ }))
 
     fireEvent.click(await screen.findByRole('gridcell', { name: '12 de diciembre, 3 notas' }))
 
@@ -239,7 +239,7 @@ describe('one click travels', () => {
     await boot()
     await travelTo12th()
 
-    expect(screen.queryByRole('dialog', { name: 'Date/Time Properties' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Memories · Date/Time Properties' })).toBeNull()
     openClock()
     expect(within(dialog()).getByRole('status').textContent).toBe('Pick another day, or go back to today.')
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Back to today' }))

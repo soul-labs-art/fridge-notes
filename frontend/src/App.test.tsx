@@ -135,14 +135,35 @@ describe('fridge states', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('shows the generic capacity count from the fridge', async () => {
-    mockApi({
-      fridge: { body: { slug: 'global', name: 'global', capacity: 150, note_ttl_seconds: 604800, visible_count: 42 } },
-    })
-    render(<App />)
-    setLanguage('es')
+  const withVisible = (visible_count: number) => ({
+    fridge: { body: { slug: 'global', name: 'global', capacity: 150, note_ttl_seconds: 604800, visible_count } },
+  })
 
-    expect(await screen.findByText('42 / 150 notas')).toBeTruthy()
+  it.each([
+    ['es', 42, 'Caben 108 notas más'],
+    ['en', 42, 'Room for 108 more notes'],
+    ['es', 149, 'Cabe 1 nota más'],
+    ['en', 149, 'Room for 1 more note'],
+    ['es', 150, 'La heladera está llena'],
+    ['en', 150, 'The fridge is full'],
+    ['en', 151, 'The fridge is full'],
+  ] as const)('says how much room is left in plain words (%s, %s notes)', async (lang, visible, text) => {
+    mockApi(withVisible(visible))
+    render(<App />)
+    setLanguage(lang)
+
+    expect(await screen.findByText(text)).toBeTruthy()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText(/\d+ \/ \d+/)).toBeNull()
+  })
+
+  it('has no capacity bar and shows no placeholder number before the fridge loads', async () => {
+    mockApi(withVisible(42))
+    render(<App />)
+
+    expect(screen.getByText('Room for — more notes')).toBeTruthy()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(await screen.findByText('Room for 108 more notes')).toBeTruthy()
   })
 })
 

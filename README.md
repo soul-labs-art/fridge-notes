@@ -156,6 +156,10 @@ client address from `X-Forwarded-For`: only the app's `TRUSTED_PROXY_HOPS` logic
 
 ## History: time travel and calendar
 
+In the page, memories are reached from the yellow clock on the taskbar. It is labelled "Memories" (icon only on
+narrow screens), its accessible name and tooltip read "Memories · travel to another day", and it opens the
+"Memories · Date/Time Properties" window.
+
 Nothing is snapshotted: notes are immutable and never deleted, so the fridge at any instant is rebuilt from
 the table (`created_at`, `fell_at`, `expires_at`, `status`).
 
@@ -309,7 +313,12 @@ backoff (0.5 s doubling to 10 s) when it drops, logging every failure.
 its own count when it changes and repeats it every 5 s; the others keep what they last heard for 15 s,
 so the count of a crashed worker disappears by itself. A worker that starts asks the others for
 their counts instead of waiting for the next heartbeat. Counts are eventually consistent: a socket
-can see a count that is a moment behind.
+can see a count that is a moment behind. The page shows it as "N people in the kitchen" on the taskbar at every
+screen size; on narrow ones only the dot and the number are drawn and the sentence stays as the accessible name.
+
+The top plate turns `capacity - visible_count` into plain text ("Room for 147 more notes", "Room for 1 more note",
+"The fridge is full"), with no bar; it never says which note falls next. The footer link to the project page and
+credits reads "About this fridge".
 
 **Ghost cursors** are ephemeral: nothing is stored. A cursor `id` is random per connection (16 hex
 characters), never derived from the IP or its hash, so reconnecting gives a new one. Each worker

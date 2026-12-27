@@ -17,7 +17,7 @@ const LANGUAGES: { code: Language; label: string }[] = [
   { code: 'en', label: 'English' },
 ]
 
-/** Win98-style taskbar: the language toggle, the live count of visitors and the yellow clock, which opens the date and time window (time travel). */
+/** Win98-style taskbar: the language toggle, the live count of visitors and the yellow clock, which opens the memories window (time travel). */
 export function Taskbar() {
   const { t, i18n } = useTranslation()
   const now = useNow()
@@ -71,7 +71,8 @@ export function Taskbar() {
           </div>
           <p className="presence" role="status" data-tip={t('presence.tip')}>
             <i aria-hidden="true" data-online={presence !== null} />
-            {presence === null ? t('presence.none') : t('presence.count', { count: presence })}
+            <b className="presence__n" aria-hidden="true">{presence ?? '—'}</b>
+            <span className="presence__text">{presence === null ? t('presence.none') : t('presence.count', { count: presence })}</span>
           </p>
           <button
             type="button"
@@ -83,8 +84,9 @@ export function Taskbar() {
             onClick={() => useTimeTravel.getState().setOpen(!open)}
           >
             <CalendarIcon className="clock__icon" />
-            <time dateTime={new Date(now).toISOString()}>{time}</time>
+            <span className="clock__label" aria-hidden="true">{t('travel.memories')}</span>
             <span className="vh">{t('travel.open')}</span>
+            <time dateTime={new Date(now).toISOString()}>{time}</time>
           </button>
         </div>
       </Cutout>

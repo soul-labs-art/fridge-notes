@@ -137,7 +137,7 @@ test('the calendar opens above the editor and preserves its draft', async ({ pag
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const clock = page.locator('#clock-button')
-  const calendar = page.getByRole('dialog', { name: 'Date/Time Properties' })
+  const calendar = page.getByRole('dialog', { name: 'Memories · Date/Time Properties' })
   const editor = page.getByRole('complementary', { name: 'New note' })
   const tab = page.getByRole('button', { name: 'New note' })
   const draft = page.getByRole('textbox', { name: 'Note text' })
@@ -413,7 +413,7 @@ test('a note permalink and its rendered image disappear when the note is hidden'
 test('a narrow screen can open the calendar and the credits by keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 760 })
   await page.goto('/')
-  const clock = page.getByRole('button', { name: /Date and time/i })
+  const clock = page.getByRole('button', { name: /Memories · travel to another day/i })
   await clock.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toBeVisible()
@@ -422,8 +422,26 @@ test('a narrow screen can open the calendar and the credits by keyboard', async 
   const shareBounds = await page.getByRole('button', { name: 'Share this moment' }).boundingBox()
   expect(shareBounds?.x).toBeGreaterThanOrEqual(0)
   expect(shareBounds!.x + shareBounds!.width).toBeLessThanOrEqual(360)
-  await page.getByRole('link', { name: 'About and credits' }).focus()
+  await page.getByRole('link', { name: 'About this fridge' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'About and credits' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'About this fridge' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'OpenMoji' })).toBeVisible()
 })
+
+for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }, { width: 768, height: 1024 }]) {
+  test(`the people in the kitchen indicator is visible on a ${viewport.width}x${viewport.height} screen`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/')
+    const presence = page.getByRole('status').filter({ hasText: /in the kitchen/ })
+    await expect(presence).toBeVisible({ timeout: 15000 })
+    const bounds = await presence.boundingBox()
+    const clock = await page.locator('#clock-button').boundingBox()
+    expect(bounds!.x).toBeGreaterThanOrEqual(0)
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width)
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(clock!.x)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    // Where the taskbar is tight the number stands in for the sentence; the sentence stays its accessible name.
+    if (viewport.width < 600) await expect(presence.locator('.presence__n')).toHaveText(/^\d+$/)
+    await expect(presence).toHaveAccessibleName(/^\d+ (person|people) in the kitchen$/)
+  })
+}

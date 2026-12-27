@@ -80,17 +80,8 @@
   }
 
   .stage .capacity {
-    gap: 3px;
     padding: 0;
-  }
-
-  .stage .capacity__count {
     font-size: 12px;
-  }
-
-  .stage .capacity__bar {
-    height: 9px;
-    padding: 2px;
   }
 
   .stage__main,
@@ -138,8 +129,7 @@
 
   .stage .under .title-bar,
   .stage .mm,
-  .stage .start,
-  .stage .presence {
+  .stage .start {
     display: none;
   }
 
@@ -579,5 +569,27 @@
 
   .stage .visitors__row {
     font-size: 11px;
+  }
+}
+
+/* Phones: the taskbar keeps the presence dot with its number and the clock's icon; the full sentence and "Memories"
+   stay in the accessible name and the tooltip. */
+@media (max-width: calc(600px * 0.9)) {
+  .stage .presence__n {
+    display: inline;
+  }
+
+  .stage .presence__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .stage .clock__label {
+    display: none;
   }
 }

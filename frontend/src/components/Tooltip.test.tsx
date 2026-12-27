@@ -170,8 +170,8 @@ describe('tooltips', () => {
     render(<App />)
     await waitFor(() => expect(screen.queryByText('Loading the fridge…')).toBeNull())
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
-    fireEvent.click(screen.getByRole('button', { name: /Date and time/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Date/Time Properties' })
+    fireEvent.click(screen.getByRole('button', { name: /Memories · travel to another day/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Memories · Date/Time Properties' })
     fakeTimers()
 
     const expected: [Element, string][] = [
@@ -182,7 +182,7 @@ describe('tooltips', () => {
       [screen.getByRole('button', { name: 'Español' }), 'Español'],
       [screen.getByRole('button', { name: 'English' }), 'English'],
       [screen.getByRole('button', { name: 'Share this moment' }), 'Share this moment'],
-      [screen.getByRole('button', { name: /Date and time/ }), 'Date and time'],
+      [screen.getByRole('button', { name: /Memories · travel to another day/ }), 'Memories · travel to another day'],
       [screen.getByText('— people in the kitchen'), 'Visitors connected right now'],
       [within(dialog).getByRole('button', { name: 'Close' }), 'Close'],
       [within(dialog).getByRole('button', { name: 'Previous month' }), 'Previous month'],
