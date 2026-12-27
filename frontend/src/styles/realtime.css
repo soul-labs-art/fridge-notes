@@ -147,6 +147,15 @@
   pointer-events: none;
 }
 
+/* A dog-eared bottom corner (ageing.ts) must not cover a button. */
+.note[data-fold='bl'] .note__actions {
+  padding-left: var(--fs);
+}
+
+.note[data-fold='br'] .note__actions {
+  padding-right: var(--fs);
+}
+
 .note--shaped .note__actions {
   top: 100%;
   bottom: auto;

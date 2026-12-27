@@ -432,6 +432,91 @@
   background-color: color-mix(in srgb, var(--paper) calc(100% - var(--age) * 46%), var(--c-aged));
 }
 
+/*
+ * Ageing beyond colour (S5, wearOf in ageing.ts): creases, stains, a scuffed rim and a curled edge lie on the paper under
+ * the ink; a dog-eared corner is cut out of a square note and folded back over it. All of it follows the note's id and
+ * life, never a clock, and nothing moves.
+ */
+.note__wear {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.note__wear svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.note__wear :is(path, line) {
+  fill: none;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+/* The fold is a share of the paper's width. The note is clipped to a box 48px wider than itself, so its shadow, tape and magnet stay; the folded triangle is cut off along the line of the crease. */
+.note[data-fold] {
+  --fs: calc(var(--fold) * 360px * var(--sc));
+}
+
+.note[data-fold='tl'] {
+  clip-path: polygon(calc(var(--fs) + 48px) -48px, calc(100% + 48px) -48px, calc(100% + 48px) calc(100% + 48px), -48px calc(100% + 48px), -48px var(--fs), 0 var(--fs));
+}
+
+.note[data-fold='tr'] {
+  clip-path: polygon(-48px -48px, calc(100% - var(--fs) - 48px) -48px, 100% var(--fs), calc(100% + 48px) var(--fs), calc(100% + 48px) calc(100% + 48px), -48px calc(100% + 48px));
+}
+
+.note[data-fold='bl'] {
+  clip-path: polygon(-48px -48px, calc(100% + 48px) -48px, calc(100% + 48px) calc(100% + 48px), calc(var(--fs) + 48px) calc(100% + 48px), 0 calc(100% - var(--fs)), -48px calc(100% - var(--fs)));
+}
+
+.note[data-fold='br'] {
+  clip-path: polygon(-48px -48px, calc(100% + 48px) -48px, calc(100% + 48px) calc(100% - var(--fs)), 100% calc(100% - var(--fs)), calc(100% - var(--fs) - 48px) calc(100% + 48px), -48px calc(100% + 48px));
+}
+
+/* The back of the folded corner: paler paper, shaded along the crease (the 50 % of a corner gradient is the crease). */
+.note__flap {
+  position: absolute;
+  z-index: 2;
+  width: var(--fs);
+  height: var(--fs);
+  pointer-events: none;
+  background:
+    linear-gradient(var(--flap-to), transparent 50%, rgba(60, 40, 10, 0.3) 50%, rgba(60, 40, 10, 0) 88%),
+    color-mix(in srgb, color-mix(in srgb, var(--paper) calc(100% - var(--age) * 46%), var(--c-aged)) 68%, #fff);
+}
+
+.note[data-fold='tl'] .note__flap {
+  --flap-to: to bottom right;
+  left: 0;
+  top: 0;
+  clip-path: polygon(100% 0, 0 100%, 100% 100%);
+}
+
+.note[data-fold='tr'] .note__flap {
+  --flap-to: to bottom left;
+  right: 0;
+  top: 0;
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
+.note[data-fold='bl'] .note__flap {
+  --flap-to: to top right;
+  left: 0;
+  bottom: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.note[data-fold='br'] .note__flap {
+  --flap-to: to top left;
+  right: 0;
+  bottom: 0;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
 /* Notes are authored on a 360x368 canvas and shown scaled down on the door. */
 .note__canvas {
   position: absolute;

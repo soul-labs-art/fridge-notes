@@ -343,7 +343,7 @@ describe('notes', () => {
     expect(fade(old)).toBeLessThanOrEqual(0.9)
   })
 
-  it('labels the age of each note', async () => {
+  it('labels the age of each note, only once it is revealed (S3)', async () => {
     mockApi({
       notes: {
         body: notesBody([
@@ -357,7 +357,15 @@ describe('notes', () => {
     render(<App />)
     setLanguage('es')
 
-    const labels = (await screen.findAllByRole('article')).map((n) => within(n).getByText(/^(hace|ahora)/).textContent)
+    const notes = await screen.findAllByRole('article')
+    expect(notes.flatMap((n) => [...n.querySelectorAll('time')])).toHaveLength(0)
+    const labels = notes.map((n) => {
+      fireEvent.mouseEnter(n)
+      const label = within(n).getByText(/^(hace|ahora)/).textContent
+      fireEvent.mouseLeave(n)
+      expect(within(n).queryByText(/^(hace|ahora)/)).toBeNull()
+      return label
+    })
     expect(labels.sort()).toEqual(['ahora', 'hace 12 min', 'hace 3 d', 'hace 5 h'])
   })
 
@@ -377,6 +385,8 @@ describe('notes', () => {
 
     const note = await screen.findByRole('article', { name: 'con forma' })
     const body = within(note).getByText('con forma')
+    expect(within(note).queryByText('hace 2 d')).toBeNull()
+    fireEvent.focus(note)
     const age = within(note).getByText('hace 2 d')
     expect(body.closest('[data-paper-shape]')?.getAttribute('data-paper-shape')).toBe('heart')
     expect(age.closest('[data-paper-shape]')).toBeNull()
