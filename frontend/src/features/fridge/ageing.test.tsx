@@ -47,7 +47,7 @@ describe('ageing curves (S31, L6)', () => {
 
 const IDS = Array.from({ length: 60 }, (_, i) => `0b7e${i.toString(16)}c1-4d2a-49f3-b1c5-${(i * 7919 + 13).toString(16).padStart(12, '0')}`)
 const CORNERS = ['tl', 'tr', 'bl', 'br']
-const FRESH = { fold: null, crumple: null, aged: null, stain: null, edge: 0 }
+const FRESH = { fold: null, crumple: null, aged: null, edge: 0 }
 const alphaOf = (layer: { alpha: number } | null | undefined) => layer?.alpha ?? 0
 const looks = (layer: { map: number; rotation: number; x: number; y: number; scale: number }) => ({
   map: layer.map,
@@ -57,7 +57,19 @@ const looks = (layer: { map: number; rotation: number; x: number; y: number; sca
   scale: layer.scale,
 })
 
-describe('seeded wear: paper textures, folded corners and stains (S5, L18)', () => {
+/** wearOf of the first 8 ids of IDS (life 0.1, 0.5, 1) before the coffee ring was removed (L31): every other trait, to the last digit. */
+const WEAR_BEFORE_STAIN_REMOVAL: Record<string, Record<string, unknown>> = {
+  "0b7e0c1-4d2a-49f3-b1c5-00000000000d": {"1":{"fold":{"corner":"bl","size":0.151},"crumple":{"map":0,"rotation":180,"x":39,"y":36.6,"scale":1.032,"alpha":0.735},"aged":{"map":0,"rotation":180,"x":15.1,"y":58.4,"scale":1.013,"alpha":0.948},"edge":0.771},"0.1":{"fold":null,"crumple":{"map":0,"rotation":180,"x":39,"y":36.6,"scale":1.032,"alpha":0.011},"aged":{"map":0,"rotation":180,"x":15.1,"y":58.4,"scale":1.013,"alpha":0.103},"edge":0.008},"0.5":{"fold":null,"crumple":{"map":0,"rotation":180,"x":39,"y":36.6,"scale":1.032,"alpha":0.244},"aged":{"map":0,"rotation":180,"x":15.1,"y":58.4,"scale":1.013,"alpha":0.526},"edge":0.301}},
+  "0b7e1c1-4d2a-49f3-b1c5-000000001efc": {"1":{"fold":{"corner":"tl","size":0.18},"crumple":{"map":1,"rotation":180,"x":77.9,"y":88.8,"scale":1.214,"alpha":0.86},"aged":{"map":0,"rotation":90,"x":51.6,"y":88.8,"scale":0.917,"alpha":0.914},"edge":0.991},"0.1":{"fold":null,"crumple":{"map":1,"rotation":180,"x":77.9,"y":88.8,"scale":1.214,"alpha":0.013},"aged":{"map":0,"rotation":90,"x":51.6,"y":88.8,"scale":0.917,"alpha":0.099},"edge":0.01},"0.5":{"fold":{"corner":"tl","size":0.037},"crumple":{"map":1,"rotation":180,"x":77.9,"y":88.8,"scale":1.214,"alpha":0.285},"aged":{"map":0,"rotation":90,"x":51.6,"y":88.8,"scale":0.917,"alpha":0.507},"edge":0.387}},
+  "0b7e2c1-4d2a-49f3-b1c5-000000003deb": {"1":{"fold":{"corner":"tl","size":0.151},"crumple":{"map":0,"rotation":90,"x":56.2,"y":1.4,"scale":1.143,"alpha":0.96},"aged":{"map":1,"rotation":180,"x":75.4,"y":9.2,"scale":0.958,"alpha":0.828},"edge":0.613},"0.1":{"fold":null,"crumple":{"map":0,"rotation":90,"x":56.2,"y":1.4,"scale":1.143,"alpha":0.015},"aged":{"map":1,"rotation":180,"x":75.4,"y":9.2,"scale":0.958,"alpha":0.09},"edge":0.006},"0.5":{"fold":{"corner":"tl","size":0.049},"crumple":{"map":0,"rotation":90,"x":56.2,"y":1.4,"scale":1.143,"alpha":0.319},"aged":{"map":1,"rotation":180,"x":75.4,"y":9.2,"scale":0.958,"alpha":0.459},"edge":0.239}},
+  "0b7e3c1-4d2a-49f3-b1c5-000000005cda": {"1":{"fold":{"corner":"tl","size":0.233},"crumple":{"map":0,"rotation":0,"x":60,"y":8,"scale":0.933,"alpha":0.693},"aged":{"map":0,"rotation":0,"x":84.5,"y":56.5,"scale":0.83,"alpha":0.918},"edge":0.572},"0.1":{"fold":null,"crumple":{"map":0,"rotation":0,"x":60,"y":8,"scale":0.933,"alpha":0.011},"aged":{"map":0,"rotation":0,"x":84.5,"y":56.5,"scale":0.83,"alpha":0.1},"edge":0.006},"0.5":{"fold":{"corner":"tl","size":0.053},"crumple":{"map":0,"rotation":0,"x":60,"y":8,"scale":0.933,"alpha":0.23},"aged":{"map":0,"rotation":0,"x":84.5,"y":56.5,"scale":0.83,"alpha":0.509},"edge":0.223}},
+  "0b7e4c1-4d2a-49f3-b1c5-000000007bc9": {"1":{"fold":null,"crumple":{"map":0,"rotation":180,"x":11.3,"y":7.9,"scale":1.168,"alpha":0.719},"aged":{"map":0,"rotation":180,"x":19.7,"y":25.5,"scale":1.149,"alpha":0.709},"edge":0.826},"0.1":{"fold":null,"crumple":{"map":0,"rotation":180,"x":11.3,"y":7.9,"scale":1.168,"alpha":0.011},"aged":{"map":0,"rotation":180,"x":19.7,"y":25.5,"scale":1.149,"alpha":0.077},"edge":0.008},"0.5":{"fold":null,"crumple":{"map":0,"rotation":180,"x":11.3,"y":7.9,"scale":1.168,"alpha":0.238},"aged":{"map":0,"rotation":180,"x":19.7,"y":25.5,"scale":1.149,"alpha":0.394},"edge":0.323}},
+  "0b7e5c1-4d2a-49f3-b1c5-000000009ab8": {"1":{"fold":null,"crumple":{"map":0,"rotation":270,"x":99.3,"y":89.8,"scale":1.051,"alpha":0.768},"aged":{"map":0,"rotation":270,"x":84.9,"y":83.8,"scale":0.997,"alpha":0.979},"edge":0.591},"0.1":{"fold":null,"crumple":{"map":0,"rotation":270,"x":99.3,"y":89.8,"scale":1.051,"alpha":0.012},"aged":{"map":0,"rotation":270,"x":84.9,"y":83.8,"scale":0.997,"alpha":0.107},"edge":0.006},"0.5":{"fold":null,"crumple":{"map":0,"rotation":270,"x":99.3,"y":89.8,"scale":1.051,"alpha":0.255},"aged":{"map":0,"rotation":270,"x":84.9,"y":83.8,"scale":0.997,"alpha":0.543},"edge":0.231}},
+  "0b7e6c1-4d2a-49f3-b1c5-00000000b9a7": {"1":{"fold":{"corner":"tr","size":0.182},"crumple":{"map":0,"rotation":0,"x":17.9,"y":87.7,"scale":1.229,"alpha":0.745},"aged":{"map":0,"rotation":0,"x":64.4,"y":62.8,"scale":1.04,"alpha":0.926},"edge":0.882},"0.1":{"fold":null,"crumple":{"map":0,"rotation":0,"x":17.9,"y":87.7,"scale":1.229,"alpha":0.012},"aged":{"map":0,"rotation":0,"x":64.4,"y":62.8,"scale":1.04,"alpha":0.101},"edge":0.009},"0.5":{"fold":null,"crumple":{"map":0,"rotation":0,"x":17.9,"y":87.7,"scale":1.229,"alpha":0.247},"aged":{"map":0,"rotation":0,"x":64.4,"y":62.8,"scale":1.04,"alpha":0.514},"edge":0.344}},
+  "0b7e7c1-4d2a-49f3-b1c5-00000000d896": {"1":{"fold":{"corner":"bl","size":0.165},"crumple":{"map":1,"rotation":0,"x":99.8,"y":1.2,"scale":1.073,"alpha":0.942},"aged":{"map":1,"rotation":0,"x":70.1,"y":50.3,"scale":1.193,"alpha":0.57},"edge":0.732},"0.1":{"fold":null,"crumple":{"map":1,"rotation":0,"x":99.8,"y":1.2,"scale":1.073,"alpha":0.015},"aged":{"map":1,"rotation":0,"x":70.1,"y":50.3,"scale":1.193,"alpha":0.062},"edge":0.007},"0.5":{"fold":{"corner":"bl","size":0.052},"crumple":{"map":1,"rotation":0,"x":99.8,"y":1.2,"scale":1.073,"alpha":0.312},"aged":{"map":1,"rotation":0,"x":70.1,"y":50.3,"scale":1.193,"alpha":0.316},"edge":0.286}},
+}
+
+describe('seeded wear: paper textures, folded corners and scuffed rims (S5, L18)', () => {
   it('is fixed by the id: the same note ages the same way on every client, reload and past view', () => {
     const first = IDS.map((id) => wearOf(id, 0.8))
     wearOf('something else', 0.3)
@@ -65,7 +77,7 @@ describe('seeded wear: paper textures, folded corners and stains (S5, L18)', () 
     expect(wearOf(IDS[3], 0.8, { shaped: true })).toEqual(wearOf(IDS[3], 0.8, { shaped: true }))
   })
 
-  it('leaves a fresh note clean: no texture, stain, scuffed rim or fold up to 4 % of its life', () => {
+  it('leaves a fresh note clean: no texture, scuffed rim or fold up to 4 % of its life', () => {
     for (const id of IDS) {
       for (const life of [0, 0.02, 0.04]) expect(wearOf(id, life)).toEqual(FRESH)
     }
@@ -102,19 +114,17 @@ describe('seeded wear: paper textures, folded corners and stains (S5, L18)', () 
     expect(new Set(worn.map((w) => JSON.stringify(w))).size).toBe(IDS.length)
   })
 
-  it('has a few stains: some notes carry one, most do not, and it stays inside the paper', () => {
-    const stained = IDS.map((id) => wearOf(id, 0.95)).filter((w) => w.stain)
-    expect(stained.length).toBeGreaterThan(IDS.length * 0.15)
-    expect(stained.length).toBeLessThan(IDS.length * 0.6)
-    for (const { stain } of stained) {
-      for (const v of [stain!.x, stain!.y]) {
-        expect(v).toBeGreaterThanOrEqual(10)
-        expect(v).toBeLessThanOrEqual(90)
+  it('never produces a coffee-ring stain, at any age or on any paper (L31)', () => {
+    for (const id of IDS) {
+      for (const life of [0, 0.1, 0.5, 0.95, 1]) {
+        for (const options of [{}, { shaped: true }, { taped: true }]) expect(Object.keys(wearOf(id, life, options)).sort()).toEqual(['aged', 'crumple', 'edge', 'fold'])
       }
-      expect(stain!.size).toBeGreaterThanOrEqual(25)
-      expect(stain!.size).toBeLessThanOrEqual(50)
-      expect(stain!.alpha).toBeGreaterThan(0)
-      expect(stain!.alpha).toBeLessThanOrEqual(0.8)
+    }
+  })
+
+  it('keeps every other trait exactly as it was before the stain was removed: removing it shifts no random draw (L31)', () => {
+    for (const [id, byLife] of Object.entries(WEAR_BEFORE_STAIN_REMOVAL)) {
+      for (const [life, before] of Object.entries(byLife)) expect(wearOf(id, Number(life))).toEqual(before)
     }
   })
 
@@ -128,11 +138,9 @@ describe('seeded wear: paper textures, folded corners and stains (S5, L18)', () 
         expect(now.edge).toBeGreaterThanOrEqual(before.edge)
         expect(alphaOf(now.crumple)).toBeGreaterThanOrEqual(alphaOf(before.crumple))
         expect(alphaOf(now.aged)).toBeGreaterThanOrEqual(alphaOf(before.aged))
-        expect(alphaOf(now.stain)).toBeGreaterThanOrEqual(alphaOf(before.stain))
         // The same scan in the same place, only stronger.
         if (before.crumple) expect(looks(now.crumple!)).toEqual(looks(before.crumple))
         if (before.aged) expect(looks(now.aged!)).toEqual(looks(before.aged))
-        if (before.stain) expect({ ...now.stain!, alpha: 0 }).toEqual({ ...before.stain, alpha: 0 })
         if (before.fold) expect(now.fold?.corner).toBe(before.fold.corner)
       })
     }
@@ -174,11 +182,10 @@ describe('seeded wear: paper textures, folded corners and stains (S5, L18)', () 
     }
   })
 
-  it('gives shaped papers the same textures and stains but never a dog-ear', () => {
+  it('gives shaped papers the same textures but never a dog-ear', () => {
     const shaped = IDS.map((id) => wearOf(id, 1, { shaped: true }))
     expect(shaped.every((w) => w.fold === null)).toBe(true)
     expect(shaped.every((w) => w.crumple !== null && w.aged !== null)).toBe(true)
-    expect(shaped.some((w) => w.stain)).toBe(true)
     // The shape does not move the texture: a heart and a square with the same id wear alike.
     expect(shaped.map((w) => ({ ...w, fold: null }))).toEqual(IDS.map((id) => ({ ...wearOf(id, 1), fold: null })))
   })

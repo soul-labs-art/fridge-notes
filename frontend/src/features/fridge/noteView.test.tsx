@@ -85,12 +85,9 @@ describe('the age label shows only when the note is revealed (S3)', () => {
 describe('the wear a note shows follows its seeded traits (S5, L18)', () => {
   const ids = Array.from({ length: 40 }, (_, i) => `wear-${i}`)
   const hasFold = (id: string) => wearOf(id, 0.95).fold !== null
-  const hasStain = (id: string) => wearOf(id, 0.95).stain !== null
   const seeded = () => ({
     folded: ids.find(hasFold)!,
     plain: ids.find((id) => !hasFold(id))!,
-    stained: ids.find(hasStain)!,
-    clear: ids.find((id) => !hasStain(id))!,
   })
   const wearOn = (container: HTMLElement) => container.querySelector('.note__wear')
   const layer = (container: HTMLElement, name: string) => container.querySelector<HTMLElement>(`.note__tex--${name}`)
@@ -138,14 +135,15 @@ describe('the wear a note shows follows its seeded traits (S5, L18)', () => {
     expect(Number(old.article.style.getPropertyValue('--edge'))).toBeGreaterThan(Number(young.article.style.getPropertyValue('--edge')))
   })
 
-  it('draws the seeded stain only on the notes that have one', () => {
-    const { stained, clear } = seeded()
-    const withStain = show(makeNote(stained, 6.5 * DAYS)).container.querySelector<HTMLElement>('.note__stain')!
-    const stain = wearOf(stained, 6.5 / 7).stain!
-    expect(withStain.style.getPropertyValue('--sx')).toBe(`${stain.x}%`)
-    expect(withStain.style.getPropertyValue('--sy')).toBe(`${stain.y}%`)
-    expect(Number(withStain.style.opacity)).toBeCloseTo(stain.alpha, 2)
-    expect(show(makeNote(clear, 6.5 * DAYS)).container.querySelector('.note__stain')).toBeNull()
+  it('never draws a coffee ring on an old note, whatever its id or paper (L31)', () => {
+    for (const id of ids) {
+      for (const paper_shape of ['square', 'star']) {
+        const { container, unmount } = show(makeNote(id, 6.5 * DAYS, { paper_shape }))
+        expect(container.querySelector('.note__stain')).toBeNull()
+        expect(wearOn(container)?.querySelectorAll('.note__tex').length).toBe(2)
+        unmount()
+      }
+    }
   })
 
   it('no longer draws the gradient wrinkles, rings and curls (svg lines and inline gradients) of the first ageing', () => {
@@ -172,22 +170,18 @@ describe('the wear a note shows follows its seeded traits (S5, L18)', () => {
     expect(layer(container, 'crumple')).not.toBeNull()
   })
 
-  it('keeps a shaped paper clipped to its silhouette: textures and stains inside, no dog-ear', () => {
-    const { folded, stained } = seeded()
-    for (const id of [folded, stained]) {
-      const { container, article } = show(makeNote(id, 6.5 * DAYS, { paper_shape: 'star' }))
-      expect(article.hasAttribute('data-fold')).toBe(false)
-      expect(container.querySelector('.note__flap')).toBeNull()
-      expect(layer(container, 'crumple')!.closest('[data-paper-shape="star"]')).not.toBeNull()
-      expect(layer(container, 'aged')!.closest('[data-paper-shape="star"]')).not.toBeNull()
-    }
-    const { container } = show(makeNote(stained, 6.5 * DAYS, { paper_shape: 'star' }))
-    expect(container.querySelector('.note__stain')!.closest('[data-paper-shape="star"]')).not.toBeNull()
+  it('keeps a shaped paper clipped to its silhouette: textures inside, no dog-ear', () => {
+    const { folded } = seeded()
+    const { container, article } = show(makeNote(folded, 6.5 * DAYS, { paper_shape: 'star' }))
+    expect(article.hasAttribute('data-fold')).toBe(false)
+    expect(container.querySelector('.note__flap')).toBeNull()
+    expect(layer(container, 'crumple')!.closest('[data-paper-shape="star"]')).not.toBeNull()
+    expect(layer(container, 'aged')!.closest('[data-paper-shape="star"]')).not.toBeNull()
   })
 
   it('paints a card or placement preview the same way, textures included', () => {
-    const { stained } = seeded()
-    const note = makeNote(stained, 5 * DAYS)
+    const { folded } = seeded()
+    const note = makeNote(folded, 5 * DAYS)
     const door = show(note).container.querySelector('.note__wear')!.outerHTML
     expect(show(note, { staticNote: true }).container.querySelector('.note__wear')!.outerHTML).toBe(door)
   })

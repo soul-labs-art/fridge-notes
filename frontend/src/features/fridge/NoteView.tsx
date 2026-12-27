@@ -136,31 +136,16 @@ const textureVars = ({ rotation, x, y, scale, alpha }: PaperLayer): Vars => ({
 })
 
 /**
- * The paper's ageing: real paper scans (public/collage/paper) multiplied over the colour, a coffee ring and a darkened
- * rim, under the ink so text, drawings and stickers stay legible. It lies inside the paper, so a shaped note's
+ * The paper's ageing: real paper scans (public/collage/paper) multiplied over the colour and a darkened rim, under
+ * the ink so text, drawings and stickers stay legible. It lies inside the paper, so a shaped note's
  * silhouette clips it, and the same few images serve every note. Nothing is mounted until the paper shows any wear.
  */
-const NoteWear = memo(function NoteWear({ wear: { aged, crumple, stain, edge } }: { wear: Wear }) {
-  if (!aged && !crumple && !stain && edge === 0) return null
+const NoteWear = memo(function NoteWear({ wear: { aged, crumple, edge } }: { wear: Wear }) {
+  if (!aged && !crumple && edge === 0) return null
   return (
     <div className="note__wear" aria-hidden="true">
       {aged && <i className="note__tex note__tex--aged" data-map={AGED_MAPS[aged.map]} style={textureVars(aged)} />}
       {crumple && <i className="note__tex note__tex--crumple" data-map={CRUMPLE_MAPS[crumple.map]} style={textureVars(crumple)} />}
-      {stain && (
-        <i
-          className="note__stain"
-          style={
-            {
-              '--sx': `${stain.x}%`,
-              '--sy': `${stain.y}%`,
-              '--ss': `${stain.size}%`,
-              '--sq': stain.squash,
-              '--st': `${stain.tilt}deg`,
-              opacity: stain.alpha,
-            } as Vars
-          }
-        />
-      )}
     </div>
   )
 })

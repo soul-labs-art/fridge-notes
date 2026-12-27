@@ -78,16 +78,6 @@ export interface PaperLayer {
   alpha: number
 }
 
-/** A coffee ring: centre in % of the paper, diameter in % of its width, squashed (0.7..1) and turned. */
-export interface Stain {
-  x: number
-  y: number
-  size: number
-  squash: number
-  tilt: number
-  alpha: number
-}
-
 /** What time has done to one paper (S5, L18). Everything but the amounts is fixed by the id. */
 export interface Wear {
   /** A dog-eared corner: size is the share of the paper's width folded over. */
@@ -96,7 +86,6 @@ export interface Wear {
   crumple: PaperLayer | null
   /** Aged paper: yellowing, fibres and foxing. */
   aged: PaperLayer | null
-  stain: Stain | null
   /** 0..1: how scuffed and darkened the rim is. */
   edge: number
 }
@@ -114,7 +103,7 @@ const to3 = (v: number) => Math.round(v * 1000) / 1000
 const to1 = (v: number) => Math.round(v * 10) / 10
 
 /**
- * The folded corner, the crumple and aged-paper textures, the stain and the scuffed rim of a note at a given life
+ * The folded corner, the crumple and aged-paper textures and the scuffed rim of a note at a given life
  * fraction. The traits (whether and where, which scan, how it is turned, shifted and scaled) are fixed by the id and
  * never move; the life only decides how strongly each shows, so a note ages in place and looks the same everywhere.
  * Up to 4 % of its life a note is clean. The crumple catches up late, so creases deepen as the paper yellows.
@@ -142,15 +131,6 @@ export function wearOf(id: string, life: number, { shaped = false, taped = false
   const crumple = layer(CRUMPLE_MAPS.length, progress, 1.5)
   const aged = layer(AGED_MAPS.length, progress, 0.8)
 
-  const stainRoll = rnd()
-  const stainOnset = 0.25 + rnd() * 0.25
-  const stainAmp = 0.3 + rnd() * 0.35
-  const stainX = rnd()
-  const stainY = rnd()
-  const stainSize = rnd()
-  const stainSquash = rnd()
-  const stainTilt = rnd()
-
   let fold: Wear['fold'] = null
   if (!shaped && foldRoll < 0.65) {
     const size = foldMax * since(life, foldOnset) ** 0.8
@@ -160,22 +140,10 @@ export function wearOf(id: string, life: number, { shaped = false, taped = false
     }
   }
 
-  const stainAlpha = to3(stainAmp * since(life, stainOnset) ** 0.7)
   return {
     fold,
     crumple: life > CLEAN_UNTIL && crumple.alpha >= SHOWS_AT ? crumple : null,
     aged: life > CLEAN_UNTIL && aged.alpha >= SHOWS_AT ? aged : null,
-    stain:
-      stainRoll < 0.35 && stainAlpha >= SHOWS_AT
-        ? {
-            x: to1(15 + stainX * 70),
-            y: to1(15 + stainY * 70),
-            size: to1(26 + stainSize * 22),
-            squash: to3(0.75 + stainSquash * 0.25),
-            tilt: to1(stainTilt * 180),
-            alpha: stainAlpha,
-          }
-        : null,
     edge: to3(edgeAmp * since(life, 0.08) ** 1.2),
   }
 }

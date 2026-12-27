@@ -408,7 +408,7 @@
 
 /*
  * Ageing beyond colour (S5, wearOf in ageing.ts): real CC0 paper scans (public/collage/paper, CREDITS.md) multiplied over
- * the paper, one crumpled and one aged, plus an occasional coffee ring and a darkened rim. They lie on the paper under the
+ * the paper, one crumpled and one aged, plus a darkened rim. They lie on the paper under the
  * ink, are clipped by a shaped note's silhouette, and the same four images serve every note. Which scan, its turn, shift
  * and scale follow the note's id, how strongly they show follows its life; nothing moves. A dog-eared corner is cut out of a
  * square note and folded back over it.
@@ -451,21 +451,6 @@
 
 .note__tex[data-map='aged-clean'] {
   background-image: url(/collage/paper/aged-clean.webp);
-}
-
-/* A coffee ring: the aged scan, tinted brown, shown through a ring-shaped mask (fainter inside, strongest at the rim). */
-.note__stain {
-  position: absolute;
-  left: var(--sx);
-  top: var(--sy);
-  width: var(--ss);
-  aspect-ratio: 1;
-  background: url(/collage/paper/aged-foxed.webp) 30% 60% / 190% auto #a06a2c;
-  background-blend-mode: multiply;
-  -webkit-mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.4) 54%, #000 66%, #000 71%, rgb(0 0 0 / 0.15) 86%, transparent);
-  mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.4) 54%, #000 66%, #000 71%, rgb(0 0 0 / 0.15) 86%, transparent);
-  transform: translate(-50%, -50%) rotate(var(--st)) scaleY(var(--sq));
-  mix-blend-mode: multiply;
 }
 
 /* The fold is a share of the paper's width. The note is clipped to a box 48px wider than itself, so its shadow, tape and magnet stay; the folded triangle is cut off along the line of the crease. */
