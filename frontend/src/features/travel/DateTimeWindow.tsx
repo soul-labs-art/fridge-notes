@@ -113,7 +113,7 @@ function Properties() {
   const weekdays = Array.from({ length: 7 }, (_, i) => weekdayFormat.format(Date.UTC(2024, 0, 1 + i)))
 
   return (
-    <Cutout className="dtp">
+    <Cutout className="dtp" tapes={1}>
       <div
         className="window dtp__window"
         role="dialog"

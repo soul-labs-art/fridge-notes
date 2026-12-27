@@ -139,7 +139,6 @@ function ShareOptions({ target }: { target: ShareTarget }) {
       onCancel={(event) => { event.preventDefault(); close() }}>
       <div className="share-dialog__tapes" aria-hidden="true">
         <i className="share-dialog__tape share-dialog__tape--left" />
-        <i className="share-dialog__tape share-dialog__tape--right" />
       </div>
       <div className="title-bar">
         <h2 id="share-title" className="title-bar-text">{t('share.trigger')}</h2>

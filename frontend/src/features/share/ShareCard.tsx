@@ -6,8 +6,8 @@ import { ApiError, getShareView } from '../../api/client'
 import { useCatalog, useVisitors } from '../../api/queries'
 import type { Note, NotesResponse } from '../../api/types'
 import { BenchIcon, FridgeIcon } from '../../components/pixelIcons'
-import { DoorScraps } from '../fridge/DoorScraps'
 import { FridgeBackdrop } from '../fridge/FridgeBackdrop'
+import { FridgeMagnets } from '../fridge/FridgeMagnets'
 import { ageLabel } from '../fridge/ageing'
 import { CANVAS } from '../fridge/drawing'
 import { fontFor } from '../fridge/fonts'
@@ -271,7 +271,7 @@ function ShareScene({ view, note, palette, onLaidOut }: { view: NotesResponse; n
           <>
             <FridgeBackdrop />
             <div className="door" style={{ left: DOOR.x, top: DOOR.y, width: DOOR.w, height: DOOR.h }}>
-              <DoorScraps />
+              <FridgeMagnets />
               {view.notes.map((item, rank) => (
                 <NoteView key={item.id} note={item} rank={rank} now={now} palette={palette} staticNote />
               ))}

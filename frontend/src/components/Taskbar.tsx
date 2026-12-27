@@ -34,7 +34,7 @@ export function Taskbar() {
 
   return (
     <footer>
-      <Cutout className="taskbar">
+      <Cutout className="taskbar" tapes={1}>
         <div className="start">
           <FridgeIcon className="start__icon" />
           <span>fridge-notes</span>

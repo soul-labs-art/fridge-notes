@@ -23,7 +23,7 @@ export function VisitorsWindow() {
   const when = date ? longDate(t, i18n.language, date) : null
   return (
     <aside className="under-wrap" aria-label={t('visitors.file')}>
-      <Cutout className="under">
+      <Cutout className="under" tapes={1}>
         <div className="window">
           <div className="title-bar" aria-hidden="true">
             <div className="title-bar-text">{t('visitors.file')}</div>

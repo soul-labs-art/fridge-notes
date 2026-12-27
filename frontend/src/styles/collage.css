@@ -238,9 +238,11 @@
 .fridge__top > i {
   position: absolute;
   inset: 0;
-  clip-path: polygon(110px 110px, 900px 110px, 900px 100%, 110px 100%, 110px 735px,
-    215px 718px, 215px 604px, 110px 596px);
-  mask-image: linear-gradient(transparent 110px, black 132px);
+  clip-path: polygon(110px 110px, 900px 110px, 900px 100%, 110px 100%);
+  /* The second layer hides the top of a photo magnet that would otherwise peek through the fade. */
+  mask-image:
+    linear-gradient(transparent 110px, black 132px),
+    radial-gradient(ellipse 66px 22px at 680px 124px, black 55%, transparent);
 }
 
 .fridge__top > i::before {
@@ -313,53 +315,24 @@
   position: absolute;
 }
 
-/* ---- kraft scraps and washi tape over the photo's magnets ---- */
+/* ---- three photographic magnets on the door: decoration only, under every note ---- */
 
-.scrap {
+.door-magnets {
   position: absolute;
+  inset: 0;
+  /* Notes sit at z-index rank + 2, so the lowest note is above this layer. */
   z-index: 1;
-  transform: rotate(var(--sr));
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
 }
 
-.scrap__paper {
+.door-magnet {
+  position: absolute;
   display: block;
-  width: 100%;
-  height: 100%;
-  background: var(--c-kraft) url(/collage/kraft.jpg) var(--bx) var(--by) / 560px auto;
-}
-
-.scrap__stitch {
-  position: absolute;
-  left: 0;
-  top: 0;
-}
-
-.scrap__stitch svg {
-  display: block;
-}
-
-.scrap__tape {
-  position: absolute;
-  width: 74px;
-  height: 22px;
-  background: rgba(250, 238, 184, 0.78);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  transform: rotate(var(--tr));
-  clip-path: polygon(0 0, 4% 22%, 0 44%, 4% 66%, 0 88%, 3% 100%, 100% 100%, 96% 78%, 100% 56%, 96% 34%, 100% 12%, 97% 0);
-}
-
-.washi {
-  position: absolute;
-  z-index: 1;
-  left: 391px;
-  top: 279px;
-  width: 276px;
-  height: 46px;
-  transform: rotate(-2deg);
-  background: repeating-linear-gradient(-45deg, #e85d75 0 12px, #fbe7c6 12px 24px);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
-  clip-path: polygon(0 0, 1.5% 20%, 0 40%, 1.5% 60%, 0 80%, 1% 100%, 100% 100%, 98.5% 80%, 100% 60%, 98.5% 40%, 100% 20%, 99% 0);
+  pointer-events: none;
+  user-select: none;
+  transform: rotate(var(--mr));
+  /* A hard contact edge and a soft spread, like a magnet standing off the enamel. */
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)) drop-shadow(2px 4px 3px rgba(0, 0, 0, 0.25));
 }
 
 /* ---- notes ---- */

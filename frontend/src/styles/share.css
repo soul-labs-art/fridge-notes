@@ -90,7 +90,6 @@
 }
 
 .share-dialog__tape--left { left: -20px; transform: rotate(-34deg); }
-.share-dialog__tape--right { right: -20px; transform: rotate(34deg); }
 
 .share-dialog__preview {
   --preview-height: clamp(190px, 77dvh, 760px);

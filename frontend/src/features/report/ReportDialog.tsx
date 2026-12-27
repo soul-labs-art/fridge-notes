@@ -54,7 +54,7 @@ function Confirm() {
 
   return (
     <div className="rpt-scrim" onPointerDown={(event) => event.target === event.currentTarget && close()}>
-      <Cutout className="rpt">
+      <Cutout className="rpt" tapes={1}>
         <div
           ref={frame}
           className="window rpt__window"

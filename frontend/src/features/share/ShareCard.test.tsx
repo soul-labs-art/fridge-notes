@@ -183,3 +183,21 @@ describe('the card says when it is ready to be photographed', () => {
     expect(card().dataset.ready).toBeUndefined()
   })
 })
+
+describe('the exported door has the same magnets as the live one (S11)', () => {
+  it('draws three decorative magnets below the notes and no kraft scraps', async () => {
+    openCard(`/_render/share?at=${AT}&format=story`)
+
+    await screen.findByText('2 notes')
+    const door = card().querySelector('.door')!
+    const layer = door.querySelector('.door-magnets')!
+    expect(layer.getAttribute('aria-hidden')).toBe('true')
+    expect(layer.querySelectorAll('img[src^="/collage/magnets/"]')).toHaveLength(3)
+    expect(door.querySelectorAll('.scrap, .washi')).toHaveLength(0)
+    // The magnets come before every note in the door, so they are painted under them.
+    for (const note of door.querySelectorAll('.note')) {
+      expect(layer.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+    expect(door.querySelectorAll('.note')).toHaveLength(2)
+  })
+})

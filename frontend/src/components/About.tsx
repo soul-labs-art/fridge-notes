@@ -30,6 +30,14 @@ export function About() {
           <li>{t('credits.fridge')} · Squared.one · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a></li>
           <li>{t('credits.kitchen')} · Alexander F Ungerer · <a href="https://www.pexels.com/license/">Pexels</a></li>
           <li>{t('credits.kraft')} · Heather Green · <a href="https://www.pexels.com/license/">Pexels</a></li>
+          <li>
+            {t('credits.magnetsSouvenir')} · <a href="https://commons.wikimedia.org/wiki/File:Refrigerator_magnets_1.JPG">Rumensz</a>
+            {' · '}<a href="https://commons.wikimedia.org/wiki/Template:PD-self">{t('credits.publicDomain')}</a>
+          </li>
+          <li>
+            {t('credits.magnetsLetter')} · <a href="https://commons.wikimedia.org/wiki/File:Magnetic_letters_scattered_on_a_refrigerator_door.jpg">lylamerle</a>
+            {' · '}<a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>
+          </li>
           <li><a href="/collage/CREDITS.md">{t('credits.photos')}</a></li>
           <li><a href="https://pixelarticons.com/">Pixelarticons</a> · MIT</li>
           <li><a href="https://jdan.github.io/98.css/">98.css</a> · MIT</li>

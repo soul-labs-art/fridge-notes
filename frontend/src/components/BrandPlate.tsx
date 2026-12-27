@@ -17,13 +17,13 @@ export function BrandPlate() {
 
   return (
     <header className="top">
-      <Cutout className="brandp">
+      <Cutout className="brandp" tapes={1} tapeSide="b">
         <div className="brand">
           <FridgeIcon className="brand__icon" />
           <h1>fridge-notes</h1>
         </div>
       </Cutout>
-      <Cutout className="capp">
+      <Cutout className="capp" tapes={0}>
         <p className="capacity">
           {room === null ? t('capacity.unknown') : room === 0 ? t('capacity.full') : t('capacity.room', { count: room })}
         </p>
