@@ -6,7 +6,7 @@ import { useFridgeView } from '../../store/fridgeView'
 import { useReport } from '../../store/report'
 import type { Leaving } from '../../store/realtime'
 import { UI_SCALE } from '../../ui/scale'
-import { type Side, type Wear, ageLabel, fadeOf, hash, lifeFraction, peelOf, sagOf, wearOf } from './ageing'
+import { AGED_MAPS, CRUMPLE_MAPS, type PaperLayer, type Wear, ageLabel, fadeOf, hash, lifeFraction, peelOf, sagOf, wearOf } from './ageing'
 import { DrawingLayer } from './DrawingLayer'
 import { fitCanvasText, fontFor, textBoxWidth } from './fonts'
 import { CANVAS } from './drawing'
@@ -125,62 +125,39 @@ const NoteCanvas = memo(function NoteCanvas({ note, palette }: { note: Note; pal
   )
 })
 
-const CURL_TO: Record<Side, string> = { top: 'to bottom', right: 'to left', bottom: 'to top', left: 'to right' }
-
-/** The paper's wear as stacked CSS gradients: stains and rubbed patches, a curled edge, a darkened rim (top to bottom). */
-function wearBackground({ spots, curl, edge }: Wear): string {
-  const layers = spots.map(({ kind, x, y, r, alpha }) => {
-    const at = `ellipse ${r}% ${r}% at ${x}% ${y}%`
-    if (kind === 'ring') {
-      return `radial-gradient(${at}, transparent 55%, rgba(110,70,26,${alpha}) 63%, rgba(110,70,26,${num(alpha * 0.35)}) 82%, transparent 100%)`
-    }
-    if (kind === 'blot') return `radial-gradient(${at}, rgba(120,82,34,${alpha}), rgba(120,82,34,${num(alpha * 0.5)}) 55%, transparent 100%)`
-    return `radial-gradient(${at}, rgba(255,255,255,${num(alpha * 1.4)}), rgba(255,255,255,${num(alpha * 0.6)}) 60%, transparent 100%)`
-  })
-  if (curl) {
-    const to = CURL_TO[curl.side]
-    const w = num(2 + curl.amount * 5)
-    layers.push(
-      `linear-gradient(${to}, rgba(255,255,255,${num(curl.amount * 0.55)}), rgba(255,255,255,0) ${w}%)`,
-      `linear-gradient(${to}, transparent ${w}%, rgba(0,0,0,${num(curl.amount * 0.14)}) ${num(w * 1.5)}%, transparent ${num(w * 3)}%)`,
-    )
-  }
-  if (edge > 0) layers.push(`radial-gradient(ellipse closest-side, transparent 62%, rgba(140,98,38,${num(edge * 0.32)}))`)
-  return layers.join(', ')
-}
+const textureVars = ({ rotation, x, y, scale, alpha }: PaperLayer): Vars => ({
+  '--tex-rot': `${rotation}deg`,
+  '--tex-x': `${x}%`,
+  '--tex-y': `${y}%`,
+  '--tex-s': scale,
+  opacity: alpha,
+})
 
 /**
- * The wrinkles, stains and scuffed rim of an old paper, under the ink so text, drawings and stickers stay legible.
- * It lies inside the paper, so a shaped note's silhouette clips it. Nothing is mounted until the paper shows any wear.
+ * The paper's ageing: real paper scans (public/collage/paper) multiplied over the colour, a coffee ring and a darkened
+ * rim, under the ink so text, drawings and stickers stay legible. It lies inside the paper, so a shaped note's
+ * silhouette clips it, and the same few images serve every note. Nothing is mounted until the paper shows any wear.
  */
-const NoteWear = memo(function NoteWear({ wear }: { wear: Wear }) {
-  if (!wear.creases.length && !wear.spots.length && !wear.curl && wear.edge === 0) return null
-  const lines = wear.creases
-  const light = Math.max(0, ...lines.map((c) => c.alpha)) * 1.4
+const NoteWear = memo(function NoteWear({ wear: { aged, crumple, stain, edge } }: { wear: Wear }) {
+  if (!aged && !crumple && !stain && edge === 0) return null
   return (
-    <div className="note__wear" aria-hidden="true" style={{ backgroundImage: wearBackground(wear) }}>
-      {lines.length > 0 && (
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
-          <path
-            d={lines.map((c) => `M${c.x1} ${c.y1}L${c.x2} ${c.y2}`).join('')}
-            transform="translate(0.8 0.8)"
-            stroke="#fff"
-            strokeOpacity={num(light)}
-            vectorEffect="non-scaling-stroke"
-          />
-          {lines.map((c, i) => (
-            <line
-              key={i}
-              x1={c.x1}
-              y1={c.y1}
-              x2={c.x2}
-              y2={c.y2}
-              stroke="#58401a"
-              strokeOpacity={c.alpha}
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
-        </svg>
+    <div className="note__wear" aria-hidden="true">
+      {aged && <i className="note__tex note__tex--aged" data-map={AGED_MAPS[aged.map]} style={textureVars(aged)} />}
+      {crumple && <i className="note__tex note__tex--crumple" data-map={CRUMPLE_MAPS[crumple.map]} style={textureVars(crumple)} />}
+      {stain && (
+        <i
+          className="note__stain"
+          style={
+            {
+              '--sx': `${stain.x}%`,
+              '--sy': `${stain.y}%`,
+              '--ss': `${stain.size}%`,
+              '--sq': stain.squash,
+              '--st': `${stain.tilt}deg`,
+              opacity: stain.alpha,
+            } as Vars
+          }
+        />
       )}
     </div>
   )
@@ -251,6 +228,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
     '--fade': fadeOf(life).toFixed(2),
     '--peel': peelOf(life).toFixed(2),
     ...(wear.fold ? { '--fold': wear.fold.size } : {}),
+    ...(wear.edge > 0 ? { '--edge': wear.edge } : {}),
     '--sag': `${((hash(note.id) % 2 ? 1 : -1) * sagOf(life)).toFixed(2)}deg`,
     ...(leaving === 'fall' ? fallVars(note.id, note.y) : {}),
     '--paper': paperHex(palette, note.paper),

@@ -317,6 +317,8 @@ const en: Messages = {
     kraft: 'Kraft paper',
     magnetsSouvenir: 'Sun and crab fridge magnets (cropped and cut out)',
     magnetsLetter: 'Alphabet fridge magnet (cropped and cut out)',
+    paperCrumple: 'Crumpled paper texture (Paper003, grey and relief maps)',
+    paperAged: 'Aged paper scan (Old paper 1, evened and cropped)',
     publicDomain: 'Public domain',
     shapes: 'Shape stamps by',
     drawing: 'Freehand outline by',

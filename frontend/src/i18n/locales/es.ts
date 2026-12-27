@@ -313,6 +313,8 @@ const es = {
     kraft: 'Papel kraft',
     magnetsSouvenir: 'Imanes de heladera de sol y cangrejo (recortados)',
     magnetsLetter: 'Imán de heladera con letra (recortado)',
+    paperCrumple: 'Textura de papel arrugado (Paper003, mapas gris y relieve)',
+    paperAged: 'Escaneo de papel antiguo (Old paper 1, uniformado y recortado)',
     publicDomain: 'Dominio público',
     shapes: 'Figuras de',
     drawing: 'Contorno del dibujo con',

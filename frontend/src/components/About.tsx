@@ -38,6 +38,14 @@ export function About() {
             {t('credits.magnetsLetter')} · <a href="https://commons.wikimedia.org/wiki/File:Magnetic_letters_scattered_on_a_refrigerator_door.jpg">lylamerle</a>
             {' · '}<a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>
           </li>
+          <li>
+            {t('credits.paperCrumple')} · <a href="https://ambientcg.com/a/Paper003">ambientCG</a>
+            {' · '}<a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>
+          </li>
+          <li>
+            {t('credits.paperAged')} · <a href="https://commons.wikimedia.org/wiki/File:Old_paper1.jpg">Old paper1.jpg</a>
+            {' · '}<a href="https://commons.wikimedia.org/wiki/Template:PD-author">{t('credits.publicDomain')}</a>
+          </li>
           <li><a href="/collage/CREDITS.md">{t('credits.photos')}</a></li>
           <li><a href="https://pixelarticons.com/">Pixelarticons</a> · MIT</li>
           <li><a href="https://jdan.github.io/98.css/">98.css</a> · MIT</li>

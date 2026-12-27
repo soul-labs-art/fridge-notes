@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { describe, expect, it } from 'vitest'
 
 import type { Note } from '../../api/types'
 import i18n from '../../i18n'
 import { DAYS, HOURS, NOW, makeNote } from '../../test/fixtures'
-import { wearOf } from './ageing'
+import { AGED_MAPS, CRUMPLE_MAPS, wearOf } from './ageing'
 import { NoteView } from './NoteView'
 import { buildPalette } from './palette'
 import { tapFridgeNote } from './useReveal'
@@ -21,7 +21,7 @@ function show(note: Note, props: { staticNote?: boolean; leaving?: 'fall' | 'fad
       </QueryClientProvider>
     </I18nextProvider>,
   )
-  return { ...view, article: view.getByRole('article'), time: () => view.container.querySelector('time') }
+  return { ...view, article: within(view.container).getByRole('article'), time: () => view.container.querySelector('time') }
 }
 
 describe('the age label shows only when the note is revealed (S3)', () => {
@@ -77,20 +77,79 @@ describe('the age label shows only when the note is revealed (S3)', () => {
   })
 })
 
-describe('the wear a note shows follows its seeded traits (S5)', () => {
+describe('the wear a note shows follows its seeded traits (S5, L18)', () => {
   const ids = Array.from({ length: 40 }, (_, i) => `wear-${i}`)
   const hasFold = (id: string) => wearOf(id, 0.95).fold !== null
-  const seeded = () => ({ folded: ids.find(hasFold)!, plain: ids.find((id) => !hasFold(id))! })
+  const hasStain = (id: string) => wearOf(id, 0.95).stain !== null
+  const seeded = () => ({
+    folded: ids.find(hasFold)!,
+    plain: ids.find((id) => !hasFold(id))!,
+    stained: ids.find(hasStain)!,
+    clear: ids.find((id) => !hasStain(id))!,
+  })
   const wearOn = (container: HTMLElement) => container.querySelector('.note__wear')
+  const layer = (container: HTMLElement, name: string) => container.querySelector<HTMLElement>(`.note__tex--${name}`)
 
   it('puts nothing on a fresh note', () => {
     const { folded } = seeded()
     const { container, article } = show(makeNote(folded, 0))
     expect(wearOn(container)).toBeNull()
+    expect(container.querySelector('.note__tex')).toBeNull()
     expect(article.hasAttribute('data-fold')).toBe(false)
   })
 
-  it('folds a corner of an old square note and marks it decorative', () => {
+  it('lays the seeded crumple and aged-paper scans inside the paper, under the ink, from the id', () => {
+    const { plain } = seeded()
+    const { container } = show(makeNote(plain, 6 * DAYS))
+    const wear = wearOf(plain, 6 / 7)
+    const wearEl = wearOn(container)!
+    expect(wearEl.getAttribute('aria-hidden')).toBe('true')
+    expect(wearEl.closest('.note__paper')).not.toBeNull()
+    expect(wearEl.compareDocumentPosition(container.querySelector('.note__canvas')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    const crumple = layer(container, 'crumple')!
+    expect(crumple.getAttribute('data-map')).toBe(CRUMPLE_MAPS[wear.crumple!.map])
+    expect(crumple.style.getPropertyValue('--tex-rot')).toBe(`${wear.crumple!.rotation}deg`)
+    expect(crumple.style.getPropertyValue('--tex-x')).toBe(`${wear.crumple!.x}%`)
+    expect(crumple.style.getPropertyValue('--tex-y')).toBe(`${wear.crumple!.y}%`)
+    expect(Number(crumple.style.getPropertyValue('--tex-s'))).toBeCloseTo(wear.crumple!.scale, 3)
+    expect(Number(crumple.style.opacity)).toBeCloseTo(wear.crumple!.alpha, 2)
+
+    const aged = layer(container, 'aged')!
+    expect(aged.getAttribute('data-map')).toBe(AGED_MAPS[wear.aged!.map])
+    expect(aged.style.getPropertyValue('--tex-rot')).toBe(`${wear.aged!.rotation}deg`)
+    expect(Number(aged.style.opacity)).toBeCloseTo(wear.aged!.alpha, 2)
+  })
+
+  it('shows more texture on an older note and the same variant, turn and place', () => {
+    const { plain } = seeded()
+    const young = show(makeNote(plain, 1.5 * DAYS))
+    const old = show(makeNote(plain, 6.5 * DAYS))
+    const [a, b] = [layer(young.container, 'crumple')!, layer(old.container, 'crumple')!]
+    expect(Number(b.style.opacity)).toBeGreaterThan(Number(a.style.opacity))
+    for (const v of ['--tex-rot', '--tex-x', '--tex-y', '--tex-s']) expect(b.style.getPropertyValue(v)).toBe(a.style.getPropertyValue(v))
+    expect(b.getAttribute('data-map')).toBe(a.getAttribute('data-map'))
+    expect(old.article.style.getPropertyValue('--edge')).not.toBe('')
+    expect(Number(old.article.style.getPropertyValue('--edge'))).toBeGreaterThan(Number(young.article.style.getPropertyValue('--edge')))
+  })
+
+  it('draws the seeded stain only on the notes that have one', () => {
+    const { stained, clear } = seeded()
+    const withStain = show(makeNote(stained, 6.5 * DAYS)).container.querySelector<HTMLElement>('.note__stain')!
+    const stain = wearOf(stained, 6.5 / 7).stain!
+    expect(withStain.style.getPropertyValue('--sx')).toBe(`${stain.x}%`)
+    expect(withStain.style.getPropertyValue('--sy')).toBe(`${stain.y}%`)
+    expect(Number(withStain.style.opacity)).toBeCloseTo(stain.alpha, 2)
+    expect(show(makeNote(clear, 6.5 * DAYS)).container.querySelector('.note__stain')).toBeNull()
+  })
+
+  it('no longer draws the gradient wrinkles, rings and curls (svg lines and inline gradients) of the first ageing', () => {
+    const { container } = show(makeNote(seeded().plain, 6.5 * DAYS))
+    expect(wearOn(container)?.querySelector('svg')).toBeNull()
+    expect(wearOn(container)?.getAttribute('style') ?? '').not.toContain('gradient')
+  })
+
+  it('folds a corner of an old square note and marks the back of the flap decorative', () => {
     const { folded } = seeded()
     const note = makeNote(folded, 6.5 * DAYS)
     const { container, article } = show(note)
@@ -98,24 +157,34 @@ describe('the wear a note shows follows its seeded traits (S5)', () => {
     expect(article.getAttribute('data-fold')).toBe(fold.corner)
     expect(Number(article.style.getPropertyValue('--fold'))).toBeCloseTo(fold.size, 2)
     expect(container.querySelector('.note__flap')?.getAttribute('aria-hidden')).toBe('true')
-    expect(wearOn(container)?.getAttribute('aria-hidden')).toBe('true')
-    expect(wearOn(container)?.querySelectorAll('line').length).toBe(wearOf(folded, 6.5 / 7).creases.length)
   })
 
-  it('leaves the corner of an old note that was seeded without one, but still creases it', () => {
+  it('leaves the corner of an old note that was seeded without one, but still ages its paper', () => {
     const { plain } = seeded()
     const { container, article } = show(makeNote(plain, 6.5 * DAYS))
     expect(article.hasAttribute('data-fold')).toBe(false)
     expect(container.querySelector('.note__flap')).toBeNull()
-    expect(wearOn(container)).not.toBeNull()
+    expect(layer(container, 'crumple')).not.toBeNull()
   })
 
-  it('keeps a shaped paper clipped to its silhouette: wear inside, no dog-ear', () => {
-    const { folded } = seeded()
-    const { container, article } = show(makeNote(folded, 6.5 * DAYS, { paper_shape: 'star' }))
-    expect(article.hasAttribute('data-fold')).toBe(false)
-    expect(container.querySelector('.note__flap')).toBeNull()
-    expect(wearOn(container)?.closest('[data-paper-shape="star"]')).not.toBeNull()
+  it('keeps a shaped paper clipped to its silhouette: textures and stains inside, no dog-ear', () => {
+    const { folded, stained } = seeded()
+    for (const id of [folded, stained]) {
+      const { container, article } = show(makeNote(id, 6.5 * DAYS, { paper_shape: 'star' }))
+      expect(article.hasAttribute('data-fold')).toBe(false)
+      expect(container.querySelector('.note__flap')).toBeNull()
+      expect(layer(container, 'crumple')!.closest('[data-paper-shape="star"]')).not.toBeNull()
+      expect(layer(container, 'aged')!.closest('[data-paper-shape="star"]')).not.toBeNull()
+    }
+    const { container } = show(makeNote(stained, 6.5 * DAYS, { paper_shape: 'star' }))
+    expect(container.querySelector('.note__stain')!.closest('[data-paper-shape="star"]')).not.toBeNull()
+  })
+
+  it('paints a card or placement preview the same way, textures included', () => {
+    const { stained } = seeded()
+    const note = makeNote(stained, 5 * DAYS)
+    const door = show(note).container.querySelector('.note__wear')!.outerHTML
+    expect(show(note, { staticNote: true }).container.querySelector('.note__wear')!.outerHTML).toBe(door)
   })
 
   it('draws the same note the same way every time', () => {

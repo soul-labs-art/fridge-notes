@@ -342,6 +342,8 @@
   /* Its own tilt plus the droop of its loosening tape or magnet (ageing.ts). */
   --tilt: calc(var(--r) + var(--sag, 0deg));
   --foot: 24px;
+  /* The paper's colour as it fades towards the old-paper tone; the scans in .note__wear add the rest. */
+  --paper-now: color-mix(in srgb, var(--paper) calc(100% - var(--age) * 30%), var(--c-aged));
   position: absolute;
   z-index: var(--z);
   width: calc(360px * var(--sc));
@@ -377,7 +379,7 @@
 }
 
 .note--square {
-  background-color: color-mix(in srgb, var(--paper) calc(100% - var(--age) * 46%), var(--c-aged));
+  background-color: var(--paper-now);
   box-shadow:
     0 1px 1px rgba(0, 0, 0, 0.3),
     0 8px 14px -6px rgba(0, 0, 0, 0.45);
@@ -388,45 +390,82 @@
   left: 0;
   top: 0;
   width: 100%;
-  height: calc(368px * var(--sc));
+  height: 100%;
 }
 
 .note--shaped .note__shadow {
   filter: drop-shadow(0 0 0.6px rgba(0, 0, 0, 0.7)) drop-shadow(0 7px 6px rgba(0, 0, 0, 0.4));
 }
 
+/* Its own group, so the multiplied scans in .note__wear blend with this paper colour and nothing behind the note. */
 .note__paper {
   position: absolute;
   inset: 0;
   overflow: hidden;
-}
-
-.note--shaped .note__paper {
-  background-color: color-mix(in srgb, var(--paper) calc(100% - var(--age) * 46%), var(--c-aged));
+  isolation: isolate;
+  background-color: var(--paper-now);
 }
 
 /*
- * Ageing beyond colour (S5, wearOf in ageing.ts): creases, stains, a scuffed rim and a curled edge lie on the paper under
- * the ink; a dog-eared corner is cut out of a square note and folded back over it. All of it follows the note's id and
- * life, never a clock, and nothing moves.
+ * Ageing beyond colour (S5, wearOf in ageing.ts): real CC0 paper scans (public/collage/paper, CREDITS.md) multiplied over
+ * the paper, one crumpled and one aged, plus an occasional coffee ring and a darkened rim. They lie on the paper under the
+ * ink, are clipped by a shaped note's silhouette, and the same four images serve every note. Which scan, its turn, shift
+ * and scale follow the note's id, how strongly they show follows its life; nothing moves. A dog-eared corner is cut out of a
+ * square note and folded back over it.
  */
 .note__wear {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
+  box-shadow: inset 0 0 calc(7px + var(--edge, 0) * 13px) calc(var(--edge, 0) * 1px) rgb(104 66 20 / calc(var(--edge, 0) * 0.32));
 }
 
-.note__wear svg {
+/* A silhouette has no straight rim to scuff: darken towards its outline instead. */
+.note--shaped .note__wear {
+  box-shadow: none;
+  background: radial-gradient(closest-side, transparent 68%, rgb(104 66 20 / calc(var(--edge, 0) * 0.26)));
+}
+
+/* A tile about one paper wide (0.8 to 1.25 times), turned to a quarter turn, bigger than the paper so the turn leaves no gap. */
+.note__tex {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: -12%;
+  background-size: calc(var(--tex-s) * 80%) auto;
+  background-position: var(--tex-x) var(--tex-y);
+  transform: rotate(var(--tex-rot));
+  mix-blend-mode: multiply;
 }
 
-.note__wear :is(path, line) {
-  fill: none;
-  stroke-width: 1;
-  stroke-linecap: round;
+.note__tex[data-map='crumple-soft'] {
+  background-image: url(/collage/paper/crumple-soft.webp);
+}
+
+.note__tex[data-map='crumple-creases'] {
+  background-image: url(/collage/paper/crumple-creases.webp);
+}
+
+.note__tex[data-map='aged-foxed'] {
+  background-image: url(/collage/paper/aged-foxed.webp);
+}
+
+.note__tex[data-map='aged-clean'] {
+  background-image: url(/collage/paper/aged-clean.webp);
+}
+
+/* A coffee ring: the aged scan, tinted brown, shown through a ring-shaped mask (fainter inside, strongest at the rim). */
+.note__stain {
+  position: absolute;
+  left: var(--sx);
+  top: var(--sy);
+  width: var(--ss);
+  aspect-ratio: 1;
+  background: url(/collage/paper/aged-foxed.webp) 30% 60% / 190% auto #a06a2c;
+  background-blend-mode: multiply;
+  -webkit-mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.4) 54%, #000 66%, #000 71%, rgb(0 0 0 / 0.15) 86%, transparent);
+  mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.4) 54%, #000 66%, #000 71%, rgb(0 0 0 / 0.15) 86%, transparent);
+  transform: translate(-50%, -50%) rotate(var(--st)) scaleY(var(--sq));
+  mix-blend-mode: multiply;
 }
 
 /* The fold is a share of the paper's width. The note is clipped to a box 48px wider than itself, so its shadow, tape and magnet stay; the folded triangle is cut off along the line of the crease. */
@@ -450,44 +489,66 @@
   clip-path: polygon(-48px -48px, calc(100% + 48px) -48px, calc(100% + 48px) calc(100% - var(--fs)), 100% calc(100% - var(--fs)), calc(100% - var(--fs) - 48px) calc(100% + 48px), -48px calc(100% + 48px));
 }
 
-/* The back of the folded corner: paler paper, shaded along the crease (the 50 % of a corner gradient is the crease). */
+/*
+ * The back of the folded corner: the paper's pale reverse side with a fibre scan, a bright lip along the crease, a soft
+ * shade where the sheet bends over it (the 50 % of a corner gradient is the crease) and a small shadow cast on the paper.
+ * The shadow is a filter of this box; the triangle is the clipped ::before, so the clip does not cut the shadow.
+ */
 .note__flap {
   position: absolute;
   z-index: 2;
   width: var(--fs);
   height: var(--fs);
   pointer-events: none;
+  filter: drop-shadow(var(--flap-dx) var(--flap-dy) 2.5px rgb(45 28 6 / 0.45));
+}
+
+.note__flap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: var(--flap-clip);
   background:
-    linear-gradient(var(--flap-to), transparent 50%, rgba(60, 40, 10, 0.3) 50%, rgba(60, 40, 10, 0) 88%),
-    color-mix(in srgb, color-mix(in srgb, var(--paper) calc(100% - var(--age) * 46%), var(--c-aged)) 68%, #fff);
+    linear-gradient(var(--flap-to), transparent 48.5%, rgb(255 255 255 / 0.75) 50%, rgb(70 46 12 / 0.34) 53%, rgb(70 46 12 / 0.1) 72%, rgb(255 255 255 / 0.25) 100%),
+    url(/collage/paper/aged-clean.webp) center / 90px auto,
+    color-mix(in srgb, var(--paper-now) 50%, #fffdf4);
+  background-blend-mode: normal, multiply, normal;
 }
 
 .note[data-fold='tl'] .note__flap {
   --flap-to: to bottom right;
+  --flap-clip: polygon(100% 0, 0 100%, 100% 100%);
+  --flap-dx: 1.5px;
+  --flap-dy: 1.5px;
   left: 0;
   top: 0;
-  clip-path: polygon(100% 0, 0 100%, 100% 100%);
 }
 
 .note[data-fold='tr'] .note__flap {
   --flap-to: to bottom left;
+  --flap-clip: polygon(0 0, 100% 100%, 0 100%);
+  --flap-dx: -1.5px;
+  --flap-dy: 1.5px;
   right: 0;
   top: 0;
-  clip-path: polygon(0 0, 100% 100%, 0 100%);
 }
 
 .note[data-fold='bl'] .note__flap {
   --flap-to: to top right;
+  --flap-clip: polygon(0 0, 100% 0, 100% 100%);
+  --flap-dx: 1.5px;
+  --flap-dy: -1.5px;
   left: 0;
   bottom: 0;
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
 }
 
 .note[data-fold='br'] .note__flap {
   --flap-to: to top left;
+  --flap-clip: polygon(0 0, 100% 0, 0 100%);
+  --flap-dx: -1.5px;
+  --flap-dy: -1.5px;
   right: 0;
   bottom: 0;
-  clip-path: polygon(0 0, 100% 0, 0 100%);
 }
 
 /* Notes are authored on a 360x368 canvas and shown scaled down on the door. */

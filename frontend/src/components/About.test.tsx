@@ -60,3 +60,29 @@ describe('the credits list the fridge magnets (S11)', () => {
     expect(screen.getByText(/Kraft paper · Heather Green/)).toBeTruthy()
   })
 })
+
+describe('the credits list the paper textures (S5, L18)', () => {
+  const credit = (label: string) =>
+    screen.getByText((_, element) => element?.tagName === 'LI' && element.textContent?.startsWith(label) === true)
+
+  it.each([
+    ['en', 'Crumpled paper texture (Paper003, grey and relief maps)', 'Aged paper scan (Old paper 1, evened and cropped)', 'Public domain'],
+    ['es', 'Textura de papel arrugado (Paper003, mapas gris y relieve)', 'Escaneo de papel antiguo (Old paper 1, uniformado y recortado)', 'Dominio público'],
+  ] as const)('names each scan, its source and its licence in %s', async (lang, crumple, aged, publicDomain) => {
+    mockApi({})
+    history.replaceState(null, '', '/about')
+    await i18n.changeLanguage(lang)
+    render(<App />)
+
+    const paper003 = credit(crumple)
+    expect(within(paper003).getByRole('link', { name: 'ambientCG' }).getAttribute('href')).toBe('https://ambientcg.com/a/Paper003')
+    expect(within(paper003).getByRole('link', { name: 'CC0 1.0' }).getAttribute('href'))
+      .toBe('https://creativecommons.org/publicdomain/zero/1.0/')
+
+    const oldPaper = credit(aged)
+    expect(within(oldPaper).getByRole('link', { name: 'Old paper1.jpg' }).getAttribute('href'))
+      .toBe('https://commons.wikimedia.org/wiki/File:Old_paper1.jpg')
+    expect(within(oldPaper).getByRole('link', { name: publicDomain }).getAttribute('href'))
+      .toBe('https://commons.wikimedia.org/wiki/Template:PD-author')
+  })
+})
