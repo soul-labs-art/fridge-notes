@@ -1,5 +1,5 @@
 from collections.abc import Callable, Mapping, Sequence
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, tzinfo
 from types import TracebackType
 from typing import Any, Protocol, Self
 from uuid import UUID
@@ -43,9 +43,10 @@ class NoteRepository(Protocol):
         ...
 
     async def count_pinned_per_day(
-        self, fridge_id: UUID, start: datetime, end: datetime
+        self, fridge_id: UUID, first: date, last: date, tz: tzinfo
     ) -> dict[date, int]:
-        """Notes pinned in [start, end) per UTC day, hidden ones excluded; empty days are absent."""
+        """Notes pinned per day of `tz` from `first` to `last`, hidden ones excluded; empty days
+        are absent."""
         ...
 
     async def oldest_visible_ids(self, fridge_id: UUID, now: datetime, limit: int) -> list[UUID]:
@@ -130,8 +131,13 @@ class VisitorRepository(Protocol):
         """The lifetime total, optionally through the given UTC instant."""
         ...
 
-    async def counts(self, fridge_id: UUID, first: date, last: date) -> dict[date, int]:
-        """The totals of the days in [first, last] that had visitors; quiet days are absent."""
+    async def counts(
+        self, fridge_id: UUID, first: date, last: date, tz: tzinfo | None = None
+    ) -> dict[date, int]:
+        """The totals of the days in [first, last] that had visitors; quiet days are absent. Days
+        are UTC ones, or those of `tz` when given: then each timestamped visit goes to its local
+        day, and a legacy total known only by its UTC day (credited by migration 0005 at the last
+        microsecond of that day) stays on that stored date."""
         ...
 
 

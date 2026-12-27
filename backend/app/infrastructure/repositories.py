@@ -1,10 +1,11 @@
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Date, and_, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +29,17 @@ from app.infrastructure.models import (
     NoteRow,
     NoteStampRow,
 )
+
+# Migration 0005 credits a day known only by its total at the last microsecond of its UTC day.
+_LEGACY_VISIT_TIME = time(23, 59, 59, 999999)
+
+
+def _utc_range(first: date, last: date) -> tuple[datetime, datetime]:
+    """UTC instants that hold every instant of the days first..last in any time zone: offsets
+    stay under a day."""
+    day = timedelta(days=1)
+    start = max(datetime.combine(first, time.min, UTC), datetime.min.replace(tzinfo=UTC) + day)
+    return start - day, datetime.combine(last, time.min, UTC) + 2 * day
 
 
 def _to_fridge(row: FridgeRow) -> Fridge:
@@ -162,20 +174,20 @@ class SqlAlchemyNoteRepository:
         return [_to_note(row) for row in rows]
 
     async def count_pinned_per_day(
-        self, fridge_id: UUID, start: datetime, end: datetime
+        self, fridge_id: UUID, first: date, last: date, tz: tzinfo
     ) -> dict[date, int]:
-        day = func.timezone("UTC", NoteRow.created_at).cast(Date)
-        rows = await self._session.execute(
-            select(day, func.count())
-            .where(
+        # Days are cut here, with the same zone rules that name the calendar's days, not in SQL.
+        start, end = _utc_range(first, last)
+        created = await self._session.scalars(
+            select(NoteRow.created_at).where(
                 NoteRow.fridge_id == fridge_id,
                 _publicly_shown(),
                 NoteRow.created_at >= start,
                 NoteRow.created_at < end,
             )
-            .group_by(day)
         )
-        return {pinned_on: count for pinned_on, count in rows}
+        per_day = Counter(at.astimezone(tz).date() for at in created)
+        return {day: count for day, count in per_day.items() if first <= day <= last}
 
     async def oldest_visible_ids(self, fridge_id: UUID, now: datetime, limit: int) -> list[UUID]:
         ids = await self._session.scalars(
@@ -441,7 +453,11 @@ class SqlAlchemyVisitorRepository:
         )
         return count or 0
 
-    async def counts(self, fridge_id: UUID, first: date, last: date) -> dict[date, int]:
+    async def counts(
+        self, fridge_id: UUID, first: date, last: date, tz: tzinfo | None = None
+    ) -> dict[date, int]:
+        if tz is not None:
+            return await self._counts_in_zone(fridge_id, first, last, tz)
         rows = await self._session.execute(
             select(FridgeVisitorTotalRow.day, FridgeVisitorTotalRow.count).where(
                 FridgeVisitorTotalRow.fridge_id == fridge_id,
@@ -450,3 +466,23 @@ class SqlAlchemyVisitorRepository:
             )
         )
         return {day: count for day, count in rows}
+
+    async def _counts_in_zone(
+        self, fridge_id: UUID, first: date, last: date, tz: tzinfo
+    ) -> dict[date, int]:
+        start, end = _utc_range(first, last)
+        rows = await self._session.execute(
+            select(FridgeVisitTimeRow.visited_at, FridgeVisitTimeRow.count).where(
+                FridgeVisitTimeRow.fridge_id == fridge_id,
+                FridgeVisitTimeRow.visited_at >= start,
+                FridgeVisitTimeRow.visited_at < end,
+            )
+        )
+        per_day: Counter[date] = Counter()
+        for visited_at, count in rows:
+            at = visited_at.astimezone(UTC)
+            # A legacy total only knows its UTC day: it stays on that stored date.
+            day = at.date() if at.time() == _LEGACY_VISIT_TIME else at.astimezone(tz).date()
+            if first <= day <= last:
+                per_day[day] += count
+        return dict(per_day)

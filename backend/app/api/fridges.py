@@ -2,6 +2,7 @@ import re
 import unicodedata
 from datetime import UTC, date, datetime
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Header, Query, Response
 
@@ -51,6 +52,16 @@ def _parse_at(raw: str) -> datetime:
         return at.astimezone(UTC)
     except (ValueError, OverflowError):  # unparsable, naive, or outside the years UTC can hold
         raise ApiError(422, "invalid_note", field="at") from None
+
+
+def _parse_tz(raw: str | None) -> ZoneInfo | None:
+    """An IANA zone name such as `America/Bogota`; absent stays None, meaning UTC."""
+    if raw is None:
+        return None
+    try:
+        return ZoneInfo(raw)
+    except (KeyError, ValueError, OSError):  # unknown, malformed, or not a readable zone file
+        raise ApiError(422, "invalid_note", field="tz") from None
 
 
 def _parse_day(raw: str) -> date:
@@ -120,10 +131,12 @@ async def get_calendar(
     slug: str,
     use_case: Annotated[GetCalendar, Depends(dependencies.get_calendar)],
     month: Annotated[str, Query()],
+    tz: Annotated[str | None, Query()] = None,
 ) -> CalendarOut:
     first_day = _parse_month(month)
+    zone = _parse_tz(tz)
     try:
-        days = await use_case.execute(slug, first_day)
+        days = await use_case.execute(slug, first_day, zone)
     except FutureInstantError:
         raise ApiError(422, "invalid_note", field="month") from None
     return CalendarOut(
@@ -140,13 +153,15 @@ async def get_visitors(
     use_case: Annotated[GetVisitors, Depends(dependencies.get_visitors)],
     on: Annotated[str | None, Query(alias="date")] = None,
     at: Annotated[str | None, Query()] = None,
+    tz: Annotated[str | None, Query()] = None,
 ) -> VisitorsOut:
     if on is not None and at is not None:
         raise ApiError(422, "invalid_note", field="at")
     day = None if on is None else _parse_day(on)
     instant = None if at is None else _parse_at(at)
+    zone = _parse_tz(tz)
     try:
-        result = await use_case.execute(slug, day, instant)
+        result = await use_case.execute(slug, day, instant, zone)
     except FutureInstantError:
         raise ApiError(422, "invalid_note", field="at" if at is not None else "date") from None
     return VisitorsOut(date=result.date, count=result.count)
