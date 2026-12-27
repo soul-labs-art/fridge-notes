@@ -53,6 +53,22 @@ see `app/config.py`.
 To change dependencies edit `backend/pyproject.toml` and refresh the lock file with `uv lock`
 inside `backend/`, then rebuild the image.
 
+### Example notes for ageing
+
+Dev only. To see how notes age, put twelve example notes of different ages (5 minutes to 6.9 days old,
+square and shaped papers, some with stickers or drawings) on the local `global` fridge:
+
+```bash
+docker compose exec api python -m scripts.seed_ageing_examples          # seed; running it again replaces them
+docker compose exec api python -m scripts.seed_ageing_examples --clear  # remove them
+```
+
+The notes are backdated (`created_at`, with `expires_at` one `note_ttl` later) and carry a fixed sentinel
+`author_hash`, so `--clear` removes only them. It refuses to run unless the database host is the compose `db`
+service, or `--yes-dev-db` says the database is a dev one, and it stops instead of evicting real notes when
+the fridge has no room for twelve more. Open tabs show the examples after a reload. The retention scrub
+nulls the sentinel 30 days after a note's `created_at`; clear them before that.
+
 ## API
 
 Errors share one envelope: `{"error":{"code":"<snake_case>","field":"<json path>"}}`
