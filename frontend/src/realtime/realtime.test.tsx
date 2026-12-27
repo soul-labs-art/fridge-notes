@@ -388,3 +388,65 @@ describe('stays quiet on the fridge', () => {
     expect(screen.queryByText(/fall/i)).toBeNull()
   })
 })
+
+describe('a note removed by moderation leaves the memories too', () => {
+  const PAST = '2026-12-12T23:59:59.999Z'
+  const then = (ids: string[]) =>
+    ids.map((id, i) => makeNote(id, 10 * HOURS, { x: 0.2 + 0.3 * i }))
+
+  it('takes the note out of the past view on screen at once, with no fade, and keeps the others', async () => {
+    history.replaceState(null, '', `/?at=${PAST}`)
+    let hidden = false
+    const { socket } = await connect({ notesAt: (at) => ({ body: { at, notes: then(hidden ? ['q'] : ['p', 'q']) } }) })
+    await screen.findByRole('article', { name: 'body p' })
+
+    hidden = true
+    receive(socket, { type: 'note.hidden', id: 'p' })
+
+    await waitFor(() => expect(notesOnScreen()).toEqual(['body q']))
+    expect(document.querySelectorAll('.note--fade, .note--fall')).toHaveLength(0)
+  })
+
+  it('never shows it when the past view was already being read as the event arrived', async () => {
+    history.replaceState(null, '', `/?at=${PAST}`)
+    let hidden = false
+    let reads = 0
+    let answerFirst: () => void = () => {}
+    const { socket } = await connect({
+      notesAt: (at) => {
+        reads += 1
+        // The first answer was read before the note was hidden and arrives after the event.
+        if (reads === 1) return new Promise((resolve) => (answerFirst = () => resolve({ body: { at, notes: then(['p', 'q']) } })))
+        return { body: { at, notes: then(hidden ? ['q'] : ['p', 'q']) } }
+      },
+    })
+    await waitFor(() => expect(reads).toBe(1))
+
+    hidden = true
+    receive(socket, { type: 'note.hidden', id: 'p' })
+    await act(async () => answerFirst())
+
+    await screen.findByRole('article', { name: 'body q' })
+    await waitFor(() => expect(reads).toBeGreaterThan(1))
+    expect(notesOnScreen()).toEqual(['body q'])
+  })
+
+  it('takes the note out of its day in the calendar that is open', async () => {
+    let count = 3
+    const { socket } = await connect({
+      notes: { body: notesBody([makeNote('a', HOURS)]) },
+      calendar: (month) => ({
+        body: { days: [{ date: `${month}-12`, note_count: count, visitors: 5 }] },
+      }),
+    })
+    await screen.findByRole('article', { name: 'body a' })
+    fireEvent.click(screen.getByRole('button', { name: /Memories · travel to another day/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Memories · Date/Time Properties' })
+    await within(dialog).findByRole('gridcell', { name: '12 December, 3 notes' })
+
+    count = 2
+    receive(socket, { type: 'note.hidden', id: 'a' })
+
+    expect(await within(dialog).findByRole('gridcell', { name: '12 December, 2 notes' })).toBeTruthy()
+  })
+})

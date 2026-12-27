@@ -8,7 +8,7 @@ from sqlalchemy import ColumnElement, Date, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.entities import Fridge, LikeStats, Note, NoteStatus, VisitOutcome
+from app.domain.entities import PUBLIC_STATUSES, Fridge, LikeStats, Note, NoteStatus, VisitOutcome
 from app.infrastructure.models import (
     FridgeRow,
     FridgeVisitLifetimeTotalRow,
@@ -63,6 +63,11 @@ def _visible(fridge_id: UUID, now: datetime) -> list[ColumnElement[bool]]:
     ]
 
 
+def _publicly_shown() -> ColumnElement[bool]:
+    """Notes the memories and the share data may show; every public read of notes uses it."""
+    return NoteRow.status.in_(sorted(PUBLIC_STATUSES))
+
+
 class SqlAlchemyFridgeRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -87,7 +92,7 @@ class SqlAlchemyNoteRepository:
             select(NoteRow).where(
                 NoteRow.id == note_id,
                 NoteRow.fridge_id == fridge_id,
-                NoteRow.status != NoteStatus.HIDDEN,
+                _publicly_shown(),
             )
         )
         return None if row is None else _to_note(row)
@@ -136,7 +141,7 @@ class SqlAlchemyNoteRepository:
             select(NoteRow)
             .where(
                 NoteRow.fridge_id == fridge_id,
-                NoteRow.status != NoteStatus.HIDDEN,
+                _publicly_shown(),
                 NoteRow.created_at <= at,
                 NoteRow.expires_at > at,
                 or_(NoteRow.fell_at.is_(None), NoteRow.fell_at > at),
@@ -153,7 +158,7 @@ class SqlAlchemyNoteRepository:
             select(day, func.count())
             .where(
                 NoteRow.fridge_id == fridge_id,
-                NoteRow.status != NoteStatus.HIDDEN,
+                _publicly_shown(),
                 NoteRow.created_at >= start,
                 NoteRow.created_at < end,
             )

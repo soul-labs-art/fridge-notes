@@ -5,13 +5,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from app.domain.events import NoteHidden
+from app.domain.events import NoteHidden, NotePinned
 from tests.conftest import NewFridge, Workers
 from tests.test_hardening_api import text_in
 from tests.test_notes_api import NOTE_KEYS, note_in, sticker, stroke
@@ -189,6 +189,39 @@ def test_the_third_report_announces_note_hidden_to_every_worker(
             assert socket.recv_note_event() == {"type": "note.hidden", "id": target["id"]}
             assert socket.collect(0.3) == []
         assert [n["id"] for n in listed(b, fridge.slug)] == [other["id"]]
+
+
+def test_a_pin_announced_after_its_note_was_hidden_reaches_no_socket(
+    workers: Workers, new_fridge: NewFridge
+) -> None:
+    fridge = new_fridge()
+    a, b = workers(), workers()
+    with connect(a, fridge.slug) as on_a, connect(b, fridge.slug) as on_b:
+        on_a.joined()
+        on_b.joined()
+        target = pin_ok(a, fridge.slug)
+        for socket in (on_a, on_b):
+            assert socket.recv_note_event() == {"type": "note.pinned", "note": target}
+        for _ in range(3):
+            report(a, fridge.slug, target["id"])
+        for socket in (on_a, on_b):
+            assert socket.recv_note_event() == {"type": "note.hidden", "id": target["id"]}
+
+        # The notification of the pin reaches the workers late, when the note is already hidden.
+        async def announce_late() -> None:
+            async with a.app.state.uow_factory() as uow:  # type: ignore[attr-defined]
+                note = await uow.notes.get(UUID(target["id"]))
+                assert note is not None
+                await uow.events.publish(NotePinned(note))
+                await uow.commit()
+
+        a.portal.call(announce_late)  # type: ignore[union-attr]
+        for socket in (on_a, on_b):
+            assert socket.collect(0.5) == []
+
+        later = pin_ok(b, fridge.slug)
+        for socket in (on_a, on_b):
+            assert socket.recv_note_event() == {"type": "note.pinned", "note": later}
 
 
 def test_a_note_far_over_the_notify_limit_still_arrives_complete(

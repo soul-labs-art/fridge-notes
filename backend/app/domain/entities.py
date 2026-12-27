@@ -23,6 +23,11 @@ class NoteStatus(StrEnum):
     FALLEN = "fallen"
 
 
+# Statuses of the notes that belong to the public history: past views, the calendar and shares.
+# Any other status (a note removed by moderation, say) never appears there; list it here to show it.
+PUBLIC_STATUSES = frozenset({NoteStatus.VISIBLE, NoteStatus.FALLEN})
+
+
 class NoteText(TypedDict):
     body: str
     x: float

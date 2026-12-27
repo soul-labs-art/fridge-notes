@@ -111,8 +111,11 @@ export function applyNoteEvent(qc: QueryClient, message: NoteEvent) {
       ...old,
       notes: old.notes.filter((note) => note.id !== message.id),
     })
-    void qc.invalidateQueries({ queryKey: ['share-view'] })
-    void qc.invalidateQueries({ queryKey: ['share-png'] })
+    // A moderated note leaves the memories too. What is cached is read again, and a read still in flight is dropped
+    // first: it may predate the event and would bring the note back. The calendar counted it on its day.
+    for (const queryKey of [['notes-at'], ['calendar'], ['share-view'], ['share-png']]) {
+      void qc.cancelQueries({ queryKey }).then(() => qc.invalidateQueries({ queryKey }))
+    }
   }
   if (qc.isFetching({ queryKey: notesKey }) > 0) {
     if (queued.length >= QUEUE_MAX) {

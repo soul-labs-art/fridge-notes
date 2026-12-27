@@ -18,6 +18,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.domain.entities import PUBLIC_STATUSES
 from app.domain.events import (
     DomainEvent,
     NoteFallen,
@@ -119,6 +120,10 @@ class PgEventReceiver:
                 note = await uow.notes.get(note_id)
             if note is None:
                 logger.warning("note %s was announced as pinned but is not stored", note_id)
+                return None
+            if note.status not in PUBLIC_STATUSES:
+                # Hidden by moderation before this worker read it: nobody is told it was pinned.
+                # A note that fell meanwhile is still announced; its `note.fallen` follows in order.
                 return None
             return NotePinned(note)
         if kind == "note.fallen":
