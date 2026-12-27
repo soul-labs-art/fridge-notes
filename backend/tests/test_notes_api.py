@@ -24,8 +24,8 @@ NOTE_KEYS = {
     "stickers",
     "created_at",
     "expires_at",
-    "like_count",
-    "liked",
+    "stamps",
+    "my_stamp",
 }
 
 
@@ -162,6 +162,7 @@ async def test_catalog_is_the_single_source_of_keys_and_limits(client: AsyncClie
         "shapes",
         "stickers",
         "sticker_groups",
+        "stamps",
         "limits",
     }
     assert catalog["limits"] == {
@@ -188,6 +189,9 @@ async def test_catalog_is_the_single_source_of_keys_and_limits(client: AsyncClie
     assert len(catalog["stickers"]) == 168
     assert len(set(catalog["stickers"])) == len(catalog["stickers"])
     assert catalog["shapes"]
+    assert catalog["stamps"] == [
+        "heart", "star", "smile", "sparkles", "sun", "coffee", "music", "gift"
+    ]
     # Every advertised key is accepted by the pin endpoint, so the catalog cannot drift from it.
     assert note_in()["paper"] in {p["key"] for p in catalog["papers"]}
     assert all(key.startswith("d2-") for key in catalog["stickers"])
@@ -236,8 +240,8 @@ async def test_pin_note_returns_exact_note_shape(
     for key, value in payload.items():
         assert note[key] == value
     assert isinstance(note["z"], int)
-    assert note["like_count"] == 0
-    assert note["liked"] is False
+    assert note["stamps"] == []
+    assert note["my_stamp"] is None
     created = datetime.fromisoformat(note["created_at"])
     expires = datetime.fromisoformat(note["expires_at"])
     assert created.tzinfo is not None

@@ -6,11 +6,13 @@ from time import monotonic
 from urllib.request import Request, urlopen
 from uuid import UUID
 
+from app.domain.entities import Stamp
 from app.domain.errors import RateLimitedError
 
 MAX_IMAGE = 8_000_000
 PNG = b"\x89PNG\r\n\x1a\n"
-CardContents = tuple[tuple[UUID, int], ...]
+# What a card draws that can change without the notes changing: the stamps each note shows.
+CardContents = tuple[tuple[UUID, tuple[Stamp, ...]], ...]
 
 
 class RendererUnavailable(Exception):

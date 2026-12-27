@@ -24,7 +24,7 @@ class WithdrawNote:
 
     async def execute(self, slug: str, raw_id: str, key: str | None) -> None:
         async with self._uow_factory() as uow:
-            # Share the fridge lock with pinning, reporting and liking: a note is never removed
+            # Share the fridge lock with pinning, reporting and stamping: a note is never removed
             # while one of them is deciding what to do with it.
             fridge = await uow.fridges.get_by_slug_for_update(slug)
             if fridge is None:

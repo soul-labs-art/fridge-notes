@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from starlette.testclient import TestClient
 
 from app.config import get_settings
+from app.domain.catalog import STAMPS
 from app.infrastructure.retention_store import PgRetentionStore
 from tests.conftest import BuildClient, EventLog, FridgeFixture, MakeFridge, NewFridge, Workers
 from tests.test_history_api import as_of, calendar_of, ids
@@ -157,41 +158,45 @@ async def test_the_right_key_withdraws_the_note_from_every_view_and_leaves_the_o
     # Room is freed, and nothing is left of it.
     assert (await client.get(root(fridge))).json()["visible_count"] == 1
     assert await count_notes(engine, fridge) == 1
-    assert (await client.delete(f"{root(fridge)}/notes/{mine['id']}/like")).status_code == 404
+    assert (await client.delete(f"{root(fridge)}/notes/{mine['id']}/stamp")).status_code == 404
 
 
-async def test_a_withdrawn_note_takes_its_likes_and_reports_with_it(
+async def test_a_withdrawn_note_takes_its_stamps_and_reports_with_it(
     client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine
 ) -> None:
     fridge = await make_fridge()
     note = await pin(client, fridge)
     other = await pin(client, fridge)
     for n in (1, 2):
-        liked = await client.put(
-            f"{root(fridge)}/notes/{note['id']}/like", headers={"X-Forwarded-For": f"192.0.2.{n}"}
+        stamped = await client.put(
+            f"{root(fridge)}/notes/{note['id']}/stamp",
+            json={"stamp": STAMPS[0], "x": 0.25, "y": 0.5},
+            headers={"X-Forwarded-For": f"192.0.2.{n}"},
         )
-        assert liked.status_code == 200
+        assert stamped.status_code == 200
     reported = await client.post(
         f"{root(fridge)}/notes/{note['id']}/reports", headers={"X-Forwarded-For": "192.0.2.9"}
     )
     assert reported.status_code == 202
     assert (
-        await rows_of(engine, "note_likes", note["id"]),
+        await rows_of(engine, "note_stamps", note["id"]),
         await rows_of(engine, "note_reports", note["id"]),
     ) == (2, 1)
-    other_likes = await client.put(
-        f"{root(fridge)}/notes/{other['id']}/like", headers={"X-Forwarded-For": "192.0.2.1"}
+    other_stamp = await client.put(
+        f"{root(fridge)}/notes/{other['id']}/stamp",
+        json={"stamp": STAMPS[0], "x": 0.25, "y": 0.5},
+        headers={"X-Forwarded-For": "192.0.2.1"},
     )
-    assert other_likes.status_code == 200
+    assert other_stamp.status_code == 200
 
     response = await withdraw(client, fridge, note["id"], note["withdraw_key"])
 
     assert response.status_code == 204
     assert (
-        await rows_of(engine, "note_likes", note["id"]),
+        await rows_of(engine, "note_stamps", note["id"]),
         await rows_of(engine, "note_reports", note["id"]),
     ) == (0, 0)
-    assert await rows_of(engine, "note_likes", other["id"]) == 1  # another note's likes stay
+    assert await rows_of(engine, "note_stamps", other["id"]) == 1  # another note's stamps stay
 
 
 async def test_a_withdrawn_note_frees_room_so_the_next_pin_drops_nothing(
@@ -467,7 +472,7 @@ def test_migration_0009_adds_a_nullable_key_hash_and_goes_down_and_up_again(
             (None,)
         ]
         assert sql(scratch_url, "SELECT version_num FROM alembic_version") == [
-            ("0009_note_withdraw_key",)
+            ("0010_note_stamps",)
         ]
     finally:
         get_settings.cache_clear()

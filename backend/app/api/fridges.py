@@ -3,7 +3,7 @@ import unicodedata
 from datetime import UTC, date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Response
 
 from app.api import dependencies
 from app.api.errors import ApiError
@@ -11,23 +11,23 @@ from app.api.schemas import (
     CalendarDayOut,
     CalendarOut,
     FridgeOut,
-    LikesOut,
     NoteIn,
     NoteOut,
     NotesOut,
     PinnedNoteOut,
     ReportOut,
+    StampIn,
+    StampsOut,
     VisitorsOut,
 )
 from app.application.get_calendar import GetCalendar
 from app.application.get_fridge import GetFridge
 from app.application.get_visitors import GetVisitors
-from app.application.like_note import LikeNote
 from app.application.list_notes import ListCurrentNotes, ListNotesAsOf
 from app.application.pin_note import PinNote
 from app.application.report_note import ReportNote, ReportNoteCommand
+from app.application.stamp_note import StampNote
 from app.application.withdraw_note import WithdrawNote
-from app.domain.entities import LikeStats
 from app.domain.errors import FutureInstantError
 
 router = APIRouter(
@@ -111,9 +111,7 @@ async def list_notes(
             raise ApiError(422, "invalid_note", field="at") from None
     return NotesOut(
         at=view.at,
-        notes=[
-            NoteOut.from_note(note, view.likes.get(note.id, LikeStats())) for note in view.notes
-        ],
+        notes=[NoteOut.from_note(note, view.stamps.get(note.id)) for note in view.notes],
     )
 
 
@@ -158,9 +156,11 @@ async def get_visitors(
 async def pin_note(
     slug: str,
     note: NoteIn,
+    response: Response,
     use_case: Annotated[PinNote, Depends(dependencies.pin_note)],
     client_ip: Annotated[str, Depends(dependencies.visitor_ip)],
 ) -> PinnedNoteOut:
+    response.headers["Cache-Control"] = "no-store"  # the answer carries the withdrawal key
     return PinnedNoteOut.from_pinned(await use_case.execute(note.to_command(slug, client_ip)))
 
 
@@ -175,20 +175,31 @@ async def withdraw_note(
     return Response(status_code=204)
 
 
-@router.put("/{slug}/notes/{note_id}/like")
-@router.delete("/{slug}/notes/{note_id}/like")
-async def set_note_like(
+@router.put("/{slug}/notes/{note_id}/stamp")
+async def place_stamp(
     slug: str,
     note_id: str,
-    request: Request,
-    use_case: Annotated[LikeNote, Depends(dependencies.like_note)],
+    stamp: StampIn,
+    use_case: Annotated[StampNote, Depends(dependencies.stamp_note)],
     client_ip: Annotated[str, Depends(dependencies.visitor_ip)],
     at: Annotated[str | None, Query()] = None,
-) -> LikesOut:
+) -> StampsOut:
     if at is not None:
         raise ApiError(409, "past_view_read_only")
-    result = await use_case.execute(slug, note_id, client_ip, request.method == "PUT")
-    return LikesOut(like_count=result.count, liked=result.liked)
+    return StampsOut.from_view(await use_case.place(slug, note_id, client_ip, stamp.to_stamp()))
+
+
+@router.delete("/{slug}/notes/{note_id}/stamp")
+async def remove_stamp(
+    slug: str,
+    note_id: str,
+    use_case: Annotated[StampNote, Depends(dependencies.stamp_note)],
+    client_ip: Annotated[str, Depends(dependencies.visitor_ip)],
+    at: Annotated[str | None, Query()] = None,
+) -> StampsOut:
+    if at is not None:
+        raise ApiError(409, "past_view_read_only")
+    return StampsOut.from_view(await use_case.remove(slug, note_id, client_ip))
 
 
 @router.post("/{slug}/notes/{note_id}/reports", status_code=202)

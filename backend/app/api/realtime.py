@@ -23,11 +23,12 @@ from app.api.schemas import (
     CursorsMessage,
     NoteFallenMessage,
     NoteHiddenMessage,
-    NoteLikesMessage,
     NoteOut,
     NotePinnedMessage,
+    NoteStampsMessage,
     NoteWithdrawnMessage,
     PresenceMessage,
+    StampOut,
     VisitorsMessage,
 )
 from app.domain.entities import DayVisitors
@@ -35,8 +36,8 @@ from app.domain.events import (
     DomainEvent,
     NoteFallen,
     NoteHidden,
-    NoteLikes,
     NotePinned,
+    NoteStamps,
     NoteWithdrawn,
     VisitorsCounted,
 )
@@ -294,10 +295,10 @@ class FridgeHub:
             case NoteWithdrawn():
                 fridge_id = event.fridge_id
                 message = NoteWithdrawnMessage(id=event.note_id).model_dump_json()
-            case NoteLikes():
+            case NoteStamps():
                 fridge_id = event.fridge_id
-                message = NoteLikesMessage(
-                    id=event.note_id, like_count=event.count
+                message = NoteStampsMessage(
+                    id=event.note_id, stamps=[StampOut.from_stamp(s) for s in event.stamps]
                 ).model_dump_json()
         self._fan_out(fridge_id, message)
 

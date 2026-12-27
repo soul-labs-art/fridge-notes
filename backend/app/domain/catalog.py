@@ -25,6 +25,7 @@ DRAWING_SHAPES_MAX = STROKES_MAX
 OBJECT_ROTATION_MAX = 360
 STICKER_SCALE_MIN = 0.4
 STICKER_SCALE_MAX = 3.5
+STAMPS_SHOWN_MAX = 5  # the most recent stamps a note shows; how many it has is never told
 
 PAPERS = (
     Swatch("yellow", "#fff2a0"),
@@ -63,10 +64,13 @@ STICKER_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = tuple(
     (key, tuple(ids)) for key, ids in _d2["sticker_groups"].items()
 )
 STICKERS = tuple(code for _, codes in STICKER_GROUPS for code in codes)
+# Stamps are a catalog of their own: names of pixelarticons icons, which the client draws in colour.
+STAMPS = ("heart", "star", "smile", "sparkles", "sun", "coffee", "music", "gift")
 
 PAPER_KEYS = frozenset(swatch.key for swatch in PAPERS)
 INK_KEYS = frozenset(swatch.key for swatch in INKS)
 FONT_KEYS = frozenset(FONTS)
+STAMP_KEYS = frozenset(STAMPS)
 # Older clients and stored notes keep their original identifiers.
 SHAPE_KEYS = frozenset(SHAPES).union(LEGACY_SHAPE_ICONS)
 STICKER_IDS = frozenset(STICKERS).union(

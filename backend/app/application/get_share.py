@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
-from app.domain.entities import LikeStats, Note
+from app.domain.entities import Note, StampView
 from app.domain.errors import FridgeNotFoundError, FutureInstantError, NoteNotFoundError
 from app.domain.ports import UnitOfWorkFactory
 
@@ -11,7 +11,7 @@ from app.domain.ports import UnitOfWorkFactory
 class ShareView:
     at: datetime
     notes: list[Note]
-    likes: dict[UUID, LikeStats]
+    stamps: dict[UUID, StampView]
 
 
 class GetShare:
@@ -30,9 +30,9 @@ class GetShare:
                 assert at is not None
                 notes = await uow.notes.list_as_of(fridge.id, at)
                 return ShareView(
-                    at, notes, await uow.likes.stats([note.id for note in notes], at=at)
+                    at, notes, await uow.stamps.views([note.id for note in notes], at=at)
                 )
             note = await uow.notes.get_public(fridge.id, note_id)
             if note is None:
                 raise NoteNotFoundError(str(note_id))
-            return ShareView(now, [note], await uow.likes.stats([note.id]))
+            return ShareView(now, [note], await uow.stamps.views([note.id]))

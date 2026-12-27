@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+from app.domain.catalog import STAMPS
 from tests.conftest import BuildClient, MakeFridge
 from tests.test_notes_api import note_in
 
@@ -21,15 +22,16 @@ async def test_share_targets_keep_an_exact_snapshot_and_respect_moderation(
     share = await client.get(f"{root}/share/view", params={"at": at})
     assert share.status_code == 200
     assert [note["id"] for note in share.json()["notes"]] == [first["id"]]
-    assert share.json()["notes"][0]["like_count"] == 0
-    liked = await client.put(
-        f"{root}/notes/{first['id']}/like", headers={"x-forwarded-for": "192.0.2.7"}
+    assert share.json()["notes"][0]["stamps"] == []
+    stamp = {"stamp": STAMPS[0], "x": 0.25, "y": 0.5}
+    stamped = await client.put(
+        f"{root}/notes/{first['id']}/stamp", json=stamp, headers={"x-forwarded-for": "192.0.2.7"}
     )
-    assert liked.status_code == 200
+    assert stamped.status_code == 200
     current_card = await client.get(f"{root}/share/view", params={"note": first["id"]})
-    assert current_card.json()["notes"][0]["like_count"] == 1
+    assert current_card.json()["notes"][0]["stamps"] == [stamp]
     old_card = await client.get(f"{root}/share/view", params={"at": at})
-    assert old_card.json()["notes"][0]["like_count"] == 0
+    assert old_card.json()["notes"][0]["stamps"] == []
     meta = await client.get(f"{root}/share/metadata", params={"note": second["id"]})
     assert meta.status_code == 200
     assert meta.json()["url"].endswith(f"/n/{second['id']}")

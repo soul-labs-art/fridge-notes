@@ -12,7 +12,7 @@ from app.api.fridges import _parse_at
 from app.api.schemas import NoteOut, NotesOut
 from app.application.get_share import GetShare, ShareView
 from app.domain.errors import FutureInstantError
-from app.infrastructure.share_images import RendererUnavailable
+from app.infrastructure.share_images import CardContents, RendererUnavailable
 
 router = APIRouter(
     prefix="/api/fridges/{slug}/share",
@@ -96,7 +96,7 @@ async def get_view(
     view = await read(use_case, slug, *target(at, note))
     response.headers["Cache-Control"] = "no-store"
     return NotesOut(
-        at=view.at, notes=[NoteOut.from_note(item, view.likes.get(item.id)) for item in view.notes]
+        at=view.at, notes=[NoteOut.from_note(item, view.stamps.get(item.id)) for item in view.notes]
     )
 
 
@@ -150,17 +150,17 @@ async def get_image(
 ) -> Response:
     instant, note_id = target(at, note)
 
-    async def contents() -> tuple[tuple[UUID, int], ...]:
+    async def contents() -> CardContents:
         view = await read(use_case, slug, instant, note_id)
         return tuple(
-            (item.id, view.likes[item.id].count if item.id in view.likes else 0)
+            (item.id, view.stamps[item.id].shown if item.id in view.stamps else ())
             for item in view.notes
         )
 
     query = {"note": str(note_id)} if note_id else {"at": instant.isoformat() if instant else ""}
     language = share_language(lang, request.headers.get("accept-language", ""))
     path = urlencode({"slug": slug, "format": format, "lang": language, **query})
-    # The age shown on a single note can change even with the same content and hearts.
+    # The age shown on a single note can change even with the same content and stamps.
     max_age = 60 if note_id is not None else float("inf")
     try:
         png = await request.app.state.share_images.image(

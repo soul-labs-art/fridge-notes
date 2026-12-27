@@ -6,17 +6,17 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.domain.ports import (
     EventBus,
     FridgeRepository,
-    LikeRepository,
     NoteRepository,
     ReportRepository,
+    StampRepository,
     VisitorRepository,
 )
 from app.infrastructure.pg_notify import PgEventBus
 from app.infrastructure.repositories import (
     SqlAlchemyFridgeRepository,
-    SqlAlchemyLikeRepository,
     SqlAlchemyNoteRepository,
     SqlAlchemyReportRepository,
+    SqlAlchemyStampRepository,
     SqlAlchemyVisitorRepository,
 )
 
@@ -28,7 +28,7 @@ class SqlAlchemyUnitOfWork:
         self.notes: NoteRepository = SqlAlchemyNoteRepository(self._session)
         self.reports: ReportRepository = SqlAlchemyReportRepository(self._session)
         self.visitors: VisitorRepository = SqlAlchemyVisitorRepository(self._session)
-        self.likes: LikeRepository = SqlAlchemyLikeRepository(self._session)
+        self.stamps: StampRepository = SqlAlchemyStampRepository(self._session)
         self.events: EventBus = PgEventBus(self._session)
 
     async def __aenter__(self) -> Self:

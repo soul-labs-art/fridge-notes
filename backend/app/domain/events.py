@@ -3,7 +3,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from app.domain.entities import Note
+from app.domain.entities import Note, Stamp
 
 
 @dataclass(frozen=True)
@@ -43,10 +43,12 @@ class VisitorsCounted:
 
 
 @dataclass(frozen=True)
-class NoteLikes:
+class NoteStamps:
+    """The stamps a note shows changed: its most recent ones, oldest first, the same for all."""
+
     note_id: UUID
     fridge_id: UUID
-    count: int
+    stamps: tuple[Stamp, ...]
 
 
-DomainEvent = NotePinned | NoteFallen | NoteHidden | NoteWithdrawn | NoteLikes | VisitorsCounted
+DomainEvent = NotePinned | NoteFallen | NoteHidden | NoteWithdrawn | NoteStamps | VisitorsCounted

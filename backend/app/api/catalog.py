@@ -19,6 +19,7 @@ async def get_catalog() -> CatalogOut:
             StickerGroupOut(key=key, stickers=list(stickers))
             for key, stickers in catalog.STICKER_GROUPS
         ],
+        stamps=list(catalog.STAMPS),
         limits=LimitsOut(
             text_max=catalog.TEXT_MAX,
             strokes_max=catalog.STROKES_MAX,

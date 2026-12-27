@@ -25,7 +25,7 @@ from app.api.schemas import NoteIn
 from app.config import get_settings
 from app.domain import catalog
 from app.domain.entities import Note, NoteStatus, PaperShape
-from app.infrastructure.models import NoteLikeRow, NoteReportRow, NoteRow
+from app.infrastructure.models import NoteReportRow, NoteRow, NoteStampRow
 from app.infrastructure.repositories import SqlAlchemyFridgeRepository, SqlAlchemyNoteRepository
 
 FRIDGE_SLUG = "global"
@@ -177,8 +177,8 @@ async def _delete_examples(session: AsyncSession, fridge_id: UUID) -> int:
     ours = select(NoteRow.id).where(
         NoteRow.fridge_id == fridge_id, NoteRow.author_hash == SEED_AUTHOR_HASH
     )
-    # The likes would go with the note (ON DELETE CASCADE); the reports have no cascade.
-    await session.execute(delete(NoteLikeRow).where(NoteLikeRow.note_id.in_(ours)))
+    # The stamps would go with the note (ON DELETE CASCADE); the reports have no cascade.
+    await session.execute(delete(NoteStampRow).where(NoteStampRow.note_id.in_(ours)))
     await session.execute(delete(NoteReportRow).where(NoteReportRow.note_id.in_(ours)))
     removed = await session.scalars(
         delete(NoteRow)

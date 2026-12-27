@@ -4,20 +4,29 @@ from datetime import UTC, date, datetime, time
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Date, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, Date, and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.entities import PUBLIC_STATUSES, Fridge, LikeStats, Note, NoteStatus, VisitOutcome
+from app.domain import catalog
+from app.domain.entities import (
+    PUBLIC_STATUSES,
+    Fridge,
+    Note,
+    NoteStatus,
+    Stamp,
+    StampView,
+    VisitOutcome,
+)
 from app.infrastructure.models import (
     FridgeRow,
     FridgeVisitLifetimeTotalRow,
     FridgeVisitorTotalRow,
     FridgeVisitRow,
     FridgeVisitTimeRow,
-    NoteLikeRow,
     NoteReportRow,
     NoteRow,
+    NoteStampRow,
 )
 
 
@@ -207,8 +216,8 @@ class SqlAlchemyNoteRepository:
         await self._session.execute(update(NoteRow).where(NoteRow.id == note_id).values(**values))
 
     async def delete(self, note_id: UUID) -> None:
-        # The likes would go with the note (ON DELETE CASCADE); the reports have no cascade.
-        await self._session.execute(delete(NoteLikeRow).where(NoteLikeRow.note_id == note_id))
+        # The stamps would go with the note (ON DELETE CASCADE); the reports have no cascade.
+        await self._session.execute(delete(NoteStampRow).where(NoteStampRow.note_id == note_id))
         await self._session.execute(delete(NoteReportRow).where(NoteReportRow.note_id == note_id))
         await self._session.execute(delete(NoteRow).where(NoteRow.id == note_id))
 
@@ -255,69 +264,105 @@ class SqlAlchemyReportRepository:
         return list(times)
 
 
-class SqlAlchemyLikeRepository:
+class SqlAlchemyStampRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def stats(
+    async def views(
         self,
         note_ids: Sequence[UUID],
         *,
-        liker_hash: bytes | None = None,
+        stamper_hash: bytes | None = None,
         at: datetime | None = None,
-    ) -> dict[UUID, LikeStats]:
+    ) -> dict[UUID, StampView]:
         if not note_ids:
             return {}
-        active = NoteLikeRow.removed_at.is_(None)
-        query = select(
-            NoteLikeRow.note_id,
-            func.count(),
-            func.bool_or(NoteLikeRow.liker_hash == liker_hash),
-        ).where(NoteLikeRow.note_id.in_(note_ids))
-        if at is None:
-            query = query.where(active)
-        else:
-            query = query.where(
-                NoteLikeRow.created_at <= at, or_(active, NoteLikeRow.removed_at > at)
+        active = NoteStampRow.removed_at.is_(None)
+        on_the_note = (
+            active
+            if at is None
+            else and_(NoteStampRow.created_at <= at, or_(active, NoteStampRow.removed_at > at))
+        )
+        # Newest first within each note; only the first few are shown.
+        newest = (
+            func.row_number()
+            .over(
+                partition_by=NoteStampRow.note_id,
+                order_by=(NoteStampRow.created_at.desc(), NoteStampRow.id.desc()),
             )
-        rows = await self._session.execute(query.group_by(NoteLikeRow.note_id))
+            .label("newest")
+        )
+        ranked = (
+            select(NoteStampRow.note_id, NoteStampRow.stamp, NoteStampRow.x, NoteStampRow.y, newest)
+            .where(NoteStampRow.note_id.in_(note_ids), on_the_note)
+            .subquery()
+        )
+        rows = await self._session.execute(
+            select(ranked.c.note_id, ranked.c.stamp, ranked.c.x, ranked.c.y)
+            .where(ranked.c.newest <= catalog.STAMPS_SHOWN_MAX)
+            .order_by(ranked.c.note_id, ranked.c.newest.desc())
+        )
+        shown: dict[UUID, list[Stamp]] = {}
+        for note_id, stamp, x, y in rows:
+            shown.setdefault(note_id, []).append(Stamp(stamp, x, y))
+        mine: dict[UUID, Stamp] = {}
+        if at is None and stamper_hash is not None:
+            own = await self._session.execute(
+                select(
+                    NoteStampRow.note_id, NoteStampRow.stamp, NoteStampRow.x, NoteStampRow.y
+                ).where(
+                    NoteStampRow.note_id.in_(note_ids),
+                    NoteStampRow.stamper_hash == stamper_hash,
+                    active,
+                )
+            )
+            mine = {note_id: Stamp(stamp, x, y) for note_id, stamp, x, y in own}
         return {
-            note_id: LikeStats(count, liker_hash is not None and bool(liked))
-            for note_id, count, liked in rows
+            note_id: StampView(tuple(shown.get(note_id, ())), mine.get(note_id))
+            for note_id in shown.keys() | mine.keys()
         }
 
     async def changed_since(
-        self, fridge_id: UUID, liker_hash: bytes, since: datetime
+        self, fridge_id: UUID, stamper_hash: bytes, since: datetime
     ) -> list[datetime]:
-        changed: list[datetime] = []
-        for timestamp in (NoteLikeRow.created_at, NoteLikeRow.removed_at):
+        # Moving a stamp closes one row and opens another at the same instant: one change.
+        changed: set[datetime] = set()
+        for timestamp in (NoteStampRow.created_at, NoteStampRow.removed_at):
             rows = await self._session.scalars(
                 select(timestamp)
-                .join(NoteRow, NoteRow.id == NoteLikeRow.note_id)
+                .join(NoteRow, NoteRow.id == NoteStampRow.note_id)
                 .where(
                     NoteRow.fridge_id == fridge_id,
-                    NoteLikeRow.liker_hash == liker_hash,
+                    NoteStampRow.stamper_hash == stamper_hash,
                     timestamp > since,
                 )
             )
-            changed.extend(at for at in rows if at is not None)
-        return changed
+            changed.update(at for at in rows if at is not None)
+        return sorted(changed)
 
-    async def set_liked(self, note_id: UUID, liker_hash: bytes, at: datetime, liked: bool) -> bool:
-        if liked:
-            await self._session.execute(
-                insert(NoteLikeRow).values(note_id=note_id, liker_hash=liker_hash, created_at=at)
+    async def place(self, note_id: UUID, stamper_hash: bytes, stamp: Stamp, at: datetime) -> None:
+        await self.remove(note_id, stamper_hash, at)
+        await self._session.execute(
+            insert(NoteStampRow).values(
+                note_id=note_id,
+                stamper_hash=stamper_hash,
+                stamp=stamp.stamp,
+                x=stamp.x,
+                y=stamp.y,
+                created_at=at,
             )
-            return True
+        )
+
+    async def remove(self, note_id: UUID, stamper_hash: bytes, at: datetime) -> bool:
         removed = await self._session.scalar(
-            update(NoteLikeRow)
+            update(NoteStampRow)
             .where(
-                NoteLikeRow.note_id == note_id,
-                NoteLikeRow.liker_hash == liker_hash,
-                NoteLikeRow.removed_at.is_(None),
+                NoteStampRow.note_id == note_id,
+                NoteStampRow.stamper_hash == stamper_hash,
+                NoteStampRow.removed_at.is_(None),
             )
             .values(removed_at=at)
-            .returning(NoteLikeRow.id)
+            .returning(NoteStampRow.id)
         )
         return removed is not None
 
