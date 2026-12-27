@@ -2,6 +2,7 @@ export type ErrorCode =
   | 'invalid_note'
   | 'fridge_not_found'
   | 'note_not_found'
+  | 'not_your_note'
   | 'rate_limited'
   | 'text_rejected'
   | 'past_view_read_only'
@@ -60,6 +61,11 @@ export interface Note {
   expires_at: string
   like_count: number
   liked: boolean
+}
+
+/** The answer to a pin: the note, plus the key that withdraws it. The server says the key once and keeps only its hash. */
+export interface PinnedNote extends Note {
+  withdraw_key?: string
 }
 
 /** What the composer posts (L39). Paper and ink are catalog keys; the server rejects unknown keys and extra fields. */

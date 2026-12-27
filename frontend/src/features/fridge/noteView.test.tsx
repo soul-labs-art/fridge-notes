@@ -1,19 +1,24 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, within } from '@testing-library/react'
+import { Trash } from 'pixelarticons/react/Trash.js'
 import { I18nextProvider } from 'react-i18next'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { Note } from '../../api/types'
 import i18n from '../../i18n'
+import { rememberOwnNote, useOwnNotes } from '../../store/ownNotes'
 import { DAYS, HOURS, NOW, makeNote } from '../../test/fixtures'
 import { AGED_MAPS, CRUMPLE_MAPS, wearOf } from './ageing'
 import { NoteView } from './NoteView'
 import { buildPalette } from './palette'
 import { tapFridgeNote } from './useReveal'
 
+const realtimeCss = readFileSync('src/styles/realtime.css', 'utf8')
 const palette = buildPalette({ papers: [{ key: 'yellow', color: '#fff2a0' }], inks: [{ key: 'black', color: '#1f2937' }] } as never)
 
-function show(note: Note, props: { staticNote?: boolean; leaving?: 'fall' | 'fade' } = {}) {
+function show(note: Note, props: { staticNote?: boolean; readOnly?: boolean; leaving?: 'fall' | 'fade' } = {}) {
   const view = render(
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={new QueryClient()}>
@@ -194,5 +199,87 @@ describe('the wear a note shows follows its seeded traits (S5, L18)', () => {
     const html = first.container.innerHTML
     first.unmount()
     expect(show(note).container.innerHTML).toBe(html)
+  })
+})
+
+describe('the withdraw icon on a note this browser pinned (S7, L22)', () => {
+  const note = makeNote('mine', 2 * HOURS)
+  const trash = (article: HTMLElement) => within(article).queryByRole('button', { name: 'Withdraw my note' })
+  const own = (id = note.id) => rememberOwnNote(id, 'KEY-MINE', new Date(NOW.getTime() + HOURS).toISOString())
+  beforeEach(() => {
+    localStorage.clear()
+    useOwnNotes.setState({ keys: {} })
+  })
+
+  it('is one icon button named for assistive technology with a Win98 tooltip, no visible label, from pixelarticons', () => {
+    own()
+    const { article } = show(note)
+    fireEvent.focus(article)
+
+    const button = trash(article)!
+    expect(button.getAttribute('data-tip')).toBe('Withdraw my note')
+    expect(button.textContent).toBe('')
+    expect(article.querySelectorAll('.note__act--withdraw')).toHaveLength(1)
+    expect(button.classList.contains('note__act')).toBe(true)
+    const expected = render(<Trash />).container.querySelector('path')!.getAttribute('d')
+    expect(button.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
+    expect(button.querySelector('svg path')!.getAttribute('d')).toBe(expected)
+  })
+
+  it('is red, at rest and under the pointer', () => {
+    const red = (selector: string) => {
+      const start = realtimeCss.indexOf(`${selector} {`)
+      expect(start, selector).toBeGreaterThanOrEqual(0)
+      const block = realtimeCss.slice(start, realtimeCss.indexOf('}', start))
+      const hex = /\n\s*color:\s*#([0-9a-f]{6})/i.exec(block)
+      expect(hex, selector).not.toBeNull()
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex![1].slice(i, i + 2), 16))
+      return r > 150 && g < 70 && b < 70
+    }
+    expect(red('.note__act--withdraw')).toBe(true)
+    expect(red('.note__act--withdraw:hover:not(:disabled)')).toBe(true)
+  })
+
+  it('is named in Spanish too', async () => {
+    own()
+    await i18n.changeLanguage('es')
+    const { article } = show(note)
+    fireEvent.focus(article)
+
+    expect(within(article).getByRole('button', { name: 'Retirar mi nota' }).getAttribute('data-tip')).toBe('Retirar mi nota')
+  })
+
+  it('is not there at rest, and goes when the note is no longer revealed', () => {
+    own()
+    const { article } = show(note)
+    expect(trash(article)).toBeNull()
+    expect(article.querySelector('.note__act--withdraw')).toBeNull()
+
+    fireEvent.focus(article)
+    expect(trash(article)).not.toBeNull()
+    fireEvent.blur(article, { relatedTarget: document.body })
+    expect(trash(article)).toBeNull()
+  })
+
+  it('is never on a note this browser did not pin', () => {
+    own('someone-elses')
+    const { article } = show(note)
+    fireEvent.focus(article)
+
+    expect(trash(article)).toBeNull()
+    expect(within(article).getByRole('button', { name: 'Share this note' })).toBeTruthy()
+  })
+
+  it.each([
+    ['a memory (read-only)', { readOnly: true }],
+    ['a card or placement preview', { staticNote: true }],
+    ['a note that is leaving', { leaving: 'fade' as const }],
+  ])('is never on %s, even when the note is this browser\'s own', (_name, props) => {
+    own()
+    const { article } = show(note, props)
+    fireEvent.focus(article)
+
+    expect(trash(article)).toBeNull()
+    expect(article.querySelector('.note__act--withdraw')).toBeNull()
   })
 })

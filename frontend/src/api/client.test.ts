@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { ApiError, getCatalog, getFridge, getNotes, postNote } from './client'
+import { ApiError, deleteNote, getCatalog, getFridge, getNotes, postNote } from './client'
 import type { NoteIn } from './types'
 
 function stubFetch(response: Response | Error) {
@@ -114,6 +114,46 @@ describe('api client', () => {
 
     stubFetch(new TypeError('Failed to fetch'))
     expect(await postNote('global', note).catch((e: unknown) => e)).toMatchObject({ code: 'network', status: 0 })
+  })
+
+  it('returns the withdrawal key the server adds to the pinned note, and only to that answer', async () => {
+    const note = { paper: 'yellow', paper_shape: 'square', x: 0.5, y: 0.5, rotation: 0, texts: [], drawing: { strokes: [], shapes: [] }, stickers: [] }
+    stubFetch(Response.json({ ...note, id: 'n1', withdraw_key: 'KEY-ONE' }, { status: 201 }))
+
+    expect(await postNote('global', note satisfies NoteIn)).toMatchObject({ id: 'n1', withdraw_key: 'KEY-ONE' })
+  })
+
+  it('withdraws a note with DELETE, the key only in the X-Withdraw-Key header, and accepts the empty 204', async () => {
+    const fetchMock = stubFetch(new Response(null, { status: 204 }))
+
+    await expect(deleteNote('global', 'n/1', 'KEY-ONE')).resolves.toBeUndefined()
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/fridges/global/notes/n%2F1')
+    expect(init.method).toBe('DELETE')
+    expect(new Headers(init.headers).get('X-Withdraw-Key')).toBe('KEY-ONE')
+    expect(init.body).toBeUndefined()
+    expect(url).not.toContain('KEY-ONE')
+  })
+
+  it.each([
+    [403, 'not_your_note'],
+    [404, 'note_not_found'],
+    [404, 'fridge_not_found'],
+  ])('turns a %s %s on withdrawal into an ApiError without the key', async (status, code) => {
+    stubFetch(Response.json({ error: { code } }, { status }))
+
+    const error = await deleteNote('global', 'n1', 'KEY-ONE').catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ code, status })
+    expect(JSON.stringify(error)).not.toContain('KEY-ONE')
+    expect((error as ApiError).message).not.toContain('KEY-ONE')
+  })
+
+  it('reports a failed withdrawal request as network', async () => {
+    stubFetch(new TypeError('Failed to fetch'))
+    await expect(deleteNote('global', 'n1', 'KEY-ONE')).rejects.toMatchObject({ code: 'network', status: 0 })
   })
 
   it('percent-encodes the slug', async () => {

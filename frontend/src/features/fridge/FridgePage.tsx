@@ -15,12 +15,14 @@ import { useFridgeRealtime } from '../../realtime/useFridgeRealtime'
 import { useComposer } from '../../store/composer'
 import { useReport } from '../../store/report'
 import { useTimeTravel } from '../../store/timeTravel'
+import { useWithdraw } from '../../store/withdraw'
 import { ReportDialog, ReportNotice } from '../report/ReportDialog'
 import { DateTimeWindow } from '../travel/DateTimeWindow'
 import { TimeBanner, TravelAnnouncement } from '../travel/TimeBanner'
 import { useTimeTravelUrl } from '../travel/useTimeTravelUrl'
 import { FridgeViewport } from './FridgeViewport'
 import { Minimap } from './Minimap'
+import { WithdrawDialog } from './WithdrawDialog'
 
 /** Fridge page, live, laid out like the approved collage (design/fridge-notes/05-collage.html). */
 export function FridgePage() {
@@ -35,6 +37,7 @@ export function FridgePage() {
     if (!memory) return
     if (useComposer.getState().phase !== 'closed') useComposer.getState().close()
     useReport.getState().cancel()
+    useWithdraw.getState().cancel()
   }, [memory])
   return (
     <div className={`stage stage--${phase}${phase === 'open' ? ' stage--editor' : ''}${calendar ? ' stage--calendar' : ''}`}>
@@ -65,6 +68,7 @@ export function FridgePage() {
         <TravelAnnouncement />
       </main>
       <ReportDialog />
+      <WithdrawDialog />
       <Taskbar />
       <Credits />
     </div>

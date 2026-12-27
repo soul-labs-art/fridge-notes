@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { Note, NoteText as NoteTextBox } from '../../api/types'
 import { useFridgeView } from '../../store/fridgeView'
+import { useOwnsNote } from '../../store/ownNotes'
 import { useReport } from '../../store/report'
 import type { Leaving } from '../../store/realtime'
 import { UI_SCALE } from '../../ui/scale'
@@ -17,6 +18,7 @@ import { paperShapeOf, safeRect } from './paperShapes'
 import { stickerSource } from './stickerLabels'
 import { StickerImage } from './Sticker'
 import { useReveal } from './useReveal'
+import { WithdrawAction } from './WithdrawAction'
 import { DOOR } from './view'
 import { Flag } from 'pixelarticons/react/Flag.js'
 import { Share } from 'pixelarticons/react/Share.js'
@@ -198,6 +200,8 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
   const root = useRef<HTMLElement>(null)
   const reveal = useReveal(root, staticNote || leaving ? null : note.id)
   const reported = useReport((s) => s.reported.includes(note.id))
+  // Only a note on today's fridge that this browser pinned can be withdrawn: never in a memory or on a card.
+  const own = useOwnsNote(staticNote || readOnly ? null : note.id)
   const life = lifeFraction(note, now)
   const shape = paperShapeOf(note.paper_shape)
   const age = ageLabel(note, now)
@@ -294,6 +298,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
         <div className="note__actions">
           <LikeAction note={note} readOnly={readOnly} />
           <div className="note__end-actions">
+            {own && <WithdrawAction id={note.id} note={root} />}
             <button
               type="button"
               className="note__act"

@@ -12,6 +12,8 @@ export type ServerMessage =
   | { type: 'note.pinned'; note: Note }
   | { type: 'note.fallen'; id: string }
   | { type: 'note.hidden'; id: string }
+  /** The visitor who pinned the note withdrew it: it is gone for good, memories included. */
+  | { type: 'note.withdrawn'; id: string }
   | { type: 'note.likes'; id: string; like_count: number }
   | { type: 'cursors'; cursors: GhostCursor[] }
   /** The lifetime visit count. */
@@ -62,6 +64,7 @@ export function parseMessage(data: unknown): ServerMessage | null {
       return isNote(value.note) ? { type: 'note.pinned', note: value.note } : null
     case 'note.fallen':
     case 'note.hidden':
+    case 'note.withdrawn':
       return typeof value.id === 'string' ? { type: value.type, id: value.id } : null
     case 'note.likes':
       return typeof value.id === 'string' && typeof value.like_count === 'number' &&

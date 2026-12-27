@@ -192,6 +192,15 @@
   cursor: default;
 }
 
+/* The trash can of a note this browser pinned (S7, L22): red, the only mark of it on the note. */
+.note__act--withdraw {
+  color: #c4221f;
+}
+
+.note__act--withdraw:hover:not(:disabled) {
+  color: #e0140f;
+}
+
 .note__foot {
   justify-content: center;
 }

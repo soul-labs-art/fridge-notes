@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 
 import { fridgeKey, notesKey } from '../api/queries'
 import type { Fridge, Note, NotesResponse } from '../api/types'
+import { forgetOwnNote } from '../store/ownNotes'
 import { useRealtime } from '../store/realtime'
 import type { ServerMessage } from './messages'
 
@@ -102,21 +103,8 @@ function applyWhenIdle(qc: QueryClient) {
  * the read to end and applies it on top, so a burst of events costs no extra read and never blanks the fridge.
  */
 export function applyNoteEvent(qc: QueryClient, message: NoteEvent) {
-  if (message.type === 'note.hidden') {
-    qc.setQueriesData<NotesResponse>({ queryKey: ['notes-at'] }, (old) => old && {
-      ...old,
-      notes: old.notes.filter((note) => note.id !== message.id),
-    })
-    qc.setQueriesData<NotesResponse>({ queryKey: ['share-view'] }, (old) => old && {
-      ...old,
-      notes: old.notes.filter((note) => note.id !== message.id),
-    })
-    // A moderated note leaves the memories too. What is cached is read again, and a read still in flight is dropped
-    // first: it may predate the event and would bring the note back. The calendar counted it on its day.
-    for (const queryKey of [['notes-at'], ['calendar'], ['share-view'], ['share-png']]) {
-      void qc.cancelQueries({ queryKey }).then(() => qc.invalidateQueries({ queryKey }))
-    }
-  }
+  if (message.type !== 'note.pinned' && message.type !== 'note.likes') forgetOwnNote(message.id)
+  if (message.type === 'note.hidden' || message.type === 'note.withdrawn') dropFromViews(qc, message.id)
   if (qc.isFetching({ queryKey: notesKey }) > 0) {
     if (queued.length >= QUEUE_MAX) {
       queued.shift()
@@ -137,4 +125,41 @@ export function applyNoteEvent(qc: QueryClient, message: NoteEvent) {
     return
   }
   retire(qc, message.id, message.type === 'note.fallen' ? 'fall' : 'fade')
+}
+
+/**
+ * A note that is gone for good (hidden by moderation or withdrawn by its owner) leaves the memories too, and what the
+ * calendar counted on its day. What is cached is read again, and a read still in flight is dropped first: it may
+ * predate the event and would bring the note back. A share picture is never fetched by itself (its query is disabled),
+ * so it is reset, not refreshed: a dialog that is open drops the picture it had prepared.
+ */
+function dropFromViews(qc: QueryClient, id: string) {
+  for (const root of ['notes-at', 'share-view']) {
+    qc.setQueriesData<NotesResponse>({ queryKey: [root] }, (old) => old && {
+      ...old,
+      notes: old.notes.filter((note) => note.id !== id),
+    })
+  }
+  for (const queryKey of [['notes-at'], ['calendar'], ['share-view']]) {
+    void qc.cancelQueries({ queryKey }).then(() => qc.invalidateQueries({ queryKey }))
+  }
+  void qc.cancelQueries({ queryKey: ['share-png'] }).then(() => qc.resetQueries({ queryKey: ['share-png'] }))
+}
+
+/**
+ * The note is gone now, with no exit animation: the visitor who withdrew it has seen the server say so. Every view
+ * drops it, and the capacity count goes down once, even if the live feed announces it afterwards or already did.
+ */
+export function removeNow(qc: QueryClient, id: string) {
+  const leaving = useRealtime.getState().leaving[id]
+  clearTimeout(exits.get(id))
+  exits.delete(id)
+  useRealtime.getState().endLeaving(id)
+  if (hasNote(qc, id)) {
+    qc.setQueryData<NotesResponse>(notesKey, (old) => old && { ...old, notes: old.notes.filter((n) => n.id !== id) })
+    // A note already leaving was counted when it started to.
+    if (!leaving) countVisible(qc, -1)
+  }
+  forgetOwnNote(id)
+  dropFromViews(qc, id)
 }

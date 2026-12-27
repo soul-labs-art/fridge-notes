@@ -1,10 +1,14 @@
+import { QueryClient } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../../App'
+import { fridgeKey, notesKey } from '../../api/queries'
 import type { NoteIn } from '../../api/types'
 import { useComposer } from '../../store/composer'
-import { CATALOG, created, makeNote, mockApi, notesBody, posted } from '../../test/fixtures'
+import { OWN_NOTES_STORAGE_KEY, ownNoteKey, useOwnNotes } from '../../store/ownNotes'
+import { CATALOG, created, fridge, makeNote, mockApi, notesBody, posted } from '../../test/fixtures'
+import { pinNote } from './pinning'
 
 const CANVAS_RECT = { left: 0, top: 0, right: 360, bottom: 368, width: 360, height: 368, x: 0, y: 0, toJSON: () => ({}) }
 const NO_RECT = { ...CANVAS_RECT, right: 0, bottom: 0, width: 0, height: 0 }
@@ -783,5 +787,87 @@ describe('dev proxy', () => {
 
     expect(config.server.proxy['/api'].xfwd).toBe(true)
     expect(config.server.proxy['/ws'].xfwd).toBe(true)
+  })
+})
+
+describe('the key to withdraw a pinned note stays in this browser (S7)', () => {
+  const PIN_KEY = 'PIN-KEY-secret-0123456789abcdefghijklmnopq'
+  /** What the server answers to a pin: the note, plus the one-time withdrawal key. */
+  const withKey = (body: NoteIn, key: unknown) => {
+    const route = created(body)
+    return { ...route, body: { ...(route.body as object), withdraw_key: key } }
+  }
+  beforeEach(() => {
+    localStorage.clear()
+    useOwnNotes.setState({ keys: {} })
+  })
+
+  it('stores {note id: key} in localStorage when the note is pinned, sends it nowhere, and the pinned note offers the trash', async () => {
+    const logs = [vi.spyOn(console, 'log'), vi.spyOn(console, 'info'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')]
+    const fetchMock = mockApi({ post: (body) => withKey(body, PIN_KEY) })
+    render(<App />)
+    await screen.findByText(/The fridge is empty/)
+    await openComposer()
+    type('mía')
+
+    await pinWithEnter(fetchMock)
+
+    const note = await screen.findByRole('article', { name: 'mía' })
+    expect(ownNoteKey('posted-1')).toBe(PIN_KEY)
+    expect(Object.keys(JSON.parse(localStorage.getItem(OWN_NOTES_STORAGE_KEY)!) as object)).toEqual(['posted-1'])
+    expect(localStorage.getItem(OWN_NOTES_STORAGE_KEY)).toContain(PIN_KEY)
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(PIN_KEY)
+    expect(document.documentElement.outerHTML).not.toContain(PIN_KEY)
+    expect(logs.flatMap((spy) => spy.mock.calls).flat().join(' ')).not.toContain(PIN_KEY)
+    fireEvent.mouseEnter(note)
+    expect(within(note).getByRole('button', { name: 'Withdraw my note' })).toBeTruthy()
+  })
+
+  it('keeps the key out of the notes the query cache holds', async () => {
+    mockApi({ post: (body) => withKey(body, PIN_KEY) })
+    const qc = new QueryClient()
+    qc.setQueryData(notesKey, notesBody([]))
+    qc.setQueryData(fridgeKey, fridge)
+    useComposer.setState({ phase: 'placing', texts: [{ body: 'mía', x: 0.1, y: 0.1, rotation: 0, color: 'black', font: 'caveat' }] })
+
+    await pinNote(qc)
+
+    expect(ownNoteKey('posted-1')).toBe(PIN_KEY)
+    const cached = JSON.stringify(qc.getQueryCache().getAll().map((query) => [query.queryKey, query.state.data]))
+    expect(cached).toContain('posted-1')
+    expect(cached).not.toContain(PIN_KEY)
+    expect(cached).not.toContain('withdraw_key')
+  })
+
+  it.each([
+    ['has no key (a server that does not offer withdrawal)', undefined],
+    ['has an empty key', ''],
+    ['has a key that is not text', 42],
+  ])('remembers nothing when the answer %s, and the note is still pinned', async (_name, key) => {
+    const fetchMock = mockApi({ post: (body) => withKey(body, key) })
+    render(<App />)
+    await screen.findByText(/The fridge is empty/)
+    await openComposer()
+    type('sin llave')
+
+    await pinWithEnter(fetchMock)
+
+    const note = await screen.findByRole('article', { name: 'sin llave' })
+    expect(localStorage.getItem(OWN_NOTES_STORAGE_KEY)).toBeNull()
+    fireEvent.mouseEnter(note)
+    expect(within(note).queryByRole('button', { name: 'Withdraw my note' })).toBeNull()
+  })
+
+  it('remembers nothing when the pin fails', async () => {
+    const fetchMock = mockApi({ post: () => ({ status: 500, body: { error: { code: 'server_unavailable' } } }) })
+    render(<App />)
+    await screen.findByText(/The fridge is empty/)
+    await openComposer()
+    type('falla')
+
+    await pinWithEnter(fetchMock)
+    await screen.findByRole('alert')
+
+    expect(localStorage.getItem(OWN_NOTES_STORAGE_KEY)).toBeNull()
   })
 })
