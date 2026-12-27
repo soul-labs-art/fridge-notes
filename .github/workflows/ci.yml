@@ -54,3 +54,61 @@ jobs:
       - run: uv run ruff check app tests
       - run: uv run alembic upgrade head
       - run: uv run pytest -q
+
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [frontend, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: fridge-notes-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build and publish production images
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          for entry in api:backend web:frontend renderer:renderer; do
+            service=${entry%:*}
+            directory=${entry#*:}
+            image="ghcr.io/$GITHUB_REPOSITORY-$service:$GITHUB_SHA"
+            docker buildx build --platform linux/amd64 --push \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --metadata-file "$RUNNER_TEMP/$service.json" --tag "$image" "$directory"
+          done
+      - name: Deploy the tested revision to the VPS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SSH_PRIVATE_KEY: ${{ secrets.FRIDGE_VPS_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.FRIDGE_VPS_KNOWN_HOSTS }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded revision $GITHUB_SHA"
+            exit 0
+          fi
+          umask 077
+          key="$RUNNER_TEMP/fridge-vps-key"
+          hosts="$RUNNER_TEMP/fridge-vps-known-hosts"
+          trap 'rm -f -- "$key" "$hosts"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' >"$key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" >"$hosts"
+          for service in api web renderer; do
+            jq -er '."containerimage.digest" | select(test("^sha256:[a-f0-9]{64}$"))' "$RUNNER_TEMP/$service.json"
+          done >"$RUNNER_TEMP/fridge-digests"
+          {
+            printf '%s\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER"
+            cat "$RUNNER_TEMP/fridge-digests"
+            printf '%s\n' "$GITHUB_ACTOR" "$GH_TOKEN"
+          } | ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" fridge-notes-deploy@95.217.189.4 release

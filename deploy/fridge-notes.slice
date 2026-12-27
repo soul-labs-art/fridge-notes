@@ -1,0 +1,7 @@
+[Unit]
+Description=Fridge Notes containers
+
+[Slice]
+MemoryHigh=960M
+MemoryMax=1152M
+CPUQuota=150%

@@ -1,0 +1,87 @@
+name: fridge-notes
+x-service: &service
+  restart: unless-stopped
+  cgroup_parent: fridge-notes.slice
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+services:
+  db:
+    <<: *service
+    image: postgres:17
+    mem_limit: 192m
+    cpus: 0.5
+    environment:
+      POSTGRES_USER: fridge
+      POSTGRES_DB: fridge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, fridge, -d, fridge]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [database]
+  api:
+    <<: *service
+    image: ghcr.io/soul-labs-art/fridge-notes-api@${API_DIGEST:?}
+    mem_limit: 192m
+    cpus: 0.5
+    environment:
+      DATABASE_URL: postgresql+asyncpg://fridge:${POSTGRES_PASSWORD:?}@db:5432/fridge
+      IP_HASH_SECRET: ${IP_HASH_SECRET:?}
+      PUBLIC_ORIGIN: https://fridge-notes.soul-labs.art
+      CORS_ORIGINS: '["https://fridge-notes.soul-labs.art"]'
+      TRUSTED_PROXY_HOPS: "2"
+      SHARE_RENDERER_URL: http://renderer:3030
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [database, app, render]
+  web:
+    <<: *service
+    image: ghcr.io/soul-labs-art/fridge-notes-web@${WEB_DIGEST:?}
+    mem_limit: 128m
+    cpus: 0.5
+    environment:
+      API_ORIGIN: http://api:8000
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/catalog').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      app: {}
+      render: {}
+      edge:
+        aliases: [fridge-notes-web]
+  renderer:
+    <<: *service
+    image: ghcr.io/soul-labs-art/fridge-notes-renderer@${RENDERER_DIGEST:?}
+    mem_limit: 640m
+    cpus: 1.0
+    shm_size: 128m
+    init: true
+    environment:
+      RENDER_WEB_ORIGIN: http://web:3000
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3030/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [render]
+networks:
+  database: {internal: true}
+  app: {internal: true}
+  render: {internal: true}
+  edge: {external: true}
+volumes:
+  db-data:

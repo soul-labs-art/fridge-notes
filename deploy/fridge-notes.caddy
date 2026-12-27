@@ -1,0 +1,4 @@
+fridge-notes.soul-labs.art {
+    encode zstd gzip
+    reverse_proxy fridge-notes-web:3000
+}
