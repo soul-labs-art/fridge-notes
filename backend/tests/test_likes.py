@@ -15,6 +15,7 @@ async def test_like_is_personal_idempotent_and_historical(
     client = await build_client(trusted_proxy_hops=1)
     base = f"/api/fridges/{fridge.slug}/notes"
     note = (await client.post(base, json=note_in(), headers=OTHER)).json()
+    del note["withdraw_key"]
     endpoint = f"{base}/{note['id']}/like"
 
     results = await asyncio.gather(*(client.put(endpoint, headers=VISITOR) for _ in range(8)))

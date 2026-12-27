@@ -153,7 +153,9 @@ def pin(client: TestClient, slug: str, **overrides: Any) -> Response:
 def pin_ok(client: TestClient, slug: str, **overrides: Any) -> dict[str, Any]:
     response = pin(client, slug, **overrides)
     assert response.status_code == 201, response.text
-    return cast(dict[str, Any], response.json())
+    note = cast(dict[str, Any], response.json())
+    del note["withdraw_key"]  # shown once, to the pinner; the events and reads never carry it
+    return note
 
 
 def report(client: TestClient, slug: str, note_id: str) -> Response:

@@ -72,6 +72,7 @@ class NoteRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     fell_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    withdraw_key_hash: Mapped[bytes | None]
     z: Mapped[int] = mapped_column(BigInteger, Identity(always=True), unique=True)
 
 

@@ -25,6 +25,7 @@ from app.domain.events import (
     NoteHidden,
     NoteLikes,
     NotePinned,
+    NoteWithdrawn,
     VisitorsCounted,
 )
 from app.domain.ports import EventBus, UnitOfWorkFactory
@@ -61,6 +62,12 @@ def encode_event(event: DomainEvent) -> str:
         case NoteHidden():
             wire = {
                 "type": "note.hidden",
+                "fridge_id": str(event.fridge_id),
+                "note_id": str(event.note_id),
+            }
+        case NoteWithdrawn():
+            wire = {
+                "type": "note.withdrawn",
                 "fridge_id": str(event.fridge_id),
                 "note_id": str(event.note_id),
             }
@@ -134,6 +141,8 @@ class PgEventReceiver:
             )
         if kind == "note.hidden":
             return NoteHidden(note_id=UUID(wire["note_id"]), fridge_id=UUID(wire["fridge_id"]))
+        if kind == "note.withdrawn":
+            return NoteWithdrawn(note_id=UUID(wire["note_id"]), fridge_id=UUID(wire["fridge_id"]))
         if kind == "note.likes":
             return NoteLikes(
                 note_id=UUID(wire["note_id"]),

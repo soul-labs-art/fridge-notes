@@ -68,6 +68,10 @@ class NoteRepository(Protocol):
         """Store the number of distinct reports and, when hidden, take the note off the fridge."""
         ...
 
+    async def delete(self, note_id: UUID) -> None:
+        """Remove a note for good, with its likes and reports. The caller owns the transaction."""
+        ...
+
 
 class ReportRepository(Protocol):
     async def has_reported(self, note_id: UUID, reporter_hash: bytes) -> bool: ...

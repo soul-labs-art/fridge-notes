@@ -232,7 +232,7 @@ async def test_pin_note_returns_exact_note_shape(
 
     assert response.status_code == 201
     note = response.json()
-    assert set(note) == NOTE_KEYS
+    assert set(note) == NOTE_KEYS | {"withdraw_key"}
     for key, value in payload.items():
         assert note[key] == value
     assert isinstance(note["z"], int)
@@ -254,6 +254,7 @@ async def test_pin_note_returns_exact_note_shape(
     assert (row.status, row.report_count) == ("visible", 0)
 
     listed = await client.get(f"/api/fridges/{fridge.slug}/notes")
+    del note["withdraw_key"]  # shown to the pinner only, never in a read
     assert listed.json()["notes"] == [note]
 
 

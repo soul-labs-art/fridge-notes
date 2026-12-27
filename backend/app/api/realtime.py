@@ -26,6 +26,7 @@ from app.api.schemas import (
     NoteLikesMessage,
     NoteOut,
     NotePinnedMessage,
+    NoteWithdrawnMessage,
     PresenceMessage,
     VisitorsMessage,
 )
@@ -36,6 +37,7 @@ from app.domain.events import (
     NoteHidden,
     NoteLikes,
     NotePinned,
+    NoteWithdrawn,
     VisitorsCounted,
 )
 from app.domain.ports import LiveSignals
@@ -289,6 +291,9 @@ class FridgeHub:
             case NoteHidden():
                 fridge_id = event.fridge_id
                 message = NoteHiddenMessage(id=event.note_id).model_dump_json()
+            case NoteWithdrawn():
+                fridge_id = event.fridge_id
+                message = NoteWithdrawnMessage(id=event.note_id).model_dump_json()
             case NoteLikes():
                 fridge_id = event.fridge_id
                 message = NoteLikesMessage(

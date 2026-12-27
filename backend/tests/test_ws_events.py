@@ -130,7 +130,8 @@ def test_a_rejected_pin_announces_nothing(workers: Workers, new_fridge: NewFridg
             422,
         ]
         for socket in (on_a, on_b):
-            assert socket.recv_note_event() == {"type": "note.pinned", "note": accepted.json()}
+            pinned = {k: v for k, v in accepted.json().items() if k != "withdraw_key"}
+            assert socket.recv_note_event() == {"type": "note.pinned", "note": pinned}
             assert socket.collect(0.5) == []
         assert len(listed(a, fridge.slug)) == 1
 

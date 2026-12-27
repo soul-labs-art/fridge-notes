@@ -20,7 +20,8 @@ Las rutas de la heladera tienen el prefijo `/api/fridges/{slug}`.
 | `GET /api/catalog` | Colores, fuentes, formas de papel, figuras, stickers, grupos de stickers y límites. |
 | `GET /api/fridges/{slug}` | `slug`, `name`, `capacity`, `note_ttl_seconds` y `visible_count`. |
 | `GET /notes` | Acepta `at` como fecha ISO con zona horaria. Devuelve `{at, notes}`. Sin fecha devuelve el presente. |
-| `POST /notes` | Recibe el cuerpo descrito abajo. Devuelve `201` con la nota, su ID, su orden, las fechas de creación y vencimiento, y `like_count` y `liked`. |
+| `POST /notes` | Recibe el cuerpo descrito abajo. Devuelve `201` con la nota, su ID, su orden, las fechas de creación y vencimiento, y `like_count` y `liked`. Solo esta respuesta incluye `withdraw_key`, una clave secreta aleatoria de 256 bits (URL-safe) que el navegador guarda para retirar la nota. |
+| `DELETE /notes/{id}` | Retira una nota propia con la cabecera `X-Withdraw-Key`. Devuelve `204` sin cuerpo. Devuelve `403 not_your_note` si la clave falta o es incorrecta, o si la nota es anterior a las claves, y `404 note_not_found` si no existe, ya se retiró o la ocultó la moderación. Borra la nota de forma definitiva, con sus likes y reportes: desaparece de la heladera, de los recuerdos (`at`), del calendario y de los shares, y libera su lugar. No tiene límite de frecuencia porque la clave no se puede adivinar. |
 | `PUT /notes/{id}/like` y `DELETE /notes/{id}/like` | Devuelven `{like_count, liked}`. Repetir la misma operación conserva el mismo estado. |
 | `POST /notes/{id}/reports` | Solicitud sin cuerpo. Devuelve `202` con `{hidden}`. |
 | `GET /calendar?month=YYYY-MM` | Devuelve `{days: [{date, note_count, visitors}]}`. |
@@ -47,11 +48,11 @@ Al publicar, el cuerpo de la nota tiene estos campos.
 
 Las coordenadas de la puerta y de la nota van de 0 a 1. El giro de la nota al pegarla va de −12° a 12°, y el de cada cuadro de texto de −180° a 180°. Los seis cuadros comparten 280 caracteres. Las notas pueden incluir hasta doce stickers. Cada trazo contiene sus puntos, su color y el grosor opcional. Cada figura contiene tipo, posición, tamaño, rotación y color. Una nota puede contener cualquiera de esas capas. Si falta contenido o hay un valor inválido, la API devuelve `422` con el campo afectado. La migración `0007` conservó el texto de las notas guardadas convirtiéndolo en el primer cuadro.
 
-El cliente abre `/ws/fridges/{slug}` y puede enviar `{type: "cursor", x, y}`. El servidor transmite `presence`, `cursors`, `visitors`, `note.pinned`, `note.fallen`, `note.hidden` y `note.likes`. PostgreSQL distribuye los eventos de notas y visitas entre procesos.
+El cliente abre `/ws/fridges/{slug}` y puede enviar `{type: "cursor", x, y}`. El servidor transmite `presence`, `cursors`, `visitors`, `note.pinned`, `note.fallen`, `note.hidden`, `note.withdrawn` y `note.likes`. `note.withdrawn` es `{type, id}` y llega a todos los sockets de la heladera en todos los procesos, después de confirmar el borrado. PostgreSQL distribuye los eventos de notas y visitas entre procesos.
 
 ## PostgreSQL y retención
 
-- `fridges` guarda los parámetros de la heladera. `notes` guarda las capas editables en JSONB, el papel, la posición, la rotación, el orden, el estado y las fechas. La base conserva las notas para que se puedan consultar en el pasado.
+- `fridges` guarda los parámetros de la heladera. `notes` guarda las capas editables en JSONB, el papel, la posición, la rotación, el orden, el estado y las fechas. También guarda `withdraw_key_hash`, el SHA-256 de la clave de retiro: la API nunca lo devuelve, la retención no lo toca porque no identifica a nadie y es NULL en las notas anteriores a la migración `0009`, que no se pueden retirar. La base conserva las notas para que se puedan consultar en el pasado, salvo las que su autor retira.
 - `note_likes` guarda los intervalos activos de las reacciones. `note_reports` registra reportes por visitante. Los identificadores seudónimos de autores y reacciones se borran al vencer el plazo configurado. Los reportes antiguos se eliminan conservando el recuento y el estado de la nota.
 - `fridge_visits` deduplica por visitante y día UTC. `fridge_visitor_totals`, `fridge_visit_lifetime_totals` y `fridge_visit_times` guardan los totales diarios, el acumulado y la secuencia anónima de visitas. El plazo predeterminado para borrar los identificadores de visitantes es de 30 días. Los totales persisten.
 - El borrador es local a la sesión. La presencia, los cursores y la caché acotada de imágenes se mantienen en memoria. Cada tarjeta se vuelve a validar contra las notas públicas y sus recuentos antes de servirla.

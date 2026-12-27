@@ -129,3 +129,5 @@ class Note:
     expires_at: datetime
     fell_at: datetime | None
     z: int | None = None
+    # SHA-256 of the key that lets the author withdraw the note; none for notes older than keys.
+    withdraw_key_hash: bytes | None = field(default=None, repr=False)

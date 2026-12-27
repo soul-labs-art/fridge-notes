@@ -14,6 +14,7 @@ from app.application.like_note import LikeNote
 from app.application.list_notes import ListCurrentNotes, ListNotesAsOf
 from app.application.pin_note import PinNote
 from app.application.report_note import ReportNote
+from app.application.withdraw_note import WithdrawNote
 from app.domain.errors import FridgeNotFoundError
 from app.domain.ports import (
     ClientIdentity,
@@ -94,6 +95,10 @@ def like_note(
     rate_limiter: Annotated[RateLimiter, Depends(_like_rate_limiter)],
 ) -> LikeNote:
     return LikeNote(uow_factory, identity, rate_limiter)
+
+
+def withdraw_note(uow_factory: UowFactory) -> WithdrawNote:
+    return WithdrawNote(uow_factory)
 
 
 def get_fridge(uow_factory: UowFactory) -> GetFridge:

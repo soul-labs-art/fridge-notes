@@ -13,7 +13,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from app.application.pin_note import PinNoteCommand
+from app.application.pin_note import PinnedNote, PinNoteCommand
 from app.domain import catalog
 from app.domain.entities import (
     Drawing,
@@ -251,6 +251,17 @@ class NoteOut(BaseModel):
         )
 
 
+class PinnedNoteOut(NoteOut):
+    """The answer to pinning: the note plus the key to withdraw it, shown here and nowhere else."""
+
+    withdraw_key: str
+
+    @classmethod
+    def from_pinned(cls, pinned: PinnedNote) -> "PinnedNoteOut":
+        note = NoteOut.from_note(pinned.note)
+        return cls(**note.model_dump(), withdraw_key=pinned.withdraw_key)
+
+
 class NotesOut(BaseModel):
     at: datetime
     notes: list[NoteOut]
@@ -280,6 +291,11 @@ class NoteFallenMessage(BaseModel):
 
 class NoteHiddenMessage(BaseModel):
     type: Literal["note.hidden"] = "note.hidden"
+    id: UUID
+
+
+class NoteWithdrawnMessage(BaseModel):
+    type: Literal["note.withdrawn"] = "note.withdrawn"
     id: UUID
 
 

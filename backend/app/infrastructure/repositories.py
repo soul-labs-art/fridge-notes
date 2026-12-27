@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, time
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Date, func, or_, select, update
+from sqlalchemy import ColumnElement, Date, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -52,6 +52,7 @@ def _to_note(row: NoteRow) -> Note:
         expires_at=row.expires_at,
         fell_at=row.fell_at,
         z=row.z,
+        withdraw_key_hash=row.withdraw_key_hash,
     )
 
 
@@ -115,6 +116,7 @@ class SqlAlchemyNoteRepository:
             created_at=note.created_at,
             expires_at=note.expires_at,
             fell_at=note.fell_at,
+            withdraw_key_hash=note.withdraw_key_hash,
         )
         self._session.add(row)
         await self._session.flush()
@@ -203,6 +205,12 @@ class SqlAlchemyNoteRepository:
         if hidden:
             values["status"] = NoteStatus.HIDDEN
         await self._session.execute(update(NoteRow).where(NoteRow.id == note_id).values(**values))
+
+    async def delete(self, note_id: UUID) -> None:
+        # The likes would go with the note (ON DELETE CASCADE); the reports have no cascade.
+        await self._session.execute(delete(NoteLikeRow).where(NoteLikeRow.note_id == note_id))
+        await self._session.execute(delete(NoteReportRow).where(NoteReportRow.note_id == note_id))
+        await self._session.execute(delete(NoteRow).where(NoteRow.id == note_id))
 
 
 class SqlAlchemyReportRepository:

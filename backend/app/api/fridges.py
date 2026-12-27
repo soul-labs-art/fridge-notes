@@ -3,7 +3,7 @@ import unicodedata
 from datetime import UTC, date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from app.api import dependencies
 from app.api.errors import ApiError
@@ -15,6 +15,7 @@ from app.api.schemas import (
     NoteIn,
     NoteOut,
     NotesOut,
+    PinnedNoteOut,
     ReportOut,
     VisitorsOut,
 )
@@ -25,6 +26,7 @@ from app.application.like_note import LikeNote
 from app.application.list_notes import ListCurrentNotes, ListNotesAsOf
 from app.application.pin_note import PinNote
 from app.application.report_note import ReportNote, ReportNoteCommand
+from app.application.withdraw_note import WithdrawNote
 from app.domain.entities import LikeStats
 from app.domain.errors import FutureInstantError
 
@@ -158,8 +160,19 @@ async def pin_note(
     note: NoteIn,
     use_case: Annotated[PinNote, Depends(dependencies.pin_note)],
     client_ip: Annotated[str, Depends(dependencies.visitor_ip)],
-) -> NoteOut:
-    return NoteOut.from_note(await use_case.execute(note.to_command(slug, client_ip)))
+) -> PinnedNoteOut:
+    return PinnedNoteOut.from_pinned(await use_case.execute(note.to_command(slug, client_ip)))
+
+
+@router.delete("/{slug}/notes/{note_id}", status_code=204)
+async def withdraw_note(
+    slug: str,
+    note_id: str,
+    use_case: Annotated[WithdrawNote, Depends(dependencies.withdraw_note)],
+    withdraw_key: Annotated[str | None, Header(alias="X-Withdraw-Key")] = None,
+) -> Response:
+    await use_case.execute(slug, note_id, withdraw_key)
+    return Response(status_code=204)
 
 
 @router.put("/{slug}/notes/{note_id}/like")

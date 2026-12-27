@@ -186,3 +186,37 @@ async def test_a_cached_share_image_is_never_served_after_its_note_is_hidden(
     gone = await client.get(f"{root}/share/image", params={"note": pinned[1], "format": "wide"})
     assert gone.status_code == 404
     assert renderer.renders == renders + 1  # nothing was drawn for it
+
+
+async def test_the_share_metadata_of_a_fridge_instant_carries_no_hidden_note(
+    client: AsyncClient, make_fridge: MakeFridge
+) -> None:
+    # The metadata names an instant, never a note: it is the link the card is drawn from, so what
+    # can leak is the hidden note's id (here) or its picture (the view and image tests above).
+    fridge = await make_fridge()
+    root = f"/api/fridges/{fridge.slug}"
+    kept, flagged = await pin(client, fridge), await pin(client, fridge)
+    before = datetime.now(UTC)
+    await hide(client, fridge, flagged["id"])
+
+    for at in (before, datetime.now(UTC)):
+        metadata = await client.get(f"{root}/share/metadata", params={"at": at.isoformat()})
+        assert metadata.status_code == 200
+        assert flagged["id"] not in metadata.text
+        view = await client.get(f"{root}/share/view", params={"at": at.isoformat()})
+        assert [n["id"] for n in view.json()["notes"]] == [kept["id"]]
+
+
+async def test_the_current_view_keeps_a_note_when_an_unrelated_note_is_hidden(
+    client: AsyncClient, make_fridge: MakeFridge
+) -> None:
+    fridge = await make_fridge()
+    kept, flagged = await pin(client, fridge), await pin(client, fridge)
+    seen = (await client.get(f"/api/fridges/{fridge.slug}/notes")).json()["notes"]
+    assert [n["id"] for n in seen] == [kept["id"], flagged["id"]]
+
+    await hide(client, fridge, flagged["id"])
+
+    current = (await client.get(f"/api/fridges/{fridge.slug}/notes")).json()["notes"]
+    assert [n["id"] for n in current] == [kept["id"]]
+    assert current == [seen[0]]

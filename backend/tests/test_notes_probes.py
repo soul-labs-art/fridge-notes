@@ -90,22 +90,53 @@ async def test_a_hidden_note_is_excluded_from_the_list_and_the_visible_count(
 
 
 @pytest.mark.parametrize("method", ["PUT", "PATCH", "DELETE"])
-@pytest.mark.parametrize("target", ["/notes/{id}", "/notes"])
-async def test_notes_cannot_be_edited_or_deleted_through_any_endpoint(
-    client: AsyncClient, make_fridge: MakeFridge, method: str, target: str
+async def test_the_notes_collection_cannot_be_edited_or_deleted(
+    client: AsyncClient, make_fridge: MakeFridge, method: str
 ) -> None:
     fridge = await make_fridge()
     pinned = (await client.post(f"/api/fridges/{fridge.slug}/notes", json=note_in())).json()
+    pinned.pop("withdraw_key")
 
     response = await client.request(
-        method,
-        f"/api/fridges/{fridge.slug}{target.format(id=pinned['id'])}",
-        json=note_in(paper="blue"),
+        method, f"/api/fridges/{fridge.slug}/notes", json=note_in(paper="blue")
     )
 
     assert response.status_code in {404, 405}
     listed = (await client.get(f"/api/fridges/{fridge.slug}/notes")).json()["notes"]
     assert listed == [pinned]
+
+
+@pytest.mark.parametrize("method", ["PUT", "PATCH"])
+async def test_a_note_cannot_be_edited(
+    client: AsyncClient, make_fridge: MakeFridge, method: str
+) -> None:
+    fridge = await make_fridge()
+    pinned = (await client.post(f"/api/fridges/{fridge.slug}/notes", json=note_in())).json()
+    pinned.pop("withdraw_key")
+
+    response = await client.request(
+        method, f"/api/fridges/{fridge.slug}/notes/{pinned['id']}", json=note_in(paper="blue")
+    )
+
+    assert response.status_code in {404, 405}
+    listed = (await client.get(f"/api/fridges/{fridge.slug}/notes")).json()["notes"]
+    assert listed == [pinned]
+
+
+async def test_a_note_is_deleted_only_with_its_withdrawal_key(
+    client: AsyncClient, make_fridge: MakeFridge
+) -> None:
+    fridge = await make_fridge()
+    pinned = (await client.post(f"/api/fridges/{fridge.slug}/notes", json=note_in())).json()
+    key = pinned.pop("withdraw_key")
+    path = f"/api/fridges/{fridge.slug}/notes/{pinned['id']}"
+
+    without = await client.delete(path)
+
+    assert (without.status_code, without.json()) == (403, {"error": {"code": "not_your_note"}})
+    assert (await client.get(f"/api/fridges/{fridge.slug}/notes")).json()["notes"] == [pinned]
+    assert (await client.delete(path, headers={"X-Withdraw-Key": key})).status_code == 204
+    assert (await client.get(f"/api/fridges/{fridge.slug}/notes")).json()["notes"] == []
 
 
 @pytest.mark.parametrize(

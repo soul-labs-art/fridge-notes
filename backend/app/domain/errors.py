@@ -12,6 +12,14 @@ class NoteNotFoundError(Exception):
         self.note_id = note_id
 
 
+class NotYourNoteError(Exception):
+    """The withdrawal key is missing or wrong, or the note was pinned before keys existed."""
+
+    def __init__(self, note_id: str) -> None:
+        super().__init__(f"not the author of note {note_id}")
+        self.note_id = note_id
+
+
 class FutureInstantError(Exception):
     """The fridge has no memory of what has not happened yet."""
 

@@ -26,6 +26,14 @@ class NoteHidden:
 
 
 @dataclass(frozen=True)
+class NoteWithdrawn:
+    """The author took the note down: it is gone from every view, memories included."""
+
+    note_id: UUID
+    fridge_id: UUID
+
+
+@dataclass(frozen=True)
 class VisitorsCounted:
     """A new visit raised the fridge's lifetime total."""
 
@@ -41,4 +49,4 @@ class NoteLikes:
     count: int
 
 
-DomainEvent = NotePinned | NoteFallen | NoteHidden | NoteLikes | VisitorsCounted
+DomainEvent = NotePinned | NoteFallen | NoteHidden | NoteWithdrawn | NoteLikes | VisitorsCounted
