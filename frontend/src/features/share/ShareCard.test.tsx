@@ -41,7 +41,7 @@ describe('the share card looks like the canvas artboard (S22)', () => {
     const root = card()
     expect(root.classList.contains(`share-card--${format}`)).toBe(true)
     expect(root.textContent).not.toContain('example.com')
-    // A taped paper title with the site name, the picture of the fridge, an info window and the phrase.
+    // A taped paper title with the site name, the picture of the fridge, an info window and the bench postmark.
     const head = root.querySelector('.sc-head')!
     expect(head.querySelectorAll('.sc-tp')).toHaveLength(2)
     expect(within(head as HTMLElement).getByText('fridge-notes')).toBeTruthy()
@@ -49,8 +49,12 @@ describe('the share card looks like the canvas artboard (S22)', () => {
     expect(root.querySelector('.sc-hero .world')).not.toBeNull()
     const win = root.querySelector('.sc-win') as HTMLElement
     expect(win.querySelector('.sc-tb')?.textContent).toBe('fridge.txt')
-    const phrase = within(root).getByText('Made with love from an internet bench').closest('.share-card__phrase') as HTMLElement
-    expect(phrase.querySelector('svg')).not.toBeNull()
+    // The phrase is the postmark's accessible name; it is stamped on the paper body of the info window, not a strip of text.
+    const stamp = within(root).getByRole('img', { name: 'Made with love from an internet bench' })
+    expect(stamp.classList.contains('stamp')).toBe(true)
+    expect(stamp.closest('.sc-info .sc-win .collage-window')).not.toBeNull()
+    expect(stamp.closest('.title-bar, .sc-st')).toBeNull()
+    expect(root.querySelector('.share-card__phrase, .sc-phrase')).toBeNull()
   })
 
   it.each(['en', 'es'])('draws the bottom panels as the page\'s paper cut-outs, in %s (S25)', async (lang) => {
@@ -59,18 +63,15 @@ describe('the share card looks like the canvas artboard (S22)', () => {
 
     await screen.findByText(lang === 'en' ? '2 notes' : '2 notas')
     const win = card().querySelector('.sc-win') as HTMLElement
-    const phrase = card().querySelector('.share-card__phrase')!.closest('.cut') as HTMLElement
     // The same markup as the visitors window: torn paper and tape; the printed grid is `.cut::after`.
-    for (const panel of [win, phrase]) {
-      expect(panel.classList.contains('cut')).toBe(true)
-      expect(panel.querySelector(':scope > .cut__paper')).not.toBeNull()
-    }
+    expect(win.classList.contains('cut')).toBe(true)
+    expect(win.querySelector(':scope > .cut__paper')).not.toBeNull()
     expect(win.querySelectorAll(':scope > .cut__tape')).toHaveLength(1)
     expect(win.querySelector('.window.collage-window > .title-bar .title-bar-text')?.textContent).toBe(lang === 'en' ? 'fridge.txt' : 'heladera.txt')
     expect(win.querySelector('.window > .window-body time')).not.toBeNull()
-    expect(phrase).not.toBe(win)
-    expect(phrase.textContent).toBe(lang === 'en' ? 'Made with love from an internet bench' : 'Hecho con amor desde un banco del internet')
-    expect(phrase.querySelector('svg')).not.toBeNull()
+    const stamp = within(card()).getByRole('img', { name: lang === 'en' ? 'Made with love from an internet bench' : 'Hecho con amor desde un banco del internet' })
+    expect(win.contains(stamp)).toBe(true)
+    expect(win.querySelector('.title-bar')!.contains(stamp)).toBe(false)
   })
 
   it.each([
@@ -91,9 +92,10 @@ describe('the share card looks like the canvas artboard (S22)', () => {
       expect(panel.querySelector('.window.collage-window > .title-bar .title-bar-text')?.textContent).toBe('fridge-notes')
       expect(alert.closest('.window-body')).not.toBeNull()
       expect(card().contains(panel)).toBe(true)
-      // No empty stats window under an error: the error panel and the phrase are the only cut-outs.
+      // No empty stats window under an error: the error panel is the only cut-out and nothing is stamped.
       expect(card().querySelector('.sc-win')).toBeNull()
-      expect(card().querySelectorAll('.cut')).toHaveLength(2)
+      expect(card().querySelectorAll('.cut')).toHaveLength(1)
+      expect(card().querySelector('.stamp')).toBeNull()
       view.unmount()
     }
   })
@@ -116,7 +118,7 @@ describe('the share card looks like the canvas artboard (S22)', () => {
     openCard(`/_render/share?at=${AT}&format=story`)
 
     await screen.findByText('2 notas')
-    expect(screen.getByText('Hecho con amor desde un banco del internet')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Hecho con amor desde un banco del internet' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Un momento en la heladera')
     expect(card().querySelector('.sc-tb')?.textContent).toBe('heladera.txt')
   })
@@ -137,6 +139,7 @@ describe('the share card looks like the canvas artboard (S22)', () => {
     expect(Number(marker.getAttribute('x'))).toBeCloseTo(4 + 0.2 * 20, 1)
     expect(Number(marker.getAttribute('y'))).toBeCloseTo(3 + 0.3 * 40, 1)
     expect(card().querySelectorAll('.note')).toHaveLength(1)
+    expect(within(card()).getByRole('img', { name: 'Made with love from an internet bench' })).toBeTruthy()
   })
 
   it('draws notes with every rotated text box', async () => {
@@ -192,7 +195,9 @@ describe('the share card looks like the canvas artboard (S22)', () => {
     expect(css).not.toMatch(/^[^/\n]*\.cut(::after|__paper|__tape)[^\n]*{/m)
     // `.cut` is absolutely placed on the page; inside the card it flows with the layout.
     expect(css).toMatch(/\.sc-panels \.cut,\s*\.share-card__message \.cut {[^}]*position: relative/)
-    expect(css).toMatch(/\.share-card__phrase {[^}]*background: var\(--c-pink\)/)
+    expect(css).not.toMatch(/share-card__phrase|share-card__bench|sc-phrase|--c-pink/)
+    // The PNG strips every filter but the notes' shadows and the postmark's own wear (SVG filters on its inks).
+    expect(css).toMatch(/\.share-render :not\(\.note__shadow, \.stamp \[filter\]\)/)
   })
 
   it('picks the format by the window when the link is opened in a browser', async () => {

@@ -131,12 +131,17 @@ test('PNG render removes filters except note shadows without changing the live f
     [root, ...root.querySelectorAll('*')].flatMap(el =>
       ([null, '::before', '::after'] as const).flatMap(pseudo => {
         const filter = getComputedStyle(el, pseudo).filter
-        return filter !== 'none' && !(pseudo === null && el.matches('.note--shaped .note__shadow'))
+        return filter !== 'none' && !(pseudo === null && el.matches('.note--shaped .note__shadow, .stamp [filter]'))
           ? [`${el.tagName}.${el.classList.value}${pseudo ?? ''}: ${filter}`] : []
       }),
     ),
   )
   expect(remaining).toEqual([])
+  // The postmark keeps the SVG filters of its worn ink (rings and ring text); the CSS reset would have replaced them with `none`.
+  await expect(page.getByRole('img', { name: 'Made with love from an internet bench' })).toBeVisible()
+  const wear = await page.locator('.share-frame .stamp [filter]').evaluateAll(els => els.map(el => getComputedStyle(el).filter))
+  expect(wear).toHaveLength(2)
+  for (const filter of wear) expect(filter).toMatch(/^url\(/)
 
   await page.goto(`/_render/share?note=${note.id}&format=square`)
   await expect(page.locator('.share-card')).toHaveAttribute('data-ready', 'true')

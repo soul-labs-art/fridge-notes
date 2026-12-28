@@ -6,7 +6,8 @@ import { ApiError, getShareView } from '../../api/client'
 import { useCatalog, useVisitors } from '../../api/queries'
 import type { Note, NotesResponse } from '../../api/types'
 import { Cutout } from '../../components/Cutout'
-import { BenchIcon, FridgeIcon } from '../../components/pixelIcons'
+import { BenchStamp } from '../../components/BenchStamp'
+import { FridgeIcon } from '../../components/pixelIcons'
 import { FridgeBackdrop } from '../fridge/FridgeBackdrop'
 import { FridgeMagnets } from '../fridge/FridgeMagnets'
 import { ageLabel } from '../fridge/ageing'
@@ -138,7 +139,7 @@ export function ShareCard({ target, format, slug = 'global', render }: Props) {
   const palette = buildPalette(catalog.data)
   const age = only && view ? ageLabel(only, Date.parse(view.at)) : undefined
   const showLink = !render
-  // An error leaves nothing to list: no empty stats window beside the phrase.
+  // An error leaves nothing to list: no empty stats window beside the postmark.
   const hasStats = Boolean(view && !missing)
   const retry = () => {
     if (snapshot.error) void snapshot.refetch()
@@ -206,15 +207,10 @@ export function ShareCard({ target, format, slug = 'global', render }: Props) {
                     {!note && visits.data && <li>{t('visitors.counter', { value: visits.data.count })}</li>}
                     {age && <li>{t(`age.${age.unit}`, { n: age.n })}</li>}
                   </ul>
+                  <BenchStamp className="sc-stamp" />
                 </div>
               </Cutout>
             )}
-            <Cutout className="sc-phrase" tapes={0}>
-              <p className="share-card__phrase">
-                <span>{t('visitors.bench')}</span>
-                <BenchIcon className="share-card__bench" />
-              </p>
-            </Cutout>
           </div>
           {(only || showLink) && (
             <div className="sc-foot">

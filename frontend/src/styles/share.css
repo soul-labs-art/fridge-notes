@@ -355,8 +355,33 @@
   transform: rotate(.8deg);
 }
 
-.sc-phrase {
-  transform: rotate(-.6deg);
+/* The postmark is inked on the paper body of the window, in the empty corner below the date. The lines under the date leave
+   it room (they stop short of it), so it never covers text or the title bar. */
+.sc-win .collage-window {
+  position: relative;
+}
+
+.sc-stamp {
+  position: absolute;
+  right: 1em;
+  bottom: .9em;
+  width: calc(var(--fs) * 2.8);
+  height: calc(var(--fs) * 2.8);
+  pointer-events: none;
+}
+
+.sc-st li:not(:first-child) {
+  padding-right: calc(var(--fs) * 3.4);
+}
+
+/* Date, then room for the postmark under it, even when the card lists a single line below the date (the note card). */
+.share-card:not(.share-card--story) .sc-st {
+  min-height: calc(var(--fs) * 5.2);
+}
+
+.share-card--story .sc-stamp {
+  width: calc(var(--fs) * 2.7);
+  height: calc(var(--fs) * 2.7);
 }
 
 /* The page's collage window, in the card's own units. */
@@ -477,9 +502,9 @@
   gap: 1cqw;
 }
 
-/* The PNG keeps the notes' own shadows, but no other filter effects. */
+/* The PNG keeps the notes' own shadows and the postmark's worn ink (its SVG filters), but no other filter effects. */
 .share-render,
-.share-render :not(.note__shadow),
+.share-render :not(.note__shadow, .stamp [filter]),
 .share-render ::before,
 .share-render ::after {
   filter: none !important;
@@ -547,26 +572,6 @@
 
 .share-card__paper .note__foot {
   display: none;
-}
-
-.share-card__phrase {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .6em;
-  margin: 0;
-  padding: .45em;
-  background: var(--c-pink);
-  border: 1px solid var(--c-pink-line);
-  color: var(--c-ink);
-  font: 700 var(--bs)/1.2 var(--font-mono);
-  text-align: center;
-}
-
-.share-card__bench {
-  flex: none;
-  width: 2em;
-  height: 1.4em;
 }
 
 .share-card__message {
