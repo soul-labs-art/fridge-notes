@@ -5,7 +5,7 @@ import { longDate } from '../features/travel/format'
 import { useRealtime } from '../store/realtime'
 import { dateOfAt, useTimeTravel } from '../store/timeTravel'
 import { Cutout } from './Cutout'
-import { BenchIcon } from './pixelIcons'
+import { BenchStamp } from './BenchStamp'
 
 const DIGITS = 6
 
@@ -62,10 +62,7 @@ export function VisitorsWindow() {
               ) : (
                 <span className="visitors__today">{when ? t('visitors.through', { date: when }) : t('visitors.totalShort')}</span>
               )}
-              <p className="bench">
-                <span>{t('visitors.bench')}</span>
-                <BenchIcon className="bench__icon" />
-              </p>
+              <BenchStamp className="visitors__stamp" />
             </div>
           </div>
         </div>

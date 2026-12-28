@@ -85,6 +85,7 @@ const es = {
     retry: 'Reintentar la carga de visitas',
     through: 'hasta el {{date}}',
     bench: 'Hecho con amor desde un banco del internet',
+    benchRing: 'HECHO CON AMOR · DESDE UN BANCO DEL INTERNET ·',
   },
   presence: {
     showCursors: 'Ver quién está en la cocina',

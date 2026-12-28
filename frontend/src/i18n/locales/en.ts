@@ -89,6 +89,7 @@ const en: Messages = {
     retry: 'Retry loading the visitor count',
     through: 'through {{date}}',
     bench: 'Made with love from an internet bench',
+    benchRing: 'MADE WITH LOVE · FROM AN INTERNET BENCH ·',
   },
   presence: {
     showCursors: 'See who’s in the kitchen',

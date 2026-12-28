@@ -150,21 +150,12 @@
   }
 
   .stage .visitors__today {
-    max-width: 10ch;
+    flex-basis: 110px;
   }
 
-  .stage .bench {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-basis: auto;
-    padding: 2px 3px;
-  }
-
-  .stage .bench__icon {
-    flex: none;
-    width: 19px;
-    height: 11px;
+  .stage .visitors__stamp {
+    width: 72px;
+    height: 72px;
   }
 
   .stage .membar {
