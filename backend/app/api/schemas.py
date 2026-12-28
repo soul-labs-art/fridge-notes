@@ -13,15 +13,16 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from app.application.pin_note import PinNoteCommand
+from app.application.pin_note import PinnedNote, PinNoteCommand
 from app.domain import catalog
 from app.domain.entities import (
     Drawing,
     DrawingShape,
-    LikeStats,
     Note,
     NoteText,
     PaperShape,
+    Stamp,
+    StampView,
     StickerPlacement,
     Stroke,
 )
@@ -41,6 +42,7 @@ Ink = Annotated[str, _member_of(catalog.INK_KEYS, "ink")]
 Font = Annotated[str, _member_of(catalog.FONT_KEYS, "font")]
 ShapeKey = Annotated[str, _member_of(catalog.SHAPE_KEYS, "shape")]
 StickerId = Annotated[str, _member_of(catalog.STICKER_IDS, "sticker")]
+StampKey = Annotated[str, _member_of(catalog.STAMP_KEYS, "stamp")]
 # Positions are normalised to the door or to the note; NaN and infinity are never valid.
 Unit = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 Angle = Annotated[
@@ -211,8 +213,28 @@ class NoteIn(StrictModel):
         )
 
 
+class StampIn(StrictModel):
+    stamp: StampKey
+    x: Unit
+    y: Unit
+
+    def to_stamp(self) -> Stamp:
+        return Stamp(stamp=self.stamp, x=self.x, y=self.y)
+
+
+class StampOut(BaseModel):
+    stamp: str
+    x: float
+    y: float
+
+    @classmethod
+    def from_stamp(cls, stamp: Stamp) -> "StampOut":
+        return cls(stamp=stamp.stamp, x=stamp.x, y=stamp.y)
+
+
 class NoteOut(BaseModel):
-    """A note as visitors see it: never the author hash, status or report count."""
+    """A note as visitors see it: never the author hash, status or report count, and never how
+    many stamps it has: `stamps` holds the most recent few and `my_stamp` is the reader's own."""
 
     id: UUID
     z: int
@@ -226,13 +248,13 @@ class NoteOut(BaseModel):
     stickers: list[StickerPlacement]
     created_at: datetime
     expires_at: datetime
-    like_count: int
-    liked: bool
+    stamps: list[StampOut]
+    my_stamp: StampOut | None
 
     @classmethod
-    def from_note(cls, note: Note, likes: LikeStats | None = None) -> "NoteOut":
+    def from_note(cls, note: Note, stamps: StampView | None = None) -> "NoteOut":
         assert note.z is not None
-        likes = likes or LikeStats()
+        stamps = stamps or StampView()
         return cls(
             id=note.id,
             z=note.z,
@@ -246,9 +268,20 @@ class NoteOut(BaseModel):
             stickers=note.stickers,
             created_at=note.created_at,
             expires_at=note.expires_at,
-            like_count=likes.count,
-            liked=likes.liked,
+            stamps=[StampOut.from_stamp(stamp) for stamp in stamps.shown],
+            my_stamp=None if stamps.mine is None else StampOut.from_stamp(stamps.mine),
         )
+
+
+class PinnedNoteOut(NoteOut):
+    """The answer to pinning: the note plus the key to withdraw it, shown here and nowhere else."""
+
+    withdraw_key: str
+
+    @classmethod
+    def from_pinned(cls, pinned: PinnedNote) -> "PinnedNoteOut":
+        note = NoteOut.from_note(pinned.note)
+        return cls(**note.model_dump(), withdraw_key=pinned.withdraw_key)
 
 
 class NotesOut(BaseModel):
@@ -283,20 +316,43 @@ class NoteHiddenMessage(BaseModel):
     id: UUID
 
 
-class NoteLikesMessage(BaseModel):
-    type: Literal["note.likes"] = "note.likes"
+class NoteWithdrawnMessage(BaseModel):
+    type: Literal["note.withdrawn"] = "note.withdrawn"
     id: UUID
-    like_count: int
 
 
-class LikesOut(BaseModel):
-    like_count: int
-    liked: bool
+class NoteStampsMessage(BaseModel):
+    """The stamps a note shows now, the same for every socket: no `my_stamp`."""
+
+    type: Literal["note.stamps"] = "note.stamps"
+    id: UUID
+    stamps: list[StampOut]
+
+
+class StampsOut(BaseModel):
+    """The answer to placing or removing a stamp: what the note shows and the visitor's own."""
+
+    stamps: list[StampOut]
+    my_stamp: StampOut | None
+
+    @classmethod
+    def from_view(cls, view: StampView) -> "StampsOut":
+        return cls(
+            stamps=[StampOut.from_stamp(stamp) for stamp in view.shown],
+            my_stamp=None if view.mine is None else StampOut.from_stamp(view.mine),
+        )
 
 
 class PresenceMessage(BaseModel):
     type: Literal["presence"] = "presence"
     count: int
+
+
+class KitchenPresenceMessage(PresenceMessage):
+    """The live kitchen list uses the same ephemeral IDs as the cursors."""
+
+    members: list[str]
+    you: str
 
 
 class VisitorsMessage(BaseModel):
@@ -369,4 +425,5 @@ class CatalogOut(BaseModel):
     shapes: list[str]
     stickers: list[str]
     sticker_groups: list[StickerGroupOut]
+    stamps: list[str]
     limits: LimitsOut

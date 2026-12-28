@@ -41,33 +41,48 @@
   right: 22px;
   top: 22px;
   width: 228px;
-  height: 66px;
+  min-height: 66px;
+  display: grid;
+  grid-template: "plate" / minmax(0, 1fr);
+  place-items: center;
   transform: rotate(1.8deg);
-  color: #000;
+  color: var(--c-ink-deep);
+}
+
+.capacity__grid {
+  grid-area: plate;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(25, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.capacity__slot {
+  aspect-ratio: 1;
+  border: 1px solid rgb(94 75 59 / 30%);
+  background-color: rgb(255 255 255 / 28%);
+}
+
+/* The paper colours repeat by slot, never by note or author. */
+.capacity__slot:nth-child(4n + 1) { --slot-color: #fff2a0; }
+.capacity__slot:nth-child(4n + 2) { --slot-color: #ffcfdc; }
+.capacity__slot:nth-child(4n + 3) { --slot-color: #cfeaff; }
+.capacity__slot:nth-child(4n) { --slot-color: #d5f5df; }
+
+.capacity__slot--filled {
+  border-color: rgb(94 75 59 / 48%);
+  background-color: var(--slot-color);
 }
 
 .capacity {
-  display: grid;
-  gap: 4px;
-  padding: 6px 8px;
-}
-
-.capacity__count {
+  grid-area: plate;
+  z-index: 1;
   margin: 0;
-  font: 700 14px/1.2 var(--font-w98);
-}
-
-.capacity__bar {
-  height: 16px;
-  padding: 3px;
-  background: #fff;
-  box-shadow: var(--bevel-sunken);
-}
-
-.capacity__bar i {
-  display: block;
-  height: 100%;
-  background: repeating-linear-gradient(90deg, var(--w98-title-from) 0 10px, transparent 10px 12px);
+  padding: 3px 5px;
+  background-color: color-mix(in srgb, var(--c-paper) 45%, transparent);
+  font: 700 0.875rem/1.2 var(--font-w98);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* ---- visitors window (98.css .window / .title-bar / .window-body) ---- */
@@ -289,7 +304,6 @@
 
 .taskbar__notice {
   position: absolute;
-  right: 0;
   bottom: calc(100% + 6px);
   width: max-content;
   max-width: 100%;
@@ -298,6 +312,47 @@
   background: var(--w98-face);
   box-shadow: var(--bevel-raised);
   line-height: 1.35;
+}
+
+.taskbar__notice--share { left: 0; }
+.presence-wrap { position: relative; }
+
+.kitchen-visitors {
+  left: 50%;
+  bottom: calc(100% + 4px);
+  translate: -50% 0;
+  min-width: max(100%, 156px);
+  max-width: min(230px, calc(100 * var(--vw) - 120px));
+  max-height: min(240px, calc(45 * var(--dvh)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--c-paper);
+}
+
+.kitchen-visitors ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kitchen-visitors li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kitchen-visitors p {
+  margin: 0;
+}
+
+.kitchen-visitors ul + p {
+  margin-top: 5px;
+}
+
+.kitchen-visitors__you {
+  font-weight: bold;
 }
 
 .visitors__retry { min-width: 0; min-height: 28px; padding-inline: 5px; }
@@ -311,7 +366,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  width: min(576px, calc(100 * var(--vw) - 28px));
+  width: min(640px, calc(100 * var(--vw) - 28px));
   height: 42px;
   padding: 3px 6px;
   background: var(--w98-face);
@@ -319,6 +374,10 @@
   transform: rotate(-0.6deg);
   color: #000;
   font: 12px/1 var(--font-w98);
+}
+
+.taskbar:has(.kitchen-visitors) {
+  z-index: calc(var(--z-tab) + 1);
 }
 
 .start {
@@ -371,12 +430,21 @@
   content: '✓ ';
 }
 
-.presence {
+.taskbar .presence {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 6px;
+  background: transparent;
+  box-shadow: none;
   white-space: nowrap;
+}
+
+.taskbar .presence[aria-expanded='true'] {
+  box-shadow: inset 1px 1px #776951, inset -1px -1px #fff6e7;
 }
 
 .presence i {
@@ -389,6 +457,12 @@
 
 .presence i[data-online='true'] {
   background: #169049;
+}
+
+/* The bare number stands in for the sentence where the taskbar is tight (compact.css). */
+.presence__n {
+  display: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .taskbar .share-trigger {
@@ -410,7 +484,7 @@
   background: #ffddc5;
 }
 
-@media (min-width: calc(1240px * 0.9)) and (min-height: calc(800px * 0.9)) {
+@media (min-width: calc(1240px * 0.9)) and (min-height: calc(720px * 0.9)) {
   .stage .brandp {
     left: calc(24 * var(--collage-unit) + var(--collage-side));
     top: calc(20 * var(--collage-unit));
@@ -532,14 +606,6 @@
     height: 34px;
   }
 
-  .capp {
-    width: 150px;
-  }
-
-  .capacity__count {
-    font-size: 12px;
-  }
-
   .cmptab {
     right: 14px;
     top: 98px;
@@ -550,10 +616,6 @@
     top: auto;
     bottom: 96px;
     width: min(300px, calc(100 * var(--vw) - 40px));
-  }
-
-  .presence {
-    display: none;
   }
 }
 
@@ -575,11 +637,6 @@
   .brand__icon {
     width: 20px;
     height: 28px;
-  }
-
-  .capp {
-    right: 12px;
-    width: 150px;
   }
 
   .cmptab {

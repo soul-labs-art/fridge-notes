@@ -3,7 +3,7 @@ import { Expand } from 'pixelarticons/react/Expand.js'
 import { ZoomIn } from 'pixelarticons/react/ZoomIn.js'
 import { ZoomOut } from 'pixelarticons/react/ZoomOut.js'
 
-import { MAX_ZOOM, ZOOM_STEP, fitZoom } from '../features/fridge/view'
+import { MAX_ZOOM, ZOOM_STEP, minZoom } from '../features/fridge/view'
 import { useFridgeView } from '../store/fridgeView'
 import { Cutout } from './Cutout'
 
@@ -25,7 +25,7 @@ export function ZoomControls() {
           className="tool"
           aria-label={t('zoom.out')}
           data-tip={t('zoom.out')}
-          aria-disabled={zoom <= fitZoom(viewport) + 0.001}
+          aria-disabled={zoom <= minZoom(viewport) + 0.001}
           onClick={() => zoomBy(1 / ZOOM_STEP)}
         >
           <ZoomOut {...ICON} />

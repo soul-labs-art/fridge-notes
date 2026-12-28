@@ -118,7 +118,9 @@ def create_app(
         RateRule(settings.reports_per_hour, hour)
     )
     app.state.text_filter = WordlistTextFilter()
-    app.state.like_rate_limiter = SlidingWindowRateLimiter(RateRule(settings.likes_per_hour, hour))
+    app.state.stamp_rate_limiter = SlidingWindowRateLimiter(
+        RateRule(settings.stamps_per_hour, hour)
+    )
     # Added before CORS so that CORS wraps it and its 413 carries the CORS headers too.
     app.add_middleware(PinBodyLimitMiddleware)
     app.add_middleware(

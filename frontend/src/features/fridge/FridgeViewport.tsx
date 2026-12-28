@@ -24,8 +24,8 @@ import { useTimeTravel } from '../../store/timeTravel'
 import { capture } from '../composer/canvas'
 import { Placement } from '../composer/Placement'
 import { isExpired } from './ageing'
-import { DoorScraps } from './DoorScraps'
 import { FridgeBackdrop } from './FridgeBackdrop'
+import { FridgeMagnets } from './FridgeMagnets'
 import { GhostCursors } from './GhostCursors'
 import { NOTE_SCALE } from './geometry'
 import { NoteView } from './NoteView'
@@ -310,6 +310,8 @@ export const FridgeViewport = memo(function FridgeViewport() {
       tabIndex={0}
       role="region"
       aria-label={t('fridge.region')}
+      // The first notes and the catalog are in (or failed): the page reveals the whole scene at once (main.tsx).
+      data-ready={loading ? undefined : 'true'}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -347,7 +349,7 @@ export const FridgeViewport = memo(function FridgeViewport() {
           <h2 id="door-heading" className="vh">
             {t('fridge.heading')}
           </h2>
-          <DoorScraps />
+          <FridgeMagnets />
           <div className="door__notes" inert={placing}>
             {!catalogQuery.isPending &&
               notes.map((note, rank) => (

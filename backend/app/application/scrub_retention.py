@@ -28,5 +28,5 @@ class ScrubRetention:
                 counts.reports_deleted,
             )
             logger.info("retention scrub: %d visitor hashes deleted", counts.visits_deleted)
-            logger.info("retention scrub: %d liker hashes cleared", counts.likes_cleared)
+            logger.info("retention scrub: %d stamper hashes cleared", counts.stamps_cleared)
         return counts

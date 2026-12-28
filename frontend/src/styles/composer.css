@@ -30,7 +30,7 @@
   transform: rotate(0.7deg);
 }
 
-@media (min-width: calc(1240px * 0.9)) and (min-height: calc(800px * 0.9)) {
+@media (min-width: calc(1240px * 0.9)) and (min-height: calc(720px * 0.9)) {
   .stage .cmp {
     top: calc(112 * var(--collage-unit));
     right: calc(14 * var(--collage-unit) + var(--collage-side));
@@ -43,7 +43,7 @@
   z-index: 24;
 }
 
-.cmp__window {
+.collage-window {
   position: relative;
   padding: 3px;
   color: #000;
@@ -76,7 +76,7 @@
   outline: none;
 }
 
-.cmp .title-bar {
+.collage-window > .title-bar {
   height: 26px;
   justify-content: flex-start;
   gap: 4px;
@@ -84,7 +84,7 @@
   padding: 2px 4px;
 }
 
-.cmp__title-icon {
+.collage-window__icon {
   width: 13px;
   height: 18px;
   flex: none;
@@ -113,7 +113,7 @@
   font: 700 15px/1 var(--font-w98);
 }
 
-.cmp .title-bar-text h2 {
+.collage-window .title-bar-text h2 {
   font: 700 13px/1 var(--font-w98);
 }
 
@@ -532,7 +532,7 @@
     4px 5px 0 rgba(0, 0, 0, 0.35);
 }
 
-@media (max-width: calc(1240px * 0.9)), (max-height: calc(800px * 0.9)) {
+@media (width < calc(1240px * 0.9)) or (height < calc(720px * 0.9)) {
   .pk__tray {
     top: auto;
     bottom: calc(100% + 2px);

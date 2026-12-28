@@ -5,8 +5,8 @@
   --c-paper: #f5f1e8;
   --c-kraft: #b98a54;
   --c-aged: #b3862c;
-  --c-tape: rgba(250, 236, 170, 0.8);
-  --tape-cut: polygon(0 0, 4% 22%, 0 44%, 4% 66%, 0 88%, 3% 100%, 100% 100%, 96% 78%, 100% 56%, 96% 34%, 100% 12%, 97% 0);
+  --tape-photo: url('/collage/fasteners/tape.webp') center / 100% 100% no-repeat;
+  --tape-shadow: drop-shadow(0 1px 1px rgb(52 37 19 / 30%));
   --c-ink: #2b2216;
   --c-ink-deep: #1a1209;
   --c-brand-accent: #f4c95d;

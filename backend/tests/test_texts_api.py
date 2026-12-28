@@ -36,7 +36,8 @@ async def test_several_rotated_boxes_round_trip_through_every_view(
 
     assert response.status_code == 201, response.text
     note = response.json()
-    assert set(note) == NOTE_KEYS and "text" not in note
+    assert set(note) == NOTE_KEYS | {"withdraw_key"} and "text" not in note
+    del note["withdraw_key"]
     assert note["texts"] == boxes
     listed = (await client.get(f"/api/fridges/{fridge.slug}/notes")).json()["notes"]
     assert listed == [note]

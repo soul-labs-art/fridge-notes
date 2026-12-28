@@ -11,6 +11,7 @@ import { FridgeSocket } from './socket'
 function socketUrl() {
   const url = new URL('/ws/fridges/global', location.href)
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+  url.searchParams.set('kitchen', '1')
   // Use a fresh anonymous ID each day, shared by tabs and reloads of this browser.
   try {
     const key = 'fridge-visit'
@@ -45,7 +46,7 @@ export function useFridgeRealtime() {
       message: (data) => {
         const message = parseMessage(data)
         if (!message) return
-        if (message.type === 'presence') store.setPresence(message.count)
+        if (message.type === 'presence') store.setPresence(message.count, message.kitchen)
         else if (message.type === 'visitors') store.setVisitors(message.date, message.count)
         else if (message.type === 'cursors') store.setCursors(message.cursors, performance.now())
         else applyNoteEvent(queryClient, message)

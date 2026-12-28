@@ -56,6 +56,35 @@ def test_a_worker_that_starts_later_learns_the_count_without_waiting_for_a_heart
             one.recv_presence(3, timeout=3)
 
 
+def test_kitchen_lists_stationary_visitors_across_workers_with_their_cursor_ids(
+    workers: Workers, new_fridge: NewFridge
+) -> None:
+    fridge = new_fridge()
+    a, b = workers(NO_HEARTBEAT), workers(NO_HEARTBEAT)
+    target = f"{fridge.slug}?kitchen=1"
+
+    with connect(a, target) as first:
+        solo = first.recv_type("presence")
+        you = solo["you"]
+        assert CURSOR_ID.fullmatch(you)
+        assert solo == {"type": "presence", "count": 1, "members": [you], "you": you}
+
+        with connect(b, target) as second:
+            remote = second.recv_type("presence")
+            peer = remote["you"]
+            assert CURSOR_ID.fullmatch(peer)
+            assert peer != you
+            assert remote["count"] == 2
+            assert set(remote["members"]) == {you, peer}
+            together = first.recv_type("presence")
+            assert together["you"] == you
+            assert set(together["members"]) == {you, peer}
+
+            second.send_json(cursor(0.3, 0.7))
+            assert first.recv_type("cursors")["cursors"] == [{"id": peer, "x": 0.3, "y": 0.7}]
+        assert first.recv_type("presence") == solo
+
+
 def test_presence_is_counted_per_fridge(workers: Workers, new_fridge: NewFridge) -> None:
     kitchen, garage = new_fridge(), new_fridge()
     a, b = workers(NO_HEARTBEAT), workers(NO_HEARTBEAT)

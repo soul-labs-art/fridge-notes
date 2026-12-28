@@ -18,12 +18,14 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.domain.entities import PUBLIC_STATUSES, Stamp
 from app.domain.events import (
     DomainEvent,
     NoteFallen,
     NoteHidden,
-    NoteLikes,
     NotePinned,
+    NoteStamps,
+    NoteWithdrawn,
     VisitorsCounted,
 )
 from app.domain.ports import EventBus, UnitOfWorkFactory
@@ -63,12 +65,18 @@ def encode_event(event: DomainEvent) -> str:
                 "fridge_id": str(event.fridge_id),
                 "note_id": str(event.note_id),
             }
-        case NoteLikes():
+        case NoteWithdrawn():
             wire = {
-                "type": "note.likes",
+                "type": "note.withdrawn",
                 "fridge_id": str(event.fridge_id),
                 "note_id": str(event.note_id),
-                "like_count": event.count,
+            }
+        case NoteStamps():
+            wire = {
+                "type": "note.stamps",
+                "fridge_id": str(event.fridge_id),
+                "note_id": str(event.note_id),
+                "stamps": [{"stamp": s.stamp, "x": s.x, "y": s.y} for s in event.stamps],
             }
         case VisitorsCounted():
             wire = {
@@ -110,7 +118,7 @@ class PgEventReceiver:
         if event is not None:
             await self._local.publish(event)
 
-    async def _decode(self, wire: Mapping[str, str]) -> DomainEvent | None:
+    async def _decode(self, wire: Mapping[str, Any]) -> DomainEvent | None:
         kind = wire["type"]
         if kind == "note.pinned":
             # Loaded once per worker, here, before it fans out to the sockets of the fridge.
@@ -119,6 +127,10 @@ class PgEventReceiver:
                 note = await uow.notes.get(note_id)
             if note is None:
                 logger.warning("note %s was announced as pinned but is not stored", note_id)
+                return None
+            if note.status not in PUBLIC_STATUSES:
+                # Hidden by moderation before this worker read it: nobody is told it was pinned.
+                # A note that fell meanwhile is still announced; its `note.fallen` follows in order.
                 return None
             return NotePinned(note)
         if kind == "note.fallen":
@@ -129,11 +141,13 @@ class PgEventReceiver:
             )
         if kind == "note.hidden":
             return NoteHidden(note_id=UUID(wire["note_id"]), fridge_id=UUID(wire["fridge_id"]))
-        if kind == "note.likes":
-            return NoteLikes(
+        if kind == "note.withdrawn":
+            return NoteWithdrawn(note_id=UUID(wire["note_id"]), fridge_id=UUID(wire["fridge_id"]))
+        if kind == "note.stamps":
+            return NoteStamps(
                 note_id=UUID(wire["note_id"]),
                 fridge_id=UUID(wire["fridge_id"]),
-                count=int(wire["like_count"]),
+                stamps=tuple(Stamp(s["stamp"], s["x"], s["y"]) for s in wire["stamps"]),
             )
         if kind == "visitors":
             return VisitorsCounted(

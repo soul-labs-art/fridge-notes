@@ -3,38 +3,34 @@ import { useTranslation } from 'react-i18next'
 
 import type { Note, NoteText as NoteTextBox } from '../../api/types'
 import { useFridgeView } from '../../store/fridgeView'
+import { useOwnsNote } from '../../store/ownNotes'
 import { useReport } from '../../store/report'
 import type { Leaving } from '../../store/realtime'
 import { UI_SCALE } from '../../ui/scale'
-import { ageLabel, fadeOf, lifeFraction, peelOf, sagOf } from './ageing'
+import { AGED_MAPS, CRUMPLE_MAPS, type PaperLayer, type Wear, ageLabel, fadeOf, hash, lifeFraction, peelOf, sagOf, wearOf } from './ageing'
 import { DrawingLayer } from './DrawingLayer'
 import { fitCanvasText, fontFor, textBoxWidth } from './fonts'
 import { CANVAS } from './drawing'
 import { noteHalfSize } from './geometry'
-import { LikeAction } from './LikeAction'
+import { StampAction, StampMarks } from './LikeAction'
 import { type Palette, inkHex, paperHex } from './palette'
 import { paperShapeOf, safeRect } from './paperShapes'
 import { stickerSource } from './stickerLabels'
 import { StickerImage } from './Sticker'
 import { useReveal } from './useReveal'
+import { WithdrawAction } from './WithdrawAction'
 import { DOOR } from './view'
 import { Flag } from 'pixelarticons/react/Flag.js'
 import { Share } from 'pixelarticons/react/Share.js'
 import { useShare } from '../share/share'
 
-const MAGNETS = ['#e0453a', '#2f6fd0', '#f4c95d', '#3a9d5d']
+const MAGNET_COLORS = ['red', 'blue', 'gold', 'green'] as const
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 
 /** Normalised floats from the server (float32) are rounded for display, never compared raw. */
 const pct = (v: number) => `${Math.round(v * 10000) / 100}%`
 const num = (v: number) => Math.round(v * 100) / 100
-
-function hash(id: string): number {
-  let h = 0
-  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return h
-}
 
 /** One text box of a note: it hangs from its corner and turns about it (S23). On a shape it shrinks to fit the silhouette. */
 function NoteText({ text, palette, fit, right }: { text: NoteTextBox; palette: Palette; fit: number; right: number }) {
@@ -131,6 +127,29 @@ const NoteCanvas = memo(function NoteCanvas({ note, palette }: { note: Note; pal
   )
 })
 
+const textureVars = ({ rotation, x, y, scale, alpha }: PaperLayer): Vars => ({
+  '--tex-rot': `${rotation}deg`,
+  '--tex-x': `${x}%`,
+  '--tex-y': `${y}%`,
+  '--tex-s': scale,
+  opacity: alpha,
+})
+
+/**
+ * The paper's ageing: real paper scans (public/collage/paper) multiplied over the colour and a darkened rim, under
+ * the ink so text, drawings and stickers stay legible. It lies inside the paper, so a shaped note's
+ * silhouette clips it, and the same few images serve every note. Nothing is mounted until the paper shows any wear.
+ */
+const NoteWear = memo(function NoteWear({ wear: { aged, crumple, edge } }: { wear: Wear }) {
+  if (!aged && !crumple && edge === 0) return null
+  return (
+    <div className="note__wear" aria-hidden="true">
+      {aged && <i className="note__tex note__tex--aged" data-map={AGED_MAPS[aged.map]} style={textureVars(aged)} />}
+      {crumple && <i className="note__tex note__tex--crumple" data-map={CRUMPLE_MAPS[crumple.map]} style={textureVars(crumple)} />}
+    </div>
+  )
+})
+
 /**
  * How this note lets go: it turns off to its own side, drifts a little and drops past the bottom of the door (every
  * note, wherever it hangs, leaves the door). Fixed by its id, so nothing about it is known before it falls.
@@ -166,6 +185,8 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
   const root = useRef<HTMLElement>(null)
   const reveal = useReveal(root, staticNote || leaving ? null : note.id)
   const reported = useReport((s) => s.reported.includes(note.id))
+  // Only a note on today's fridge that this browser pinned can be withdrawn: never in a memory or on a card.
+  const own = useOwnsNote(staticNote || readOnly ? null : note.id)
   const life = lifeFraction(note, now)
   const shape = paperShapeOf(note.paper_shape)
   const age = ageLabel(note, now)
@@ -183,8 +204,11 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
           ? t('note.stickers')
           : t('note.blank'))
 
-  const magnet = shape !== undefined || hash(note.id) % 2 === 0
+  const noteHash = hash(note.id)
+  const hasMagnet = shape !== undefined || noteHash % 2 === 0
+  const magnetColor = MAGNET_COLORS[(noteHash >>> 1) % MAGNET_COLORS.length]
   const [mx, my] = shape?.magnet ?? [50, 0]
+  const wear = wearOf(note.id, life, { shaped: shape !== undefined, taped: !hasMagnet })
 
   const style: Vars = {
     left: pct(note.x),
@@ -194,13 +218,14 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
     '--age': life.toFixed(2),
     '--fade': fadeOf(life).toFixed(2),
     '--peel': peelOf(life).toFixed(2),
+    ...(wear.fold ? { '--fold': wear.fold.size } : {}),
+    ...(wear.edge > 0 ? { '--edge': wear.edge } : {}),
     '--sag': `${((hash(note.id) % 2 ? 1 : -1) * sagOf(life)).toFixed(2)}deg`,
     ...(leaving === 'fall' ? fallVars(note.id, note.y) : {}),
     '--paper': paperHex(palette, note.paper),
     '--note-layout-zoom': `calc(${UI_SCALE} / var(--ui-scale, 1))`,
     '--mx': `${mx}%`,
     '--my': `${my}%`,
-    '--magnet': MAGNETS[hash(note.id) % MAGNETS.length],
   }
 
   const revealOnFocus = () => {
@@ -221,6 +246,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
       style={style}
       tabIndex={staticNote ? undefined : leaving ? -1 : 0}
       aria-label={name}
+      data-fold={wear.fold?.corner}
       data-revealed={(!staticNote && reveal.revealed) || undefined}
       data-tap-note={!staticNote && !leaving ? note.id : undefined}
       {...reveal.handlers}
@@ -236,23 +262,33 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
           data-paper-shape={shape ? note.paper_shape : undefined}
           style={shape ? { clipPath: `url(#paper-${note.paper_shape})` } : undefined}
         >
+          <NoteWear wear={wear} />
           <NoteCanvas note={note} palette={palette} />
+          <StampMarks note={note} live={!staticNote && !readOnly} />
         </div>
       </div>
-      {magnet ? (
-        <i className="note__magnet" aria-hidden="true" />
+      {wear.fold && <i className="note__flap" aria-hidden="true" />}
+      {hasMagnet ? (
+        <i className="note__magnet" data-magnet={magnetColor} aria-hidden="true" />
       ) : (
         <>
           <i className="note__tape note__tape--a" aria-hidden="true" />
           <i className="note__tape note__tape--b" aria-hidden="true" />
         </>
       )}
-      <div className="note__foot">
-        <time dateTime={note.created_at}>{t(`age.${age.unit}`, { n: age.n })}</time>
-      </div>
+      {reveal.revealed && (
+        <div className="note__foot">
+          <time dateTime={note.created_at}>{t(`age.${age.unit}`, { n: age.n })}</time>
+        </div>
+      )}
+      {reveal.revealed && !leaving && !staticNote && own && (
+        <div className="note__top-actions">
+          <WithdrawAction id={note.id} note={root} />
+        </div>
+      )}
       {reveal.revealed && !leaving && !staticNote && (
         <div className="note__actions">
-          <LikeAction note={note} readOnly={readOnly} />
+          {!readOnly && !own && <StampAction note={note} />}
           <div className="note__end-actions">
             <button
               type="button"

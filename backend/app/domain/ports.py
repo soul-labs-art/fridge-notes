@@ -1,10 +1,10 @@
 from collections.abc import Callable, Mapping, Sequence
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, tzinfo
 from types import TracebackType
 from typing import Any, Protocol, Self
 from uuid import UUID
 
-from app.domain.entities import Fridge, LikeStats, Note, ScrubCounts, VisitOutcome
+from app.domain.entities import Fridge, Note, ScrubCounts, Stamp, StampView, VisitOutcome
 from app.domain.events import DomainEvent
 
 
@@ -43,9 +43,10 @@ class NoteRepository(Protocol):
         ...
 
     async def count_pinned_per_day(
-        self, fridge_id: UUID, start: datetime, end: datetime
+        self, fridge_id: UUID, first: date, last: date, tz: tzinfo
     ) -> dict[date, int]:
-        """Notes pinned in [start, end) per UTC day, hidden ones excluded; empty days are absent."""
+        """Notes pinned per day of `tz` from `first` to `last`, hidden ones excluded; empty days
+        are absent."""
         ...
 
     async def oldest_visible_ids(self, fridge_id: UUID, now: datetime, limit: int) -> list[UUID]:
@@ -68,6 +69,10 @@ class NoteRepository(Protocol):
         """Store the number of distinct reports and, when hidden, take the note off the fridge."""
         ...
 
+    async def delete(self, note_id: UUID) -> None:
+        """Remove a note for good, with its stamps and reports. The caller owns the transaction."""
+        ...
+
 
 class ReportRepository(Protocol):
     async def has_reported(self, note_id: UUID, reporter_hash: bytes) -> bool: ...
@@ -85,22 +90,33 @@ class ReportRepository(Protocol):
         ...
 
 
-class LikeRepository(Protocol):
-    async def stats(
+class StampRepository(Protocol):
+    async def views(
         self,
         note_ids: Sequence[UUID],
         *,
-        liker_hash: bytes | None = None,
+        stamper_hash: bytes | None = None,
         at: datetime | None = None,
-    ) -> dict[UUID, LikeStats]: ...
+    ) -> dict[UUID, StampView]:
+        """The stamps each note showed at `at` (now when None): the most recent ones, oldest
+        first. With a `stamper_hash`, and only for now, also the stamp that visitor has on it.
+        Notes without stamps are absent."""
+        ...
 
     async def changed_since(
-        self, fridge_id: UUID, liker_hash: bytes, since: datetime
-    ) -> list[datetime]: ...
+        self, fridge_id: UUID, stamper_hash: bytes, since: datetime
+    ) -> list[datetime]:
+        """The distinct instants after `since` when this visitor changed a stamp of the fridge."""
+        ...
 
-    async def set_liked(
-        self, note_id: UUID, liker_hash: bytes, at: datetime, liked: bool
-    ) -> bool: ...
+    async def place(self, note_id: UUID, stamper_hash: bytes, stamp: Stamp, at: datetime) -> None:
+        """Put the stamp of this visitor on the note, taking off the one they had; both stay as
+        history. The caller owns the transaction and the fridge lock."""
+        ...
+
+    async def remove(self, note_id: UUID, stamper_hash: bytes, at: datetime) -> bool:
+        """Take the stamp of this visitor off the note; False when they have none."""
+        ...
 
 
 class VisitorRepository(Protocol):
@@ -115,8 +131,13 @@ class VisitorRepository(Protocol):
         """The lifetime total, optionally through the given UTC instant."""
         ...
 
-    async def counts(self, fridge_id: UUID, first: date, last: date) -> dict[date, int]:
-        """The totals of the days in [first, last] that had visitors; quiet days are absent."""
+    async def counts(
+        self, fridge_id: UUID, first: date, last: date, tz: tzinfo | None = None
+    ) -> dict[date, int]:
+        """The totals of the days in [first, last] that had visitors; quiet days are absent. Days
+        are UTC ones, or those of `tz` when given: then each timestamped visit goes to its local
+        day, and a legacy total known only by its UTC day (credited by migration 0005 at the last
+        microsecond of that day) stays on that stored date."""
         ...
 
 
@@ -141,7 +162,7 @@ class UnitOfWork(Protocol):
     notes: NoteRepository
     reports: ReportRepository
     visitors: VisitorRepository
-    likes: LikeRepository
+    stamps: StampRepository
     events: EventBus
     """Events published here belong to this transaction: they are delivered, in commit order, when
     it commits and never when it rolls back."""

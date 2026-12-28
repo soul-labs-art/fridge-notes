@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { ApiError, getShareView } from '../../api/client'
 import { useCatalog, useVisitors } from '../../api/queries'
 import type { Note, NotesResponse } from '../../api/types'
+import { Cutout } from '../../components/Cutout'
 import { BenchIcon, FridgeIcon } from '../../components/pixelIcons'
-import { DoorScraps } from '../fridge/DoorScraps'
 import { FridgeBackdrop } from '../fridge/FridgeBackdrop'
+import { FridgeMagnets } from '../fridge/FridgeMagnets'
 import { ageLabel } from '../fridge/ageing'
 import { CANVAS } from '../fridge/drawing'
 import { fontFor } from '../fridge/fonts'
@@ -25,16 +26,22 @@ interface Props {
   render?: boolean
 }
 
-/** Pictures the card paints with CSS: they must be decoded before it is photographed. */
-const CARD_IMAGES = ['/collage/kitchen.jpg', '/collage/fridge.jpg', '/collage/kraft.jpg']
 /** A card older than this is a memory: the fridge is shown in sepia, as on the canvas. */
 const MEMORY_AFTER_MS = 10 * 60_000
+/** The fruit magnet each `data-magnet` key shows (the mapping `collage.css` draws). */
+const MAGNET_FRUIT: Record<string, string> = { red: 'orange', blue: 'kiwi', gold: 'orange', green: 'kiwi' }
 const NOTE_ID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 
 const fitWindow = (): ShareFormat => {
   const ratio = window.innerWidth / window.innerHeight
   return ratio < 0.8 ? 'story' : ratio < 1.25 ? 'square' : 'wide'
 }
+
+/**
+ * The fonts the card paints besides the notes' handwriting: the brand title (`--font-brand`) and the 98.css face of the
+ * panels (`--font-w98`, regular and bold). Asked for by name because `fonts.ready` only knows fonts already in use.
+ */
+const CARD_FONTS = ['900 24px "Courier New"', '400 12px "Pixelated MS Sans Serif"', '700 12px "Pixelated MS Sans Serif"']
 
 const nextFrame = () =>
   new Promise<void>((resolve) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => resolve()) : setTimeout(resolve, 16)))
@@ -52,19 +59,32 @@ function useReady(root: React.RefObject<HTMLElement | null>, enabled: boolean, n
     const card = root.current
     let cancelled = false
     void (async () => {
-      // Let the browser lay the card out: that is what asks for the fonts.
-      await nextFrame()
-      await nextFrame()
       const fonts = typeof document !== 'undefined' ? document.fonts : undefined
       const used = new Set((notes ?? []).flatMap((note) => note.texts.map((text) => text.font)))
-      await Promise.all([...used].map((slug) => fonts?.load(`24px ${fontFor(slug).fontFamily}`).catch(() => undefined)))
-      await fonts?.ready
-      const css = CARD_IMAGES.map((url) => {
+      // Decode the CSS backgrounds this card actually paints, once per image.
+      const backgrounds = new Set(['/collage/kitchen.webp', '/collage/fasteners/tape.webp'])
+      if (card.querySelector('.fridge')) backgrounds.add('/collage/fridge.webp')
+      if (card.querySelector('.note--shaped .note__foot')) backgrounds.add('/collage/kraft.webp')
+      if (card.querySelector('.note__flap')) backgrounds.add('/collage/paper/aged-clean.webp')
+      for (const texture of card.querySelectorAll<HTMLElement>('.note__tex[data-map]')) {
+        backgrounds.add(`/collage/paper/${texture.dataset.map}.webp`)
+      }
+      for (const magnet of card.querySelectorAll<HTMLElement>('.note__magnet[data-magnet]')) {
+        backgrounds.add(`/collage/fasteners/fruit-${MAGNET_FRUIT[magnet.dataset.magnet!]}.webp`)
+      }
+      const css = [...backgrounds].map((url) => {
         const image = new Image()
         image.src = url
         return decoded(image)
       })
-      await Promise.all([...css, ...[...card.querySelectorAll('img')].map(decoded)])
+      await Promise.all([
+        ...css,
+        ...[...card.querySelectorAll('img')].map(decoded),
+        ...[...used].map((slug) => fonts?.load(`24px ${fontFor(slug).fontFamily}`).catch(() => undefined)),
+        ...CARD_FONTS.map((font) => fonts?.load(font).catch(() => undefined)),
+      ])
+      // The layout also uses interface fonts and may load a different subset for a note.
+      await nextFrame()
       await fonts?.ready
       // Let the text boxes refit with their loaded fonts before taking the screenshot.
       await nextFrame()
@@ -99,7 +119,7 @@ export function ShareCard({ target, format, slug = 'global', render }: Props) {
     queryFn: () => getShareView(slug, query),
     enabled: !invalidNote,
   })
-  const visits = useVisitors('at' in target ? target.at : null)
+  const visits = useVisitors('at' in target ? target.at : null, !note)
   const view = snapshot.data
   const loadError = (!view && snapshot.error) || (!catalog.data && catalog.error)
   const missing = invalidNote || (note && (
@@ -115,10 +135,11 @@ export function ShareCard({ target, format, slug = 'global', render }: Props) {
   const heading = note ? t('share.noteTitle') : t('share.fridgeTitle')
   const loaded = Boolean(view && catalog.data)
   const ready = useReady(root, Boolean(render) && loaded && laidOut && (note || !visits.isPending), view?.notes)
-  const hearts = view?.notes.reduce((sum, item) => sum + item.like_count, 0) ?? 0
   const palette = buildPalette(catalog.data)
   const age = only && view ? ageLabel(only, Date.parse(view.at)) : undefined
   const showLink = !render
+  // An error leaves nothing to list: no empty stats window beside the phrase.
+  const hasStats = Boolean(view && !missing)
   const retry = () => {
     if (snapshot.error) void snapshot.refetch()
     if (catalog.error) void catalog.refetch()
@@ -142,42 +163,58 @@ export function ShareCard({ target, format, slug = 'global', render }: Props) {
           <ShareScene view={view} note={note} palette={palette} onLaidOut={() => setLaidOut(true)} />
         ) : (
           <div className="sc-hero share-card__message">
-            <p role={missing || loadError ? 'alert' : 'status'}>
-              {missing ? t('share.missing') : loadError ? t('share.loadFailed') : t('fridge.loading')}
-            </p>
-            {loadError && !missing && !render && (
-              <button type="button" className="chunk" disabled={snapshot.isFetching || catalog.isFetching} onClick={retry}>
-                {t('fridge.retry')}
-              </button>
-            )}
+            <Cutout className="sc-error" tapes={1}>
+              <div className="window collage-window">
+                <div className="title-bar">
+                  <FridgeIcon className="collage-window__icon" />
+                  <div className="title-bar-text">fridge-notes</div>
+                </div>
+                <div className="window-body">
+                  <p role={missing || loadError ? 'alert' : 'status'}>
+                    {missing ? t('share.missing') : loadError ? t('share.loadFailed') : t('fridge.loading')}
+                  </p>
+                  {loadError && !missing && !render && (
+                    <button type="button" className="chunk" disabled={snapshot.isFetching || catalog.isFetching} onClick={retry}>
+                      {t('fridge.retry')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </Cutout>
           </div>
         )}
         <div className={`sc-info${showLink ? ' sc-info--link' : ''}`}>
-          <div className="sc-win">
-            <div className="sc-tb">{note ? t('share.noteFile') : t('share.fridgeFile')}</div>
-            <ul className="sc-st">
-              {dateAt && date && (
-                <li>
-                  <time dateTime={dateAt}>{date} UTC</time>
-                </li>
-              )}
-              {view && !note && (
-                <li>
-                  <b>{t('share.cardNotes', { count: view.notes.length })}</b>
-                </li>
-              )}
-              {!note && visits.data && <li>{t('visitors.counter', { value: visits.data.count })}</li>}
-              {view && (
-                <li>
-                  <span className="hrt">♥</span> <b>{note ? (only?.like_count ?? 0) : hearts}</b>
-                </li>
-              )}
-              {age && <li>{t(`age.${age.unit}`, { n: age.n })}</li>}
-            </ul>
-            <p className="share-card__phrase">
-              <span>{t('visitors.bench')}</span>
-              <BenchIcon className="share-card__bench" />
-            </p>
+          <div className="sc-panels">
+            {hasStats && (
+              <Cutout className="sc-win" tapes={1}>
+                <div className="window collage-window">
+                  <div className="title-bar">
+                    <FridgeIcon className="collage-window__icon" />
+                    <div className="title-bar-text sc-tb">{note ? t('share.noteFile') : t('share.fridgeFile')}</div>
+                  </div>
+                  <ul className="window-body sc-st">
+                    {dateAt && date && (
+                      <li>
+                        <time dateTime={dateAt}>{date} UTC</time>
+                      </li>
+                    )}
+                    {view && !note && (
+                      <li>
+                        <b>{t('share.cardNotes', { count: view.notes.length })}</b>
+                      </li>
+                    )}
+                    {!note && visits.data && <li>{t('visitors.counter', { value: visits.data.count })}</li>}
+                    {age && <li>{t(`age.${age.unit}`, { n: age.n })}</li>}
+                  </ul>
+                </div>
+              </Cutout>
+            )}
+            <Cutout className="sc-phrase" tapes={0}>
+              <p className="share-card__phrase">
+                <span>{t('visitors.bench')}</span>
+                <BenchIcon className="share-card__bench" />
+              </p>
+            </Cutout>
           </div>
           {(only || showLink) && (
             <div className="sc-foot">
@@ -271,7 +308,7 @@ function ShareScene({ view, note, palette, onLaidOut }: { view: NotesResponse; n
           <>
             <FridgeBackdrop />
             <div className="door" style={{ left: DOOR.x, top: DOOR.y, width: DOOR.w, height: DOOR.h }}>
-              <DoorScraps />
+              <FridgeMagnets />
               {view.notes.map((item, rank) => (
                 <NoteView key={item.id} note={item} rank={rank} now={now} palette={palette} staticNote />
               ))}

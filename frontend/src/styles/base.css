@@ -7,7 +7,7 @@
 /*
  * The default UI scale (S29, UI_SCALE in src/ui/scale.ts): the app is laid out as at 90 % browser zoom. CSS zoom does
  * not scale vw/vh, so lengths in them go through --vw / --vh (`calc(100 * var(--vw))`), which divide by the scale.
- * Media queries see the real window, so their sizes are written as `calc(1240px * 0.9)`.
+ * Media queries see the real window, so their sizes are multiplied by the app scale.
  */
 :root {
   --vw: 1vw;

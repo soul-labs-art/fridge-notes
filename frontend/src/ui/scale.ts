@@ -28,8 +28,7 @@ export const uiScale = () => Number(document.documentElement.dataset.uiScale) ||
 export const toLocal = (screenPx: number) => screenPx / uiScale()
 
 /**
- * Media queries see the real window, not the zoomed page: the desktop layout (composer beside the fridge) starts at
- * 1240 x 800 page pixels, so at this scale it starts at those sizes times the scale, as it does at 90 % browser zoom.
- * The stylesheets say the same with `calc(1240px * 0.9)`.
+ * Keep in sync with the desktop media queries. The collage scales to fit wide windows starting at 720 page pixels
+ * tall, so normal browser zoom leaves room for the desktop layout on shorter displays.
  */
-export const desktopQuery = `(min-width: ${Math.round(1240 * UI_SCALE)}px) and (min-height: ${Math.round(800 * UI_SCALE)}px)`
+export const desktopQuery = `(min-width: ${Math.round(1240 * UI_SCALE)}px) and (min-height: ${Math.round(720 * UI_SCALE)}px)`

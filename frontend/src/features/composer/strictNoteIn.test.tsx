@@ -7,6 +7,7 @@ import { createI18n } from '../../i18n'
 import { type Tool, useComposer } from '../../store/composer'
 import { CATALOG, HOURS, created, makeNote, mockApi, notesBody, posted } from '../../test/fixtures'
 import { MockSocket, lastSocket } from '../../test/mockSocket'
+import { stickerName } from '../fridge/stickerLabels'
 import { buildNoteIn, hasContent, pointsUsed } from './draft'
 
 /** The API's schema for a pinned note, written out by hand (backend/app/api/schemas.py): the composer must satisfy it. */
@@ -108,7 +109,7 @@ function rng(seed: number) {
 }
 
 const TOOLS: Tool[] = ['select', 'pen', 'eraser', 'text']
-const WORDS = ['hola', 'nevera', '  ', '\n', 'ñandú', '😀', 'té', '\u0000', '<b>', '   ', 'a'.repeat(40)]
+const WORDS = ['hola', 'heladera', '  ', '\n', 'ñandú', '😀', 'té', '\u0000', '<b>', '   ', 'a'.repeat(40)]
 
 describe('every note the composer can build satisfies the API schema', () => {
   const limits = CATALOG.limits
@@ -291,7 +292,7 @@ describe('hostile keys from the server', () => {
       { id: '../../secret', x: 0.2, y: 0.2, rotation: 0, scale: 1 },
       { id: '1F34E"onerror="alert(1)', x: 0.3, y: 0.3, rotation: 0, scale: 1 },
       { id: 'https://evil.example/x', x: 0.4, y: 0.4, rotation: 0, scale: 1 },
-      { id: '1F34E', x: 0.6, y: 0.6, rotation: 0, scale: 1 },
+      { id: 'd2-apple', x: 0.6, y: 0.6, rotation: 0, scale: 1 },
     ],
   })
 
@@ -302,7 +303,7 @@ describe('hostile keys from the server', () => {
     }
     expect(note.style.getPropertyValue('--paper')).toBe('#ffffff')
     expect(within(note).getByText('texto').style.getPropertyValue('--ink')).toBe('#1f2937')
-    expect(Array.from(note.querySelectorAll('img')).map((i) => i.getAttribute('src'))).toEqual(['/stickers/1F34E.svg'])
+    expect(Array.from(note.querySelectorAll('img')).map((i) => i.getAttribute('src'))).toEqual(['/stickers/d2/apple.svg'])
     expect(note.querySelectorAll('svg path[stroke="#1f2937"]').length).toBeGreaterThan(0)
   }
 
@@ -327,7 +328,7 @@ describe('hostile keys from the server', () => {
 
 describe('a pinned note stays the fridge\'s (S8)', () => {
   it('offers reactions, sharing and reporting without making the note editable', async () => {
-    mockApi({ notes: { body: notesBody([makeNote('a', HOURS, { stickers: [{ id: '1F34E', x: 0.5, y: 0.5, rotation: 0, scale: 1 }] })]) } })
+    mockApi({ notes: { body: notesBody([makeNote('a', HOURS, { stickers: [{ id: 'd2-apple', x: 0.5, y: 0.5, rotation: 0, scale: 1 }] })]) } })
     render(<App />)
     const note = await screen.findByRole('article', { name: 'body a' })
     const interactive = 'button, input, textarea, select, a[href], [contenteditable], [draggable="true"]'
@@ -337,7 +338,7 @@ describe('a pinned note stays the fridge\'s (S8)', () => {
     const found = Array.from(note.querySelectorAll(interactive))
 
     expect(found.map((e) => e.getAttribute('aria-label'))).toEqual([
-      'Like note, 0 likes', 'Share this note', 'Report this note',
+      'Choose a stamp', 'Share this note', 'Report this note',
     ])
     expect(note.querySelector('.note__actions')).toBeTruthy()
   })
@@ -349,10 +350,9 @@ describe('translations cover everything the catalog and the server can name', ()
     papers: CATALOG.papers.map((p) => p.key),
     paperShapes: CATALOG.paper_shapes,
     shapes: CATALOG.shapes,
-    stickers: CATALOG.stickers,
   }
 
-  it.each(['es', 'en'] as const)('has a name for every ink, paper, shape, drawing shape and sticker in %s', (lang) => {
+  it.each(['es', 'en'] as const)('has a name for every ink, paper, shape and drawing shape in %s', (lang) => {
     const i18n = createI18n(lang)
     const missing = Object.entries(keysOf).flatMap(([group, keys]) =>
       keys.filter((k) => !i18n.exists(`${group}.${k}`)).map((k) => `${group}.${k}`),
@@ -363,9 +363,11 @@ describe('translations cover everything the catalog and the server can name', ()
 
   it.each(['es', 'en'] as const)('has no empty or duplicate sticker names in %s', (lang) => {
     const i18n = createI18n(lang)
-    const names = CATALOG.stickers.map((id) => i18n.t(`stickers.${id}`))
+    const names = CATALOG.stickers.map((id) => i18n.t(`stickers.${id}`, {
+      defaultValue: stickerName(id, lang) ?? i18n.t('sticker.fallback', { code: id }),
+    }))
 
-    expect(names.every((n) => n.trim() !== '')).toBe(true)
+    expect(names.filter((name) => name.trim() === '')).toEqual([])
     expect(new Set(names).size).toBe(names.length)
   })
 

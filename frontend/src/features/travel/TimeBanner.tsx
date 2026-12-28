@@ -2,8 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { bannerSpot } from '../fridge/view'
 import { useFridgeView } from '../../store/fridgeView'
-import { useTimeTravel } from '../../store/timeTravel'
-import { dateKey } from './dates'
+import { dateOfAt, useTimeTravel } from '../../store/timeTravel'
 import { longDate, viewLabel } from './format'
 
 /**
@@ -40,9 +39,10 @@ export function TimeBanner() {
 export function TravelAnnouncement() {
   const { t, i18n } = useTranslation()
   const at = useTimeTravel((s) => s.at)
+  const date = dateOfAt(at)
   return (
     <div role="status" className="vh">
-      {at ? t('travel.announce', { date: longDate(t, i18n.language, dateKey(Date.parse(at))) }) : ''}
+      {date ? t('travel.announce', { date: longDate(t, i18n.language, date) }) : ''}
     </div>
   )
 }

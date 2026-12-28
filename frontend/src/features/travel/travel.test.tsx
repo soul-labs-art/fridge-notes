@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../../App'
 import { DAYS, HOURS, makeNote, mockApi, notesBody } from '../../test/fixtures'
@@ -10,10 +10,21 @@ type Options = Parameters<typeof mockApi>[0]
 
 const PAST_DAY = '2026-12-12T23:59:59.999999Z'
 
+beforeEach(() => vi.stubEnv('TZ', 'UTC'))
+afterEach(() => vi.unstubAllEnvs())
+
+function browserTime(zone: string, now: string) {
+  vi.stubEnv('TZ', zone)
+  vi.setSystemTime(new Date(now))
+}
+
 /** The live fridge holds "now"; the fridge as of the 12th holds "then". */
 async function boot(options: Options = {}) {
+  const now = Date.now()
   const fetchMock = mockApi({
-    notes: { body: notesBody([makeNote('now', HOURS)]) },
+    notes: { body: notesBody([makeNote('now', HOURS, {
+      created_at: new Date(now - HOURS).toISOString(), expires_at: new Date(now - HOURS + 7 * DAYS).toISOString(),
+    })]) },
     notesAt: (at) => ({ body: { at, notes: [makeNote('then', 2 * DAYS, { x: 0.3 })] } }),
     visitors: (at) => ({ body: { date: at?.slice(0, 10) ?? '2026-12-22', count: at ? 5 : 7 } }),
     ...options,
@@ -23,20 +34,20 @@ async function boot(options: Options = {}) {
   return fetchMock
 }
 
-/** The `at` of every notes read, in order. */
-const reads = (fetchMock: ReturnType<typeof mockApi>) =>
+const requests = (fetchMock: ReturnType<typeof mockApi>, endpoint: string) =>
   fetchMock.mock.calls
-    .map(([url]) => new URL(String(url), 'http://localhost'))
-    .filter((u) => u.pathname === '/api/fridges/global/notes')
-    .map((u) => u.searchParams.get('at'))
-const calendarReads = (fetchMock: ReturnType<typeof mockApi>) =>
-  fetchMock.mock.calls
-    .map(([url]) => new URL(String(url), 'http://localhost'))
-    .filter((u) => u.pathname === '/api/fridges/global/calendar')
-    .map((u) => u.searchParams.get('month'))
+    .map(([url, init]) => ({ url: new URL(String(url), 'http://localhost'), init }))
+    .filter(({ url }) => url.pathname === `/api/fridges/global/${endpoint}`)
 
-const openClock = () => fireEvent.click(screen.getByRole('button', { name: /Date and time/ }))
-const dialog = () => screen.getByRole('dialog', { name: 'Date/Time Properties' })
+/** The `at` of every notes read, in order. */
+const reads = (fetchMock: ReturnType<typeof mockApi>) => requests(fetchMock, 'notes').map(({ url }) => url.searchParams.get('at'))
+const calendarReads = (fetchMock: ReturnType<typeof mockApi>) =>
+  requests(fetchMock, 'calendar').map(({ url }) => url.searchParams.get('month'))
+const queries = (fetchMock: ReturnType<typeof mockApi>, endpoint: string) =>
+  requests(fetchMock, endpoint).map(({ url }) => Object.fromEntries(url.searchParams))
+
+const openClock = () => fireEvent.click(screen.getByRole('button', { name: /Memories · travel to another day/ }))
+const dialog = () => screen.getByRole('dialog', { name: 'Memories · Date/Time Properties' })
 const day = (name: string) => within(dialog()).getByRole('gridcell', { name })
 const onScreen = () => screen.queryAllByRole('article').map((n) => n.getAttribute('aria-label'))
 const tab = () => screen.getByRole('button', { name: 'New note' }) as HTMLButtonElement
@@ -65,7 +76,7 @@ describe('the clock opens the date and time window', () => {
     expect(calendarReads(fetchMock)).toEqual(['2026-12'])
     expect((within(dialog()).getByRole('combobox', { name: 'Month' }) as HTMLSelectElement).value).toBe('12')
     expect((within(dialog()).getByRole('textbox', { name: 'Year' }) as HTMLInputElement).value).toBe('2026')
-    expect(screen.getByRole('button', { name: /Date and time/ }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('button', { name: /Memories · travel to another day/ }).getAttribute('aria-expanded')).toBe('true')
   })
 
   it('draws an analog clock and a digital one', async () => {
@@ -101,7 +112,7 @@ describe('the clock opens the date and time window', () => {
     openClock()
     fireEvent.keyDown(dialog(), { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('button', { name: /Date and time/ })).toBe(document.activeElement)
+    expect(screen.getByRole('button', { name: /Memories · travel to another day/ })).toBe(document.activeElement)
     openClock()
     openClock()
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -111,16 +122,153 @@ describe('the clock opens the date and time window', () => {
     await boot()
     fireEvent.click(screen.getByRole('button', { name: 'Español' }))
 
-    fireEvent.click(screen.getByRole('button', { name: /Fecha y hora/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Recuerdos · viajar a otro día/ }))
 
-    const win = screen.getByRole('dialog', { name: 'Propiedades de Fecha y hora' })
+    const win = screen.getByRole('dialog', { name: 'Recuerdos · Propiedades de Fecha y hora' })
     expect(await within(win).findByRole('gridcell', { name: '12 de diciembre, 3 notas' })).toBeTruthy()
     expect(within(win).getByRole('button', { name: 'Volver a hoy' })).toBeTruthy()
   })
 })
 
+describe('the browser’s local calendar', () => {
+  it('opens on December 31 behind UTC, without shifting date-only weekdays or months', async () => {
+    const zone = 'America/Los_Angeles'
+    browserTime(zone, '2027-01-01T00:30:00Z')
+    const fetchMock = await boot({ calendar: () => ({ body: { days: [{ date: '2026-12-31', note_count: 4, visitors: 6 }] } }) })
+
+    openClock()
+    const today = await within(dialog()).findByRole('gridcell', { name: '31 December, 4 notes' })
+    expect(today.getAttribute('aria-current')).toBe('date')
+    expect(within(dialog()).getByRole('option', { name: 'December' })).toHaveProperty('selected', true)
+    expect(within(dialog()).getAllByRole('columnheader').slice(1).map((header) => header.getAttribute('aria-label')))
+      .toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+    expect(within(dialog()).getByRole('button', { name: 'Next month' })).toHaveProperty('disabled', true)
+    expect(queries(fetchMock, 'calendar')).toEqual([{ month: '2026-12', tz: zone }])
+    expect(queries(fetchMock, 'visitors')).toEqual([{ tz: zone }])
+
+    fireEvent.click(today)
+    expect(reads(fetchMock)).toEqual([null])
+    expect(atInUrl()).toBeNull()
+    expect(tab().disabled).toBe(false)
+  })
+
+  it('opens January 1 ahead of UTC and keeps a cross-year ISO week live until it ends', async () => {
+    const zone = 'Pacific/Kiritimati'
+    browserTime(zone, '2026-12-31T10:30:00Z')
+    const fetchMock = await boot({ calendar: () => ({ body: { days: [] } }) })
+
+    openClock()
+    expect(day('1 January').getAttribute('aria-current')).toBe('date')
+    expect(day('2 January').getAttribute('aria-disabled')).toBe('true')
+    expect(queries(fetchMock, 'calendar')).toEqual([{ month: '2027-01', tz: zone }])
+    fireEvent.click(day('2 January'))
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Week 53, ending January 3' }))
+    expect(reads(fetchMock)).toEqual([null])
+    expect(atInUrl()).toBeNull()
+    expect(tab().disabled).toBe(false)
+
+    openClock()
+    fireEvent.keyDown(day('1 January'), { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(day('31 December'))
+    fireEvent.keyDown(day('31 December'), { key: 'Enter' })
+
+    const at = '2026-12-31T09:59:59.999999Z'
+    expect(await screen.findByText('Viewing December 31, 2026')).toBeTruthy()
+    expect(queries(fetchMock, 'calendar')).toEqual([{ month: '2027-01', tz: zone }, { month: '2026-12', tz: zone }])
+    expect(reads(fetchMock)).toEqual([null, at])
+    expect(atInUrl()).toBe(at)
+    expect(tab().disabled).toBe(true)
+  })
+
+  it('selects the last instant of a 23-hour spring Sunday for both day and week travel', async () => {
+    const zone = 'America/Los_Angeles'
+    browserTime(zone, '2026-03-09T07:30:00Z')
+    const fetchMock = await boot({ calendar: () => ({ body: { days: [] } }) })
+
+    openClock()
+    fireEvent.click(day('7 March'))
+    expect(await screen.findByText('Viewing March 7')).toBeTruthy()
+    openClock()
+    fireEvent.click(day('8 March'))
+    expect(await screen.findByText('Viewing March 8')).toBeTruthy()
+    openClock()
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Week 10, ending March 8' }))
+
+    const saturday = '2026-03-08T07:59:59.999999Z'
+    const sunday = '2026-03-09T06:59:59.999999Z'
+    expect(await screen.findByText('Viewing the week ending March 8')).toBeTruthy()
+    expect(reads(fetchMock)).toEqual([null, saturday, sunday])
+    expect(queries(fetchMock, 'visitors')).toEqual([{ tz: zone }, { at: saturday, tz: zone }, { at: sunday, tz: zone }])
+    expect(await screen.findByRole('img', { name: 'Visits through March 8: 5' })).toBeTruthy()
+    expect(atInUrl()).toBe(sunday)
+    expect(fetchMock.mock.calls.every(([, init]) => !init?.method && init?.body === undefined)).toBe(true)
+  })
+
+  it('shows an offset-bearing share at local date and time but reads the same precise instant', async () => {
+    const zone = 'America/Los_Angeles'
+    browserTime(zone, '2027-01-01T02:00:00Z')
+    const shared = '2027-01-01T05:30:12.123456+05:00'
+    const at = '2027-01-01T00:30:12.123456Z'
+    history.replaceState(null, '', `/?at=${encodeURIComponent(shared)}`)
+    const fetchMock = mockApi({
+      notesAt: (instant) => ({ body: { at: instant, notes: [] } }),
+      visitors: (instant) => ({ body: { date: '2026-12-31', count: instant === at ? 5 : 99 } }),
+    })
+    render(<App />)
+
+    expect(await screen.findByText('Viewing December 31 at 16:30')).toBeTruthy()
+    expect(screen.getByText('Showing the fridge as it was on December 31. It is read-only.').getAttribute('role')).toBe('status')
+    expect(await screen.findByRole('img', { name: 'Visits through December 31: 5' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Español' }))
+    expect(await screen.findByText('Viendo el 31 de diciembre a las 16:30')).toBeTruthy()
+    expect(reads(fetchMock)).toEqual([at])
+    expect(queries(fetchMock, 'visitors')).toEqual([{ at, tz: zone }])
+    expect(atInUrl()).toBe(shared)
+    expect(screen.getByRole('button', { name: 'Nota nueva' })).toHaveProperty('disabled', true)
+  })
+
+  it('does not re-use another zone’s cached calendar or visitor reads', async () => {
+    const now = '2026-12-22T12:00:00Z'
+    browserTime('America/Los_Angeles', now)
+    const fetchMock = await boot()
+    openClock()
+    await within(dialog()).findByRole('gridcell', { name: '12 December, 3 notes' })
+    openClock()
+
+    browserTime('Pacific/Kiritimati', now)
+    fireEvent.click(screen.getByRole('button', { name: 'Español' }))
+    fireEvent.click(screen.getByRole('button', { name: /Recuerdos · viajar a otro día/ }))
+    await screen.findByRole('gridcell', { name: '12 de diciembre, 3 notas' })
+
+    expect(queries(fetchMock, 'calendar')).toEqual([
+      { month: '2026-12', tz: 'America/Los_Angeles' }, { month: '2026-12', tz: 'Pacific/Kiritimati' },
+    ])
+    expect(queries(fetchMock, 'visitors')).toEqual([{ tz: 'America/Los_Angeles' }, { tz: 'Pacific/Kiritimati' }])
+  })
+
+  it('falls back to UTC when the browser cannot report a zone', async () => {
+    browserTime('America/Los_Angeles', '2027-01-01T00:30:00Z')
+    const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...resolvedOptions.call(this), timeZone: '' }
+    })
+    const fetchMock = await boot({ calendar: () => ({ body: { days: [] } }) })
+
+    openClock()
+    expect(day('1 January').getAttribute('aria-current')).toBe('date')
+    fireEvent.keyDown(day('1 January'), { key: 'ArrowLeft' })
+    fireEvent.keyDown(day('31 December'), { key: 'Enter' })
+
+    const at = '2026-12-31T23:59:59.999999Z'
+    expect(await screen.findByText('Viewing December 31, 2026')).toBeTruthy()
+    expect(reads(fetchMock)).toEqual([null, at])
+    expect(queries(fetchMock, 'calendar')).toEqual([{ month: '2027-01' }, { month: '2026-12' }])
+    expect(queries(fetchMock, 'visitors')).toEqual([{}, { at }])
+  })
+})
+
 describe('one click travels', () => {
-  it('goes to the end of that UTC day at once, with a banner and a way back', async () => {
+  it('goes to the end of that day at once, with a banner and a way back', async () => {
     const fetchMock = await boot()
     openClock()
 
@@ -137,7 +285,7 @@ describe('one click travels', () => {
   it('says so in Spanish', async () => {
     await boot()
     fireEvent.click(screen.getByRole('button', { name: 'Español' }))
-    fireEvent.click(screen.getByRole('button', { name: /Fecha y hora/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Recuerdos · viajar a otro día/ }))
 
     fireEvent.click(await screen.findByRole('gridcell', { name: '12 de diciembre, 3 notas' }))
 
@@ -145,7 +293,7 @@ describe('one click travels', () => {
     expect(backToday('Volver a hoy', 'Recuerdo de solo lectura')).toBeTruthy()
   })
 
-  it('allows sharing in the past while notes and likes stay read-only', async () => {
+  it('allows sharing in the past while notes and stamps stay read-only', async () => {
     await boot()
     await travelTo12th()
 
@@ -239,12 +387,30 @@ describe('one click travels', () => {
     await boot()
     await travelTo12th()
 
-    expect(screen.queryByRole('dialog', { name: 'Date/Time Properties' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Memories · Date/Time Properties' })).toBeNull()
     openClock()
     expect(within(dialog()).getByRole('status').textContent).toBe('Pick another day, or go back to today.')
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Back to today' }))
 
     expect(screen.queryByText('Viewing December 12')).toBeNull()
+  })
+
+  it('dismisses on an outside press and leaves the clock and calendar controls operable', async () => {
+    await boot()
+    openClock()
+    const month = within(dialog()).getByRole('combobox', { name: 'Month' })
+    fireEvent.pointerDown(month, { pointerType: 'touch' })
+    expect(dialog()).toBeTruthy()
+
+    const clock = screen.getByRole('button', { name: /travel to another day/ })
+    fireEvent.pointerDown(clock)
+    expect(dialog()).toBeTruthy()
+    fireEvent.click(clock)
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    openClock()
+    fireEvent.pointerDown(screen.getByRole('heading', { name: 'fridge-notes' }), { pointerType: 'touch' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('shows what the server says when a day cannot be read', async () => {
@@ -309,7 +475,7 @@ describe('the address keeps the past view (?at=)', () => {
     mockApi({ notesAt: (at) => ({ body: { at, notes: [] } }) })
     render(<App />)
 
-    expect(await screen.findByText('Viewing December 5, 14:30 UTC')).toBeTruthy()
+    expect(await screen.findByText('Viewing December 5 at 14:30')).toBeTruthy()
   })
 
   it.each([

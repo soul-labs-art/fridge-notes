@@ -6,7 +6,7 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.domain.entities import ScrubCounts
-from app.infrastructure.models import FridgeVisitRow, NoteLikeRow, NoteReportRow, NoteRow
+from app.infrastructure.models import FridgeVisitRow, NoteReportRow, NoteRow, NoteStampRow
 
 # Every worker runs the scrub; the one holding this PostgreSQL advisory lock is the only one at it.
 RETENTION_LOCK_KEY = 0x6672_6964_6765_0001
@@ -43,16 +43,16 @@ class PgRetentionStore:
                     delete(FridgeVisitRow).where(FridgeVisitRow.day < cutoff.astimezone(UTC).date())
                 ),
             )
-            likes = cast(
+            stamps = cast(
                 CursorResult[Any],
                 await session.execute(
-                    update(NoteLikeRow)
+                    update(NoteStampRow)
                     .where(
-                        NoteLikeRow.liker_hash.is_not(None),
-                        func.coalesce(NoteLikeRow.removed_at, NoteLikeRow.created_at) < cutoff,
+                        NoteStampRow.stamper_hash.is_not(None),
+                        func.coalesce(NoteStampRow.removed_at, NoteStampRow.created_at) < cutoff,
                     )
-                    .values(liker_hash=None)
+                    .values(stamper_hash=None)
                 ),
             )
             await session.commit()
-        return ScrubCounts(authors.rowcount, reports.rowcount, visits.rowcount, likes.rowcount)
+        return ScrubCounts(authors.rowcount, reports.rowcount, visits.rowcount, stamps.rowcount)

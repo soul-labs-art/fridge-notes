@@ -2,6 +2,7 @@ export type ErrorCode =
   | 'invalid_note'
   | 'fridge_not_found'
   | 'note_not_found'
+  | 'not_your_note'
   | 'rate_limited'
   | 'text_rejected'
   | 'past_view_read_only'
@@ -23,7 +24,7 @@ export interface DrawingShape {
 }
 
 export interface Sticker {
-  /** Catalog ID, including legacy OpenMoji hexcodes. */
+  /** Catalog ID on new notes; older notes can still return saved IDs no longer in the catalog. */
   id: string
   x: number
   y: number
@@ -43,8 +44,21 @@ export interface NoteText {
   width?: number
 }
 
+/** An ink mark at a normalised point on a note's paper. */
+export interface Stamp {
+  stamp: string
+  x: number
+  y: number
+}
+
+/** The public marks (oldest first) and the active visitor's own mark, if any. */
+export interface NoteStamps {
+  stamps: Stamp[]
+  my_stamp: Stamp | null
+}
+
 /** Door and in-note positions are normalised 0-1; rotation is in degrees. */
-export interface Note {
+export interface Note extends NoteStamps {
   id: string
   z: number
   paper: string
@@ -58,8 +72,11 @@ export interface Note {
   stickers: Sticker[]
   created_at: string
   expires_at: string
-  like_count: number
-  liked: boolean
+}
+
+/** The answer to a pin: the note, plus the key that withdraws it. The server says the key once and keeps only its hash. */
+export interface PinnedNote extends Note {
+  withdraw_key?: string
 }
 
 /** What the composer posts (L39). Paper and ink are catalog keys; the server rejects unknown keys and extra fields. */
@@ -118,6 +135,7 @@ export interface Catalog {
   /** Sticker IDs offered in the composer. */
   stickers: string[]
   sticker_groups?: { key: string; stickers: string[] }[]
+  stamps: string[]
   limits: {
     text_max: number
     strokes_max: number

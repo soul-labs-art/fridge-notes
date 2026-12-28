@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 
-import { dateKey, dateMs } from './dates'
+import { browserTimeZone, dateMs, endOfDay, localDateKey, todayKey } from './dates'
 
 /** Creating a formatter is slow, and the calendar names a month in every one of its days: keep one per language. */
 const monthFormats = new Map<string, Intl.DateTimeFormat>()
@@ -10,7 +10,7 @@ function monthFormat(lang: string) {
   return format
 }
 
-/** Month name of a UTC date in the UI language ("December" / "diciembre"). */
+/** Month name of a calendar date in the UI language ("December" / "diciembre"). */
 export const monthName = (lang: string, date: string) => monthFormat(lang).format(dateMs(date))
 
 const parts = (lang: string, date: string) => ({ day: Number(date.slice(8, 10)), month: monthName(lang, date) })
@@ -28,11 +28,21 @@ export const dayLabel = (t: TFunction, lang: string, date: string) => t('travel.
 
 export const noteCount = (t: TFunction, count: number) => (count === 0 ? t('travel.noNotes') : t('travel.notes', { count }))
 
-const todayYear = () => dateKey(Date.now()).slice(0, 4)
+const todayYear = () => todayKey().slice(0, 4)
 
 /** What the banner says about the view: a day, the end of a week, or an exact instant (a shared link may have one). */
 export function viewLabel(t: TFunction, lang: string, at: string, kind: 'day' | 'week'): string {
-  const date = longDate(t, lang, dateKey(Date.parse(at)))
+  const ms = Date.parse(at)
+  const day = localDateKey(ms)
+  const date = longDate(t, lang, day)
   if (kind === 'week') return t('travel.viewingWeek', { date })
-  return /T23:59:59\.999(?:999)?Z$/.test(at) ? t('travel.viewing', { date }) : t('travel.viewingAt', { date, time: at.slice(11, 16) })
+  const end = endOfDay(day)
+  // Also keep the day label for older links that used millisecond rather than microsecond precision.
+  if (at === end || at === `${end.slice(0, -4)}Z`) return t('travel.viewing', { date })
+  const local = new Intl.DateTimeFormat(lang, {
+    timeZone: browserTimeZone() ?? 'UTC',
+    month: 'long', day: 'numeric', year: day.slice(0, 4) === todayYear() ? undefined : 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(ms)
+  return t('travel.viewing', { date: local })
 }

@@ -17,6 +17,8 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "NOTE_INTERVAL_SECONDS",
         "NOTES_PER_HOUR",
         "REPORTS_PER_HOUR",
+        "STAMPS_PER_HOUR",
+        "LIKES_PER_HOUR",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -77,6 +79,22 @@ def test_abuse_guard_defaults_and_env_overrides(monkeypatch: pytest.MonkeyPatch)
     assert overridden.reports_per_hour == 7
 
 
+def test_stamp_limit_defaults_and_still_reads_the_old_likes_setting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def settings(**values: int) -> Settings:
+        return Settings(database_url=DB_URL, ip_hash_secret=SECRET, _env_file=None, **values)
+
+    assert settings().stamps_per_hour == 60
+
+    monkeypatch.setenv("LIKES_PER_HOUR", "7")  # what deployments set before stamps existed
+    assert settings().stamps_per_hour == 7
+    assert settings(likes_per_hour=3).stamps_per_hour == 3
+    monkeypatch.setenv("STAMPS_PER_HOUR", "5")
+    assert settings().stamps_per_hour == 5  # the new name wins over the old one
+    assert settings(stamps_per_hour=4).stamps_per_hour == 4
+
+
 def test_retention_defaults_and_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = Settings(database_url=DB_URL, ip_hash_secret=SECRET, _env_file=None)
 
@@ -100,7 +118,14 @@ def test_rejects_non_positive_retention_settings(name: str, value: int) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["trusted_proxy_hops", "note_interval_seconds", "notes_per_hour", "reports_per_hour"]
+    "name",
+    [
+        "trusted_proxy_hops",
+        "note_interval_seconds",
+        "notes_per_hour",
+        "reports_per_hour",
+        "stamps_per_hour",
+    ],
 )
 def test_rejects_negative_hops_and_non_positive_limits(name: str) -> None:
     with pytest.raises(ValidationError) as exc_info:

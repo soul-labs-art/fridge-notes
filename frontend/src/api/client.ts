@@ -1,4 +1,5 @@
-import type { Calendar, Catalog, Fridge, Note, NoteIn, NotesResponse, Visitors } from './types'
+import { takeEarly } from './earlyFetch'
+import type { Calendar, Catalog, Fridge, NoteIn, NoteStamps, NotesResponse, PinnedNote, Stamp, Visitors } from './types'
 
 /** A server error envelope or a failure detected by the client. */
 export class ApiError extends Error {
@@ -44,22 +45,33 @@ async function errorFrom(response: Response): Promise<ApiError> {
   return new ApiError(code, response.status, undefined, retryAfterHeader(response))
 }
 
-async function request<T>(path: string, method?: 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<T> {
-  const signal = AbortSignal.timeout(15_000)
+/** `headers` adds to the usual ones; `empty` is for an answer that is a bare 204. */
+interface Extra {
+  headers?: Record<string, string>
+  empty?: boolean
+}
+
+async function request<T>(path: string, method?: 'POST' | 'PUT' | 'DELETE', body?: unknown, extra: Extra = {}): Promise<T> {
+  // index.html starts the first reads of the page itself: a plain read of the same address takes that one instead.
+  const early = method === undefined && !extra.headers ? takeEarly(path) : undefined
+  const signal = early?.signal ?? AbortSignal.timeout(15_000)
   let response: Response
   try {
-    response = await fetch(path, {
+    response = await (early?.response ?? fetch(path, {
       method,
       signal,
-      headers: body === undefined
-        ? { Accept: 'application/json' }
-        : { Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...extra.headers,
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
-    })
+    }))
   } catch {
     throw new ApiError(signal.aborted ? 'timeout' : 'network', 0)
   }
   if (!response.ok) throw await errorFrom(response)
+  if (extra.empty && response.status === 204) return undefined as T
   let data: unknown
   try {
     data = await response.json()
@@ -71,7 +83,8 @@ async function request<T>(path: string, method?: 'POST' | 'PUT' | 'DELETE', body
 }
 
 const get = <T>(path: string) => request<T>(path)
-const write = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown) => request<T>(path, method, body)
+const write = <T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, extra?: Extra) =>
+  request<T>(path, method, body, extra)
 
 export const getFridge = (slug: string) => get<Fridge>(`/api/fridges/${encodeURIComponent(slug)}`)
 
@@ -79,13 +92,20 @@ export const getFridge = (slug: string) => get<Fridge>(`/api/fridges/${encodeURI
 export const getNotes = (slug: string, at?: string) =>
   get<NotesResponse>(`/api/fridges/${encodeURIComponent(slug)}/notes${at ? `?at=${encodeURIComponent(at)}` : ''}`)
 
-/** The days of a month (YYYY-MM) up to today, with their note and visitor counts. */
-export const getCalendar = (slug: string, month: string) =>
-  get<Calendar>(`/api/fridges/${encodeURIComponent(slug)}/calendar?month=${encodeURIComponent(month)}`)
+/** The days of a month (YYYY-MM) up to today, in the given IANA zone (UTC if omitted). */
+export const getCalendar = (slug: string, month: string, tz?: string) => {
+  const query = new URLSearchParams({ month })
+  if (tz) query.set('tz', tz)
+  return get<Calendar>(`/api/fridges/${encodeURIComponent(slug)}/calendar?${query}`)
+}
 
-/** The lifetime visit count, optionally through an exact UTC instant. */
-export const getVisitors = (slug: string, at?: string) =>
-  get<Visitors>(`/api/fridges/${encodeURIComponent(slug)}/visitors${at ? `?at=${encodeURIComponent(at)}` : ''}`)
+/** The lifetime visit count, optionally through an exact instant. The response date uses `tz` or UTC. */
+export const getVisitors = (slug: string, at?: string, tz?: string) => {
+  const query = new URLSearchParams()
+  if (at) query.set('at', at)
+  if (tz) query.set('tz', tz)
+  return get<Visitors>(`/api/fridges/${encodeURIComponent(slug)}/visitors${query.size ? `?${query}` : ''}`)
+}
 
 export const getCatalog = () => get<Catalog>('/api/catalog')
 
@@ -94,15 +114,25 @@ export const getShareInstant = () => get<{ at: string }>('/api/fridges/global/sh
 export const getShareView = (slug: string, query: URLSearchParams) =>
   get<NotesResponse>(`/api/fridges/${encodeURIComponent(slug)}/share/view?${query}`)
 
+/** The answer to a pin carries `withdraw_key` once: the caller keeps it apart from the note and never sends it again but to `deleteNote`. */
 export const postNote = (slug: string, note: NoteIn) =>
-  write<Note>('POST', `/api/fridges/${encodeURIComponent(slug)}/notes`, note)
+  write<PinnedNote>('POST', `/api/fridges/${encodeURIComponent(slug)}/notes`, note)
+
+/** Withdraws a note this browser pinned. The key proves it and travels only in this header, never in the address or a body. */
+export const deleteNote = (slug: string, noteId: string, withdrawKey: string) =>
+  write<void>('DELETE', `/api/fridges/${encodeURIComponent(slug)}/notes/${encodeURIComponent(noteId)}`, undefined, {
+    headers: { 'X-Withdraw-Key': withdrawKey },
+    empty: true,
+  })
 
 /** `hidden` is true when this report brought the note to the threshold and took it off the fridge. */
 export const postReport = (slug: string, noteId: string) =>
   write<{ hidden: boolean }>('POST', `/api/fridges/${encodeURIComponent(slug)}/notes/${encodeURIComponent(noteId)}/reports`)
 
-export const setNoteLike = (slug: string, noteId: string, liked: boolean) =>
-  write<Pick<Note, 'like_count' | 'liked'>>(
-    liked ? 'PUT' : 'DELETE',
-    `/api/fridges/${encodeURIComponent(slug)}/notes/${encodeURIComponent(noteId)}/like`,
+/** Places or replaces the visitor's stamp, or removes it when passed null. */
+export const setNoteStamp = (slug: string, noteId: string, stamp: Stamp | null) =>
+  write<NoteStamps>(
+    stamp ? 'PUT' : 'DELETE',
+    `/api/fridges/${encodeURIComponent(slug)}/notes/${encodeURIComponent(noteId)}/stamp`,
+    stamp ?? undefined,
   )

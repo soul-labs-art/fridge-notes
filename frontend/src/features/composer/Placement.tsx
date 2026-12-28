@@ -81,8 +81,8 @@ function PlacedNote({ rank, now, palette }: Props) {
     z: 0,
     created_at: new Date(now).toISOString(),
     expires_at: new Date(now + WEEK).toISOString(),
-    like_count: 0,
-    liked: false,
+    stamps: [],
+    my_stamp: null,
   }
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {

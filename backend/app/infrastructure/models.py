@@ -7,6 +7,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Identity,
     Index,
@@ -72,6 +73,7 @@ class NoteRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     fell_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    withdraw_key_hash: Mapped[bytes | None]
     z: Mapped[int] = mapped_column(BigInteger, Identity(always=True), unique=True)
 
 
@@ -116,34 +118,39 @@ class FridgeVisitTimeRow(Base):
     count: Mapped[int]
 
 
-class NoteLikeRow(Base):
-    __tablename__ = "note_likes"
+class NoteStampRow(Base):
+    """A stamp one visitor put on a note; moving or removing it closes the row, the past stays."""
+
+    __tablename__ = "note_stamps"
     __table_args__ = (
         Index(
-            "uq_note_likes_active",
+            "uq_note_stamps_active",
             "note_id",
-            "liker_hash",
+            "stamper_hash",
             unique=True,
-            postgresql_where=text("liker_hash IS NOT NULL AND removed_at IS NULL"),
+            postgresql_where=text("stamper_hash IS NOT NULL AND removed_at IS NULL"),
         ),
-        Index("ix_note_likes_note_created", "note_id", "created_at"),
+        Index("ix_note_stamps_note_created", "note_id", "created_at"),
         Index(
-            "ix_note_likes_hash_created",
-            "liker_hash",
+            "ix_note_stamps_hash_created",
+            "stamper_hash",
             "created_at",
-            postgresql_where=text("liker_hash IS NOT NULL"),
+            postgresql_where=text("stamper_hash IS NOT NULL"),
         ),
         Index(
-            "ix_note_likes_hash_removed",
-            "liker_hash",
+            "ix_note_stamps_hash_removed",
+            "stamper_hash",
             "removed_at",
-            postgresql_where=text("liker_hash IS NOT NULL AND removed_at IS NOT NULL"),
+            postgresql_where=text("stamper_hash IS NOT NULL AND removed_at IS NOT NULL"),
         ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     note_id: Mapped[UUID] = mapped_column(ForeignKey("notes.id", ondelete="CASCADE"))
-    liker_hash: Mapped[bytes | None]
+    stamper_hash: Mapped[bytes | None]
+    stamp: Mapped[str] = mapped_column(Text)
+    x: Mapped[float] = mapped_column(Float)
+    y: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

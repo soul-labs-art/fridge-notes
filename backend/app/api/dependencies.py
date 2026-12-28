@@ -10,10 +10,11 @@ from app.application.count_visit import CountVisit
 from app.application.get_calendar import GetCalendar
 from app.application.get_fridge import GetFridge
 from app.application.get_visitors import GetVisitors
-from app.application.like_note import LikeNote
 from app.application.list_notes import ListCurrentNotes, ListNotesAsOf
 from app.application.pin_note import PinNote
 from app.application.report_note import ReportNote
+from app.application.stamp_note import StampNote
+from app.application.withdraw_note import WithdrawNote
 from app.domain.errors import FridgeNotFoundError
 from app.domain.ports import (
     ClientIdentity,
@@ -59,8 +60,8 @@ def _report_rate_limiter(request: Request) -> RateLimiter:
     return cast(RateLimiter, request.app.state.report_rate_limiter)
 
 
-def _like_rate_limiter(request: Request) -> RateLimiter:
-    return cast(RateLimiter, request.app.state.like_rate_limiter)
+def _stamp_rate_limiter(request: Request) -> RateLimiter:
+    return cast(RateLimiter, request.app.state.stamp_rate_limiter)
 
 
 NoteRateLimiter = Annotated[RateLimiter, Depends(_note_rate_limiter)]
@@ -88,12 +89,16 @@ def report_note(
     return ReportNote(uow_factory, identity, rate_limiter)
 
 
-def like_note(
+def stamp_note(
     uow_factory: UowFactory,
     identity: Identity,
-    rate_limiter: Annotated[RateLimiter, Depends(_like_rate_limiter)],
-) -> LikeNote:
-    return LikeNote(uow_factory, identity, rate_limiter)
+    rate_limiter: Annotated[RateLimiter, Depends(_stamp_rate_limiter)],
+) -> StampNote:
+    return StampNote(uow_factory, identity, rate_limiter)
+
+
+def withdraw_note(uow_factory: UowFactory) -> WithdrawNote:
+    return WithdrawNote(uow_factory)
 
 
 def get_fridge(uow_factory: UowFactory) -> GetFridge:

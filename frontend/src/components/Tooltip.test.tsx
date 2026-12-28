@@ -170,8 +170,8 @@ describe('tooltips', () => {
     render(<App />)
     await waitFor(() => expect(screen.queryByText('Loading the fridge…')).toBeNull())
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
-    fireEvent.click(screen.getByRole('button', { name: /Date and time/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Date/Time Properties' })
+    fireEvent.click(screen.getByRole('button', { name: /Memories · travel to another day/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Memories · Date/Time Properties' })
     fakeTimers()
 
     const expected: [Element, string][] = [
@@ -182,8 +182,8 @@ describe('tooltips', () => {
       [screen.getByRole('button', { name: 'Español' }), 'Español'],
       [screen.getByRole('button', { name: 'English' }), 'English'],
       [screen.getByRole('button', { name: 'Share this moment' }), 'Share this moment'],
-      [screen.getByRole('button', { name: /Date and time/ }), 'Date and time'],
-      [screen.getByText('— people in the kitchen'), 'Visitors connected right now'],
+      [screen.getByRole('button', { name: /Memories · travel to another day/ }), 'Memories · travel to another day'],
+      [screen.getByText('— people in the kitchen'), 'See who’s in the kitchen'],
       [within(dialog).getByRole('button', { name: 'Close' }), 'Close'],
       [within(dialog).getByRole('button', { name: 'Previous month' }), 'Previous month'],
       [within(dialog).getByRole('button', { name: 'Next year' }), 'Next year'],
@@ -191,14 +191,14 @@ describe('tooltips', () => {
     for (const [el, text] of expected) expect(hoverText(el), text).toBe(text)
   })
 
-  it('names the like, share and report buttons on a note', async () => {
+  it('names the stamp, share and report buttons on a note', async () => {
     mockApi({ notes: { body: notesBody([makeNote('n1', HOURS)]) } })
     render(<App />)
     const note = await screen.findByRole('article')
     act(() => note.focus())
     fakeTimers()
 
-    expect(hoverText(within(note).getByRole('button', { name: /^Like note/ }))).toBe('Like note, 0 likes')
+    expect(hoverText(within(note).getByRole('button', { name: 'Choose a stamp' }))).toBe('Choose a stamp')
     expect(hoverText(within(note).getByRole('button', { name: 'Share this note' }))).toBe('Share this note')
     expect(hoverText(within(note).getByRole('button', { name: 'Report this note' }))).toBe('Report this note')
   })

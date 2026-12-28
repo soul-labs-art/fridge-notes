@@ -23,6 +23,11 @@ class NoteStatus(StrEnum):
     FALLEN = "fallen"
 
 
+# Statuses of the notes that belong to the public history: past views, the calendar and shares.
+# Any other status (a note removed by moderation, say) never appears there; list it here to show it.
+PUBLIC_STATUSES = frozenset({NoteStatus.VISIBLE, NoteStatus.FALLEN})
+
+
 class NoteText(TypedDict):
     body: str
     x: float
@@ -69,13 +74,24 @@ class ScrubCounts:
     authors_cleared: int
     reports_deleted: int
     visits_deleted: int = 0
-    likes_cleared: int = 0
+    stamps_cleared: int = 0
 
 
 @dataclass(frozen=True)
-class LikeStats:
-    count: int = 0
-    liked: bool = False
+class Stamp:
+    """A small mark placed on a note: a catalog key and where on the note, normalised 0-1."""
+
+    stamp: str
+    x: float
+    y: float
+
+
+@dataclass(frozen=True)
+class StampView:
+    """The stamps of one note as one visitor sees them: never how many there are."""
+
+    shown: tuple[Stamp, ...] = ()
+    mine: Stamp | None = None
 
 
 @dataclass(frozen=True)
@@ -124,3 +140,5 @@ class Note:
     expires_at: datetime
     fell_at: datetime | None
     z: int | None = None
+    # SHA-256 of the key that lets the author withdraw the note; none for notes older than keys.
+    withdraw_key_hash: bytes | None = field(default=None, repr=False)

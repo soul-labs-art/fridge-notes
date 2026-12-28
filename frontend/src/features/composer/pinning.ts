@@ -5,6 +5,7 @@ import { FRIDGE_SLUG, fridgeKey, notesKey } from '../../api/queries'
 import type { NotesResponse } from '../../api/types'
 import { useComposer } from '../../store/composer'
 import { useFridgeView } from '../../store/fridgeView'
+import { rememberOwnNote } from '../../store/ownNotes'
 import { PAPER_SHAPES } from '../fridge/paperShapes'
 import { noteHalfSize } from '../fridge/geometry'
 import { DOOR } from '../fridge/view'
@@ -45,7 +46,9 @@ export async function pinNote(queryClient: QueryClient) {
   if (start.phase !== 'placing' || start.submitting || start.retryIn > 0) return
   start.setSubmitting(true)
   try {
-    const note = await postNote(FRIDGE_SLUG, buildNoteIn(start, start.door))
+    // The withdrawal key is said once: it goes to this browser's storage and nowhere else, not into the cache.
+    const { withdraw_key: withdrawKey, ...note } = await postNote(FRIDGE_SLUG, buildNoteIn(start, start.door))
+    if (typeof withdrawKey === 'string') rememberOwnNote(note.id, withdrawKey, note.expires_at)
     queryClient.setQueryData<NotesResponse>(notesKey, (old) => old && { ...old, notes: [...old.notes.filter((n) => n.id !== note.id), note] })
     void queryClient.invalidateQueries({ queryKey: fridgeKey })
     useComposer.getState().done()

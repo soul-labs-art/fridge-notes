@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import { dateKey, endOfDay, parseAt, todayKey, weekEnd } from '../features/travel/dates'
+import { endOfDay, localDateKey, parseAt, todayKey, weekEnd } from '../features/travel/dates'
 
 /** What the page shows: today's live fridge (`at` null) or the fridge as it was at an instant (L22, S17). */
 interface TimeTravelState {
@@ -12,7 +12,7 @@ interface TimeTravelState {
   open: boolean
   returnedToToday: boolean
 
-  /** One click on a day: the end of that UTC day. Today is the live fridge. */
+  /** One click on a day: the end of that local day. Today is the live fridge. */
   goToDay: (date: string) => void
   /** One click on a week: the end of that week. A week that has not ended is the live fridge. */
   goToWeek: (dateInWeek: string) => void
@@ -45,5 +45,5 @@ export const useTimeTravel = create<TimeTravelState>((set) => ({
   },
 }))
 
-/** The UTC date a past view is about (null when live). */
-export const dateOfAt = (at: string | null) => (at ? dateKey(Date.parse(at)) : null)
+/** The local date a past view is about (null when live). */
+export const dateOfAt = (at: string | null) => (at ? localDateKey(Date.parse(at)) : null)

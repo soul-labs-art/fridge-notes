@@ -1,10 +1,14 @@
+import { QueryClient } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../../App'
+import { fridgeKey, notesKey } from '../../api/queries'
 import type { NoteIn } from '../../api/types'
 import { useComposer } from '../../store/composer'
-import { CATALOG, created, makeNote, mockApi, notesBody, posted } from '../../test/fixtures'
+import { OWN_NOTES_STORAGE_KEY, ownNoteKey, useOwnNotes } from '../../store/ownNotes'
+import { CATALOG, created, fridge, makeNote, mockApi, notesBody, posted } from '../../test/fixtures'
+import { pinNote } from './pinning'
 
 const CANVAS_RECT = { left: 0, top: 0, right: 360, bottom: 368, width: 360, height: 368, x: 0, y: 0, toJSON: () => ({}) }
 const NO_RECT = { ...CANVAS_RECT, right: 0, bottom: 0, width: 0, height: 0 }
@@ -140,7 +144,7 @@ describe('composer panel', () => {
     mockApi({})
     render(<App />)
 
-    expect(screen.getByRole('link', { name: 'About and credits' }).getAttribute('href')).toContain('/about')
+    expect(screen.getByRole('link', { name: 'About this fridge' }).getAttribute('href')).toContain('/about')
     expect(screen.queryByRole('link', { name: 'OpenMoji' })).toBeNull()
   })
 
@@ -179,7 +183,7 @@ describe('building the note', () => {
     choose(/Paper shape/, /Heart/)
     tool('Write')
     tap(0.3, 0.4)
-    type('Hola nevera')
+    type('Hola heladera')
     choose(/Handwriting/, /Gaegu/)
     fireEvent.click(screen.getByRole('radio', { name: 'Blue ink' }))
     tool('Draw')
@@ -187,8 +191,8 @@ describe('building the note', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Red ink' }))
     stroke([[0.75, 0.75], [0.8, 0.8]])
     pickFrom('Shapes', 'Star')
-    pickFrom('Stickers', 'Red apple')
-    const sticker = screen.getByRole('group', { name: 'Red apple' })
+    pickFrom('Stickers', 'Apple')
+    const sticker = screen.getByRole('group', { name: 'Apple' })
     for (const key of ['ArrowRight', 'ArrowDown', ']', '+']) fireEvent.keyDown(sticker, { key })
 
     fireEvent.click(pinButton())
@@ -210,7 +214,7 @@ describe('building the note', () => {
       x: body.x,
       y: body.y,
       rotation: 6,
-      texts: [{ body: 'Hola nevera', x: 0.3, y: 0.4, rotation: 0, color: 'blue', font: 'gaegu' }],
+      texts: [{ body: 'Hola heladera', x: 0.3, y: 0.4, rotation: 0, color: 'blue', font: 'gaegu' }],
       drawing: {
         strokes: [
           { points: [[0.1, 0.1], [0.5, 0.5]], color: 'blue' },
@@ -218,7 +222,7 @@ describe('building the note', () => {
         ],
         shapes: [{ shape: 'star', x: 0.5, y: 0.5, size: 0.22, rotation: 0, color: 'red' }],
       },
-      stickers: [{ id: '1F34E', x: 0.52, y: 0.52, rotation: 10, scale: 1.1 }],
+      stickers: [{ id: 'd2-apple', x: 0.52, y: 0.52, rotation: 10, scale: 1.1 }],
     } satisfies NoteIn)
     const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST')!
     expect(url).toBe('/api/fridges/global/notes')
@@ -255,8 +259,8 @@ describe('building the note', () => {
     const fetchMock = mockApi({})
     render(<App />)
     await openComposer()
-    pickFrom('Stickers', 'Red apple')
-    const sticker = screen.getByRole('group', { name: 'Red apple' })
+    pickFrom('Stickers', 'Apple')
+    const sticker = screen.getByRole('group', { name: 'Apple' })
 
     fireEvent.keyDown(sticker, { key: 'ArrowLeft' })
     fireEvent.keyDown(sticker, { key: 'ArrowUp', shiftKey: true })
@@ -265,7 +269,7 @@ describe('building the note', () => {
     fireEvent.keyDown(sticker, { key: '+' })
     const body = await pinWithEnter(fetchMock)
 
-    expect(body.stickers).toStrictEqual([{ id: '1F34E', x: 0.48, y: 0.42, rotation: -10, scale: 1.2 }])
+    expect(body.stickers).toStrictEqual([{ id: 'd2-apple', x: 0.48, y: 0.42, rotation: -10, scale: 1.2 }])
   })
 
   it('drags a sticker from the picker onto the note and then moves it on the note', async () => {
@@ -283,18 +287,18 @@ describe('building the note', () => {
     fireEvent.pointerUp(sticker, { pointerId: 2, ...at(0.7, 0.6) })
     const body = await pinWithEnter(fetchMock)
 
-    expect(body.stickers).toStrictEqual([{ id: '1F352', x: 0.7, y: 0.6, rotation: 0, scale: 1 }])
+    expect(body.stickers).toStrictEqual([{ id: 'd2-cherry', x: 0.7, y: 0.6, rotation: 0, scale: 1 }])
   })
 
   it('removes the selected sticker', async () => {
     mockApi({})
     render(<App />)
     await openComposer()
-    pickFrom('Stickers', 'Red apple')
+    pickFrom('Stickers', 'Apple')
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete selected element' }))
 
-    expect(screen.queryByRole('group', { name: 'Red apple' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Apple' })).toBeNull()
     expect(pinButton().disabled).toBe(true)
   })
 
@@ -373,8 +377,8 @@ describe('limits from the catalog', () => {
     render(<App />)
     await openComposer()
 
-    pickFrom('Stickers', 'Red apple')
-    pickFrom('Stickers', 'Lemon')
+    pickFrom('Stickers', 'Apple')
+    pickFrom('Stickers', 'Carrot')
     fireEvent.click(screen.getByRole('button', { name: 'Stickers' }))
     const third = screen.getByRole('button', { name: 'Banana' })
     fireEvent.click(third)
@@ -729,15 +733,15 @@ describe('errors keep the draft and speak es and en', () => {
   })
 })
 
-describe('stickers are OpenMoji images', () => {
-  it('renders each sticker of a note as an <img> of its local OpenMoji file, named in es and en', async () => {
+describe('supported D2 stickers', () => {
+  it('renders each sticker of a note as its local D2 image, named in es and en', async () => {
     mockApi({
       notes: {
         body: notesBody([
           makeNote('s', 3_600_000, {
             stickers: [
-              { id: '1F34E', x: 0.2, y: 0.3, rotation: 15, scale: 1.5 },
-              { id: '1F600', x: 0.7, y: 0.6, rotation: 0, scale: 1 },
+              { id: 'd2-apple', x: 0.2, y: 0.3, rotation: 15, scale: 1.5 },
+              { id: 'd2-carrot', x: 0.7, y: 0.6, rotation: 0, scale: 1 },
             ],
           }),
         ]),
@@ -747,30 +751,34 @@ describe('stickers are OpenMoji images', () => {
 
     const note = await screen.findByRole('article')
     const images = Array.from(note.querySelectorAll('img'))
-    expect(images.map((i) => i.getAttribute('src'))).toEqual(['/stickers/1F34E.svg', '/stickers/1F600.svg'])
-    expect(images.map((i) => i.getAttribute('alt'))).toEqual(['Red apple', 'grinning face'])
+    expect(images.map((i) => i.getAttribute('src'))).toEqual(['/stickers/d2/apple.svg', '/stickers/d2/carrot.svg'])
+    expect(images.map((i) => i.getAttribute('alt'))).toEqual(['Apple', 'Carrot'])
     const first = images[0].closest<HTMLElement>('[data-sticker]')!
     expect(first.style.left).toBe('20%')
     expect(first.style.top).toBe('30%')
 
     fireEvent.click(screen.getByRole('button', { name: 'Español' }))
-    expect(Array.from(note.querySelectorAll('img')).map((i) => i.getAttribute('alt'))).toEqual(['Manzana roja', 'Cara sonriente'])
+    expect(Array.from(note.querySelectorAll('img')).map((i) => i.getAttribute('alt'))).toEqual(['Manzana', 'Zanahoria'])
   })
 
-  it('lists the 40 catalog stickers in the picker and shows the chosen one on the note canvas', async () => {
+  it('lists the supported catalog sticker groups and shows the chosen artwork on the note canvas', async () => {
     mockApi({})
     render(<App />)
     await openComposer()
 
     fireEvent.click(screen.getByRole('button', { name: 'Stickers' }))
-    const tray = screen.getByRole('group', { name: 'Stickers' })
-    const trayImages = Array.from(tray.querySelectorAll('img'))
-    expect(trayImages).toHaveLength(40)
-    expect(trayImages.map((i) => i.getAttribute('src'))).toEqual(CATALOG.stickers.map((h) => `/stickers/${h}.svg`))
-    fireEvent.click(within(tray).getByRole('button', { name: 'Red apple' }))
+    const [tray, groups] = screen.getAllByRole('group', { name: 'Stickers' })
+    const tabs = within(groups).getAllByRole('button')
+    expect(tabs).toHaveLength(CATALOG.sticker_groups!.length)
+    const artwork = CATALOG.sticker_groups!.flatMap((_group, i) => {
+      fireEvent.click(tabs[i])
+      return Array.from(tray.querySelectorAll('img'), (img) => img.getAttribute('src'))
+    })
+    expect(artwork).toEqual(CATALOG.stickers.map((id) => `/stickers/d2/${id.slice(3)}.svg`))
 
-    const image = within(canvas()).getByRole('img', { name: 'Red apple' })
-    expect(image.getAttribute('src')).toBe('/stickers/1F34E.svg')
+    fireEvent.click(within(groups).getByRole('button', { name: 'Food' }))
+    fireEvent.click(within(tray).getByRole('button', { name: 'Apple' }))
+    expect(within(canvas()).getByRole('img', { name: 'Apple' }).getAttribute('src')).toBe('/stickers/d2/apple.svg')
   })
 })
 
@@ -783,5 +791,87 @@ describe('dev proxy', () => {
 
     expect(config.server.proxy['/api'].xfwd).toBe(true)
     expect(config.server.proxy['/ws'].xfwd).toBe(true)
+  })
+})
+
+describe('the key to withdraw a pinned note stays in this browser (S7)', () => {
+  const PIN_KEY = 'PIN-KEY-secret-0123456789abcdefghijklmnopq'
+  /** What the server answers to a pin: the note, plus the one-time withdrawal key. */
+  const withKey = (body: NoteIn, key: unknown) => {
+    const route = created(body)
+    return { ...route, body: { ...(route.body as object), withdraw_key: key } }
+  }
+  beforeEach(() => {
+    localStorage.clear()
+    useOwnNotes.setState({ keys: {} })
+  })
+
+  it('stores {note id: key} in localStorage when the note is pinned, sends it nowhere, and the pinned note offers the trash', async () => {
+    const logs = [vi.spyOn(console, 'log'), vi.spyOn(console, 'info'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')]
+    const fetchMock = mockApi({ post: (body) => withKey(body, PIN_KEY) })
+    render(<App />)
+    await screen.findByText(/The fridge is empty/)
+    await openComposer()
+    type('mía')
+
+    await pinWithEnter(fetchMock)
+
+    const note = await screen.findByRole('article', { name: 'mía' })
+    expect(ownNoteKey('posted-1')).toBe(PIN_KEY)
+    expect(Object.keys(JSON.parse(localStorage.getItem(OWN_NOTES_STORAGE_KEY)!) as object)).toEqual(['posted-1'])
+    expect(localStorage.getItem(OWN_NOTES_STORAGE_KEY)).toContain(PIN_KEY)
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(PIN_KEY)
+    expect(document.documentElement.outerHTML).not.toContain(PIN_KEY)
+    expect(logs.flatMap((spy) => spy.mock.calls).flat().join(' ')).not.toContain(PIN_KEY)
+    fireEvent.mouseEnter(note)
+    expect(within(note).getByRole('button', { name: 'Withdraw my note' })).toBeTruthy()
+  })
+
+  it('keeps the key out of the notes the query cache holds', async () => {
+    mockApi({ post: (body) => withKey(body, PIN_KEY) })
+    const qc = new QueryClient()
+    qc.setQueryData(notesKey, notesBody([]))
+    qc.setQueryData(fridgeKey, fridge)
+    useComposer.setState({ phase: 'placing', texts: [{ body: 'mía', x: 0.1, y: 0.1, rotation: 0, color: 'black', font: 'caveat' }] })
+
+    await pinNote(qc)
+
+    expect(ownNoteKey('posted-1')).toBe(PIN_KEY)
+    const cached = JSON.stringify(qc.getQueryCache().getAll().map((query) => [query.queryKey, query.state.data]))
+    expect(cached).toContain('posted-1')
+    expect(cached).not.toContain(PIN_KEY)
+    expect(cached).not.toContain('withdraw_key')
+  })
+
+  it.each([
+    ['has no key (a server that does not offer withdrawal)', undefined],
+    ['has an empty key', ''],
+    ['has a key that is not text', 42],
+  ])('remembers nothing when the answer %s, and the note is still pinned', async (_name, key) => {
+    const fetchMock = mockApi({ post: (body) => withKey(body, key) })
+    render(<App />)
+    await screen.findByText(/The fridge is empty/)
+    await openComposer()
+    type('sin llave')
+
+    await pinWithEnter(fetchMock)
+
+    const note = await screen.findByRole('article', { name: 'sin llave' })
+    expect(localStorage.getItem(OWN_NOTES_STORAGE_KEY)).toBeNull()
+    fireEvent.mouseEnter(note)
+    expect(within(note).queryByRole('button', { name: 'Withdraw my note' })).toBeNull()
+  })
+
+  it('remembers nothing when the pin fails', async () => {
+    const fetchMock = mockApi({ post: () => ({ status: 500, body: { error: { code: 'server_unavailable' } } }) })
+    render(<App />)
+    await screen.findByText(/The fridge is empty/)
+    await openComposer()
+    type('falla')
+
+    await pinWithEnter(fetchMock)
+    await screen.findByRole('alert')
+
+    expect(localStorage.getItem(OWN_NOTES_STORAGE_KEY)).toBeNull()
   })
 })

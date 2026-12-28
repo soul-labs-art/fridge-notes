@@ -9,6 +9,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from httpx import AsyncClient, Response
@@ -194,6 +195,72 @@ def test_history_counts_visits_through_the_exact_instant(
         response = a.get(f"/api/fridges/{fridge.slug}/visitors", params={"at": instant.isoformat()})
         assert response.status_code == 200
         assert response.json() == {"date": instant.date().isoformat(), "count": expected}
+
+
+def test_the_visitor_counts_read_days_and_instants_in_the_viewers_zone(
+    workers: Workers, new_fridge: NewFridge
+) -> None:
+    fridge = new_fridge()
+    clock = FakeClock(datetime(2026, 12, 10, 2, tzinfo=UTC))
+    a = workers(clock=clock)
+    visit(a, fridge.slug, IP_1)  # 21:00 on the 9th at Bogotá
+    clock.now = datetime(2026, 12, 10, 6, tzinfo=UTC)
+    visit(a, fridge.slug, IP_2)  # 01:00 on the 10th at Bogotá
+
+    def read(**params: str) -> tuple[int, dict[str, Any]]:
+        response = a.get(f"/api/fridges/{fridge.slug}/visitors", params=params)
+        return response.status_code, response.json()
+
+    bogota = {"tz": "America/Bogota"}
+    assert read(date="2026-12-09", **bogota) == (200, {"date": "2026-12-09", "count": 1})
+    assert read(date="2026-12-10", **bogota) == (200, {"date": "2026-12-10", "count": 1})
+    assert read(date="2026-12-10") == (200, {"date": "2026-12-10", "count": 2})  # UTC
+    # An instant is absolute: the same total, named by the local date of that instant.
+    at = "2026-12-10T03:00:00Z"
+    assert read(at=at, **bogota) == (200, {"date": "2026-12-09", "count": 1})
+    assert read(at=at) == (200, {"date": "2026-12-10", "count": 1})
+    assert read(**bogota)[1]["count"] == 2  # the lifetime total, whatever the zone
+
+
+async def test_the_visitor_day_and_the_future_are_those_of_the_viewers_zone(
+    client: AsyncClient, make_fridge: MakeFridge
+) -> None:
+    fridge = await make_fridge()
+    zone = ZoneInfo("Pacific/Kiritimati")  # UTC+14: its today can be tomorrow in UTC
+    local_today = datetime.now(zone).date()
+    params = {"tz": "Pacific/Kiritimati"}
+
+    now = await visitors_of(client, fridge.slug, **params)
+    today_there = await visitors_of(client, fridge.slug, date=local_today.isoformat(), **params)
+    tomorrow_there = await visitors_of(
+        client, fridge.slug, date=(local_today + timedelta(days=1)).isoformat(), **params
+    )
+
+    assert now.status_code == 200
+    assert now.json()["date"] in (local_today.isoformat(), datetime.now(zone).date().isoformat())
+    assert (today_there.status_code, today_there.json()) == (
+        200,
+        {"date": local_today.isoformat(), "count": 0},
+    )
+    assert (tomorrow_there.status_code, tomorrow_there.json()) == (
+        422,
+        {"error": {"code": "invalid_note", "field": "date"}},
+    )
+
+
+async def test_an_invalid_zone_on_the_visitors_is_422_on_tz(
+    client: AsyncClient, make_fridge: MakeFridge, engine: AsyncEngine
+) -> None:
+    fridge = await make_fridge()
+    await seed_total(engine, fridge, today(), 4)
+
+    response = await visitors_of(client, fridge.slug, tz="Mars/Olympus")
+
+    assert (response.status_code, response.json()) == (
+        422,
+        {"error": {"code": "invalid_note", "field": "tz"}},
+    )
+    assert (await visitors_of(client, fridge.slug)).json()["count"] == 4
 
 
 def test_only_the_client_hash_is_stored_never_the_ip(

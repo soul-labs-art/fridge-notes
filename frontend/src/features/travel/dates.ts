@@ -1,14 +1,26 @@
-/** Calendar arithmetic on UTC dates written `YYYY-MM-DD`. The fridge keeps days in UTC (L22), so does this. */
+/** Calendar dates are plain `YYYY-MM-DD` values. Use UTC for their arithmetic, not to assign instants to days. */
 
 const DAY_MS = 86_400_000
 
 export const pad = (n: number) => String(n).padStart(2, '0')
 
-export const dateKey = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 export const dateMs = (date: string) => Date.parse(`${date}T00:00:00Z`)
-export const addDays = (date: string, days: number) => dateKey(dateMs(date) + days * DAY_MS)
+export const addDays = (date: string, days: number) => new Date(dateMs(date) + days * DAY_MS).toISOString().slice(0, 10)
 export const monthKey = (date: string) => date.slice(0, 7)
-export const todayKey = () => dateKey(Date.now())
+
+/** The API accepts named zones, not fixed-offset identifiers. Omit the zone when the browser has none. */
+export function browserTimeZone() {
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone
+  return zone && !/^[+-]/.test(zone) ? zone : undefined
+}
+
+export function localDateKey(ms: number) {
+  const date = new Date(ms)
+  if (!browserTimeZone()) return date.toISOString().slice(0, 10)
+  return `${String(date.getFullYear()).padStart(4, '0')}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+export const todayKey = () => localDateKey(Date.now())
 
 /** Monday = 0 … Sunday = 6. */
 export const weekday = (date: string) => (new Date(dateMs(date)).getUTCDay() + 6) % 7
@@ -23,8 +35,12 @@ export function isoWeek(date: string): number {
   return Math.floor((dateMs(thursday) - dateMs(addDays(firstThursday, 3))) / (7 * DAY_MS)) + 1
 }
 
-/** The last instant of a UTC day, as the ISO string the API takes in `?at=`. */
-export const endOfDay = (date: string) => `${date}T23:59:59.999999Z`
+/** One microsecond before the next local midnight, expressed as the UTC instant the API takes in `?at=`. */
+export function endOfDay(date: string) {
+  // A date-time without an offset uses the browser's zone and its DST rules. A local day need not last 24 hours.
+  const midnight = Date.parse(`${addDays(date, 1)}T00:00:00${browserTimeZone() ? '' : 'Z'}`)
+  return `${new Date(midnight - 1).toISOString().slice(0, -1)}999Z`
+}
 
 export const daysInMonth = (month: string) => {
   const [year, m] = month.split('-').map(Number)

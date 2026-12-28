@@ -1,12 +1,16 @@
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../App'
 import type { Note } from '../api/types'
 import { DOOR } from '../features/fridge/view'
 import { useFridgeView } from '../store/fridgeView'
+import { ownNoteKey, rememberOwnNote, useOwnNotes } from '../store/ownNotes'
 import { HOURS, NOW, created, makeNote, mockApi, notesBody, notesReads } from '../test/fixtures'
 import { MockSocket, lastSocket } from '../test/mockSocket'
+import { parseMessage } from './messages'
+import { applyNoteEvent } from './notes'
 import { retryDelay } from './socket'
 
 /** Renders the app, waits for its socket and plays the server's handshake. */
@@ -136,16 +140,16 @@ describe('live notes', () => {
 
   it('moves the capacity count with pins, falls and hides', async () => {
     const { socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS), makeNote('b', HOURS, { x: 0.2 })]) } })
-    await screen.findByText('2 / 150 notes')
+    await screen.findByText('Room for 148 more notes')
 
     receive(socket, { type: 'note.pinned', note: makeNote('c', 0, { x: 0.3 }) })
-    expect(await screen.findByText('3 / 150 notes')).toBeTruthy()
+    expect(await screen.findByText('Room for 147 more notes')).toBeTruthy()
     receive(socket, { type: 'note.fallen', id: 'a', fell_at: NOW.toISOString(), reason: 'capacity' })
-    expect(await screen.findByText('2 / 150 notes')).toBeTruthy()
+    expect(await screen.findByText('Room for 148 more notes')).toBeTruthy()
     receive(socket, { type: 'note.hidden', id: 'b' })
-    expect(await screen.findByText('1 / 150 notes')).toBeTruthy()
+    expect(await screen.findByText('Room for 149 more notes')).toBeTruthy()
     receive(socket, { type: 'note.hidden', id: 'b' })
-    expect(screen.getByText('1 / 150 notes')).toBeTruthy()
+    expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
   })
 
   it('lets a fallen note fall, then takes it off the fridge', async () => {
@@ -155,6 +159,7 @@ describe('live notes', () => {
     receive(socket, { type: 'note.fallen', id: 'a', fell_at: NOW.toISOString(), reason: 'capacity' })
 
     expect(a.classList.contains('note--fall')).toBe(true)
+    expect(a.classList.contains('note--fade')).toBe(false)
     expect(screen.getByRole('article', { name: 'body b' }).classList.contains('note--fall')).toBe(false)
     fireEvent.animationEnd(a)
     await waitFor(() => expect(notesOnScreen()).toEqual(['body b']))
@@ -189,6 +194,7 @@ describe('live notes', () => {
     receive(socket, { type: 'note.hidden', id: 'a' })
 
     expect(a.classList.contains('note--fade')).toBe(true)
+    expect(a.classList.contains('note--fall')).toBe(false)
     fireEvent.animationEnd(a)
     await waitFor(() => expect(notesOnScreen()).toEqual(['body b']))
   })
@@ -345,6 +351,10 @@ describe('ghost cursors', () => {
     await screen.findByText(/The fridge is empty/)
 
     receive(socket, { type: 'cursors', cursors: [{ id: 'aaaa', x: 0.25, y: 0.5 }, { id: 'bbbb', x: 0.8, y: 0.1 }] })
+    expect(ghosts()).toHaveLength(0)
+    const presence = screen.getByRole('button', { name: /people in the kitchen/ })
+    fireEvent.click(presence)
+    expect(presence.getAttribute('aria-expanded')).toBe('true')
     expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['aaaa', 'bbbb'])
     expect(ghosts()[0].style.left).toBe('25%')
     expect(ghosts()[0].style.top).toBe('50%')
@@ -352,6 +362,9 @@ describe('ghost cursors', () => {
     const name = ghosts()[0].textContent
     expect(name).toMatch(/\w+ \w+/)
     expect(ghosts()[1].textContent).not.toBe(name)
+    fireEvent.click(presence)
+    expect(ghosts()).toHaveLength(0)
+    fireEvent.click(presence)
 
     skew = 2000
     receive(socket, { type: 'cursors', cursors: [{ id: 'aaaa', x: 0.3, y: 0.55 }] })
@@ -367,6 +380,7 @@ describe('ghost cursors', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
     const { socket } = await connect()
     await screen.findByText(/The fridge is empty/)
+    fireEvent.click(screen.getByRole('button', { name: /people in the kitchen/ }))
 
     receive(socket, { type: 'cursors', cursors: [{ id: 'ok', x: 0.5, y: 0.5 }, { id: 'bad', x: 2, y: 0.5 }, { id: 'worse', x: 'a', y: 0 }, { x: 0.1, y: 0.1 }] })
     expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['ok'])
@@ -386,5 +400,228 @@ describe('stays quiet on the fridge', () => {
     expect(within(a).queryAllByRole('button')).toHaveLength(0)
     expect(document.querySelectorAll('.note--fall, .note--fade')).toHaveLength(0)
     expect(screen.queryByText(/fall/i)).toBeNull()
+  })
+})
+
+describe('a note removed by moderation leaves the memories too', () => {
+  const PAST = '2026-12-12T23:59:59.999Z'
+  const then = (ids: string[]) =>
+    ids.map((id, i) => makeNote(id, 10 * HOURS, { x: 0.2 + 0.3 * i }))
+
+  it('takes the note out of the past view on screen at once, with no fade, and keeps the others', async () => {
+    history.replaceState(null, '', `/?at=${PAST}`)
+    let hidden = false
+    const { socket } = await connect({ notesAt: (at) => ({ body: { at, notes: then(hidden ? ['q'] : ['p', 'q']) } }) })
+    await screen.findByRole('article', { name: 'body p' })
+
+    hidden = true
+    receive(socket, { type: 'note.hidden', id: 'p' })
+
+    await waitFor(() => expect(notesOnScreen()).toEqual(['body q']))
+    expect(document.querySelectorAll('.note--fade, .note--fall')).toHaveLength(0)
+  })
+
+  it('never shows it when the past view was already being read as the event arrived', async () => {
+    history.replaceState(null, '', `/?at=${PAST}`)
+    let hidden = false
+    let reads = 0
+    let answerFirst: () => void = () => {}
+    const { socket } = await connect({
+      notesAt: (at) => {
+        reads += 1
+        // The first answer was read before the note was hidden and arrives after the event.
+        if (reads === 1) return new Promise((resolve) => (answerFirst = () => resolve({ body: { at, notes: then(['p', 'q']) } })))
+        return { body: { at, notes: then(hidden ? ['q'] : ['p', 'q']) } }
+      },
+    })
+    await waitFor(() => expect(reads).toBe(1))
+
+    hidden = true
+    receive(socket, { type: 'note.hidden', id: 'p' })
+    await act(async () => answerFirst())
+
+    await screen.findByRole('article', { name: 'body q' })
+    await waitFor(() => expect(reads).toBeGreaterThan(1))
+    expect(notesOnScreen()).toEqual(['body q'])
+  })
+
+  it('takes the note out of its day in the calendar that is open', async () => {
+    let count = 3
+    const { socket } = await connect({
+      notes: { body: notesBody([makeNote('a', HOURS)]) },
+      calendar: (month) => ({
+        body: { days: [{ date: `${month}-12`, note_count: count, visitors: 5 }] },
+      }),
+    })
+    await screen.findByRole('article', { name: 'body a' })
+    fireEvent.click(screen.getByRole('button', { name: /Memories · travel to another day/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Memories · Date/Time Properties' })
+    await within(dialog).findByRole('gridcell', { name: '12 December, 3 notes' })
+
+    count = 2
+    receive(socket, { type: 'note.hidden', id: 'a' })
+
+    expect(await within(dialog).findByRole('gridcell', { name: '12 December, 2 notes' })).toBeTruthy()
+  })
+})
+
+describe('a note withdrawn by its owner leaves every view, like one removed by moderation', () => {
+  const PAST = '2026-12-12T23:59:59.999Z'
+  const then = (ids: string[]) => ids.map((id, i) => makeNote(id, 10 * HOURS, { x: 0.2 + 0.3 * i }))
+  beforeEach(() => useOwnNotes.setState({ keys: {} }))
+
+  it('is a message the client reads, and refuses one without a note id', () => {
+    expect(parseMessage(JSON.stringify({ type: 'note.withdrawn', id: 'a' }))).toStrictEqual({ type: 'note.withdrawn', id: 'a' })
+    expect(parseMessage(JSON.stringify({ type: 'note.withdrawn' }))).toBeNull()
+    expect(parseMessage(JSON.stringify({ type: 'note.withdrawn', id: 7 }))).toBeNull()
+  })
+
+  it.each([
+    [false, 'note--fall'],
+    [true, 'note--fade'],
+  ])('animates a withdrawal with %s reduced motion as %s and moves the capacity count once', async (reduce, animation) => {
+    if (reduce) vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))
+    const { socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS), makeNote('b', HOURS, { x: 0.2 })]) } })
+    const a = await screen.findByRole('article', { name: 'body a' })
+    await screen.findByText('Room for 148 more notes')
+    fireEvent.mouseEnter(a)
+    expect(within(a).getByRole('button', { name: 'Share this note' })).toBeTruthy()
+
+    receive(socket, { type: 'note.withdrawn', id: 'a' })
+
+    expect(a.classList.contains(animation)).toBe(true)
+    expect(a.classList.contains(reduce ? 'note--fall' : 'note--fade')).toBe(false)
+    expect(within(a).queryAllByRole('button')).toHaveLength(0)
+    expect(a.tabIndex).toBe(-1)
+    expect(await screen.findByText('Room for 149 more notes')).toBeTruthy()
+
+    receive(socket, { type: 'note.withdrawn', id: 'a' })
+
+    expect(document.querySelectorAll('.note--fade, .note--fall')).toHaveLength(1)
+    expect(screen.getByRole('article', { name: 'body a' })).toBe(a)
+    expect(a.classList.contains(animation)).toBe(true)
+    expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
+    fireEvent.animationEnd(a)
+    await waitFor(() => expect(notesOnScreen()).toEqual(['body b']))
+
+    receive(socket, { type: 'note.withdrawn', id: 'a' })
+
+    expect(notesOnScreen()).toEqual(['body b'])
+    expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
+  })
+
+  it('takes the note out of the memory on screen at once, with no fade', async () => {
+    history.replaceState(null, '', `/?at=${PAST}`)
+    let withdrawn = false
+    const { socket } = await connect({ notesAt: (at) => ({ body: { at, notes: then(withdrawn ? ['q'] : ['p', 'q']) } }) })
+    await screen.findByRole('article', { name: 'body p' })
+
+    withdrawn = true
+    receive(socket, { type: 'note.withdrawn', id: 'p' })
+
+    await waitFor(() => expect(notesOnScreen()).toEqual(['body q']))
+    expect(document.querySelectorAll('.note--fade, .note--fall')).toHaveLength(0)
+  })
+
+  it('never shows it when the memory was being read as the event arrived', async () => {
+    history.replaceState(null, '', `/?at=${PAST}`)
+    let withdrawn = false
+    let reads = 0
+    let answerFirst: () => void = () => {}
+    const { socket } = await connect({
+      notesAt: (at) => {
+        reads += 1
+        if (reads === 1) return new Promise((resolve) => (answerFirst = () => resolve({ body: { at, notes: then(['p', 'q']) } })))
+        return { body: { at, notes: then(withdrawn ? ['q'] : ['p', 'q']) } }
+      },
+    })
+    await waitFor(() => expect(reads).toBe(1))
+
+    withdrawn = true
+    receive(socket, { type: 'note.withdrawn', id: 'p' })
+    await act(async () => answerFirst())
+
+    await screen.findByRole('article', { name: 'body q' })
+    await waitFor(() => expect(reads).toBeGreaterThan(1))
+    expect(notesOnScreen()).toEqual(['body q'])
+  })
+
+  it('takes the note out of its day in the calendar that is open', async () => {
+    let count = 3
+    const { socket } = await connect({
+      notes: { body: notesBody([makeNote('a', HOURS)]) },
+      calendar: (month) => ({ body: { days: [{ date: `${month}-12`, note_count: count, visitors: 5 }] } }),
+    })
+    await screen.findByRole('article', { name: 'body a' })
+    fireEvent.click(screen.getByRole('button', { name: /Memories · travel to another day/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Memories · Date/Time Properties' })
+    await within(dialog).findByRole('gridcell', { name: '12 December, 3 notes' })
+
+    count = 2
+    receive(socket, { type: 'note.withdrawn', id: 'a' })
+
+    expect(await within(dialog).findByRole('gridcell', { name: '12 December, 2 notes' })).toBeTruthy()
+  })
+
+  it.each(['note.hidden', 'note.withdrawn'] as const)('%s drops the note from a cached share view and keeps the other', (type) => {
+    const qc = new QueryClient()
+    qc.setQueryData(['share-view', 'global', 'at=1'], notesBody([makeNote('a', HOURS), makeNote('b', HOURS)]))
+
+    applyNoteEvent(qc, { type, id: 'a' })
+
+    expect(qc.getQueryData<{ notes: Note[] }>(['share-view', 'global', 'at=1'])!.notes.map((n) => n.id)).toEqual(['b'])
+  })
+
+  it.each(['note.fallen', 'note.hidden', 'note.withdrawn'] as const)('%s makes this browser forget the key of that note', (type) => {
+    rememberOwnNote('a', 'KEY-A', new Date(NOW.getTime() + HOURS).toISOString())
+    rememberOwnNote('b', 'KEY-B', new Date(NOW.getTime() + HOURS).toISOString())
+
+    applyNoteEvent(new QueryClient(), { type, id: 'a' })
+
+    expect(ownNoteKey('a')).toBeNull()
+    expect(ownNoteKey('b')).toBe('KEY-B')
+  })
+})
+
+describe('a prepared share picture never outlives a note that left the fridge (L14)', () => {
+  const PATH = '/api/fridges/global/share/image?note=a&format=square'
+  const png = () => new File([new Blob(['png'], { type: 'image/png' })], 'fridge-notes-square.png', { type: 'image/png' })
+
+  /** The query an open share dialog holds for one picture (ShareDialog.tsx): never fetched by itself, kept while open. */
+  function openDialogQuery(qc: QueryClient, queryFn: () => Promise<File>) {
+    const observer = new QueryObserver(qc, {
+      queryKey: ['share-png', PATH], queryFn, enabled: false, retry: false, staleTime: Infinity, gcTime: 0,
+    })
+    return { observer, stop: observer.subscribe(() => undefined) }
+  }
+
+  it.each(['note.hidden', 'note.withdrawn'] as const)('%s clears the picture an open dialog already prepared', async (type) => {
+    const qc = new QueryClient()
+    const { observer, stop } = openDialogQuery(qc, async () => png())
+    await observer.refetch()
+    expect(observer.getCurrentResult().data).toBeInstanceOf(File)
+
+    applyNoteEvent(qc, { type, id: 'a' })
+
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBeUndefined())
+    expect(qc.getQueryData(['share-png', PATH])).toBeUndefined()
+    expect(observer.getCurrentResult().isPending).toBe(true)
+    stop()
+  })
+
+  it.each(['note.hidden', 'note.withdrawn'] as const)('%s drops a picture still being prepared instead of keeping its answer', async (type) => {
+    const qc = new QueryClient()
+    let finish: (file: File) => void = () => undefined
+    const { observer, stop } = openDialogQuery(qc, () => new Promise<File>((resolve) => (finish = resolve)))
+    void observer.refetch()
+    await vi.waitFor(() => expect(observer.getCurrentResult().fetchStatus).toBe('fetching'))
+
+    applyNoteEvent(qc, { type, id: 'a' })
+    await vi.waitFor(() => expect(observer.getCurrentResult().fetchStatus).toBe('idle'))
+    finish(png())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(observer.getCurrentResult().data).toBeUndefined()
+    stop()
   })
 })

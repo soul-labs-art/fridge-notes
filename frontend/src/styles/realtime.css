@@ -76,19 +76,25 @@
   pointer-events: none;
 }
 
-.ghost {
-  position: absolute;
+.cursor-icon {
+  position: relative;
+  display: inline-block;
+  flex: none;
   width: 16px;
   height: 19px;
   --pointer-color: hsl(var(--hue) 52% 83%);
   --pointer-edge: hsl(var(--hue) 22% 43%);
+}
+
+.ghost {
+  position: absolute;
   transform: scale(var(--inv, 1));
   transform-origin: 0 0;
   filter: drop-shadow(0 1px 1px rgb(43 34 22 / 18%));
 }
 
-.ghost::before,
-.ghost::after {
+.cursor-icon::before,
+.cursor-icon::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -96,7 +102,7 @@
   clip-path: polygon(0 0, 0 100%, 28% 76%, 48% 100%, 62% 92%, 42% 68%, 82% 68%);
 }
 
-.ghost::after {
+.cursor-icon::after {
   inset: 1px 0 2px 1px;
   background: var(--pointer-color);
 }
@@ -136,8 +142,8 @@
 
 .note__actions {
   position: absolute;
-  right: 4px;
-  left: 4px;
+  right: 3px;
+  left: 3px;
   bottom: 0;
   z-index: 5;
   display: flex;
@@ -145,6 +151,16 @@
   justify-content: space-between;
   height: 24px;
   pointer-events: none;
+}
+
+/* A dog-eared bottom corner (ageing.ts) must not cover a button. */
+.note[data-fold='bl'] .note__actions {
+  padding-left: var(--fs);
+}
+
+/* Share and report stay in the corner, lifted above the fold: squeezed sideways they would reach the age label. */
+.note[data-fold='br'] .note__end-actions {
+  transform: translateY(calc(var(--fs) * -1));
 }
 
 .note--shaped .note__actions {
@@ -156,6 +172,22 @@
 
 .note__end-actions {
   display: flex;
+  margin-left: auto;
+}
+
+/* The withdraw trash (S7, L34): flush in the note's top-right corner, over the tape if there is one, apart from the bottom row so it never covers the age label. */
+.note__top-actions {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 6;
+  display: flex;
+  pointer-events: none;
+}
+
+/* A dog-eared top-right corner (ageing.ts) is cut away and folded over: stop short of its crease. */
+.note[data-fold='tr'] .note__top-actions {
+  right: calc(var(--fs) + 3px);
 }
 
 .note__act {
@@ -183,41 +215,97 @@
   cursor: default;
 }
 
+/* The trash can of a note this browser pinned (S7, L22): red, the only mark of it on the note. */
+.note__act--withdraw {
+  background: transparent;
+  color: #c4221f;
+}
+
+/* A silhouette leaves its box corner empty: the trash floats on the fridge there, so it keeps the chip the share and report buttons have. */
+.note--shaped .note__act--withdraw {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.note__act--withdraw:hover:not(:disabled) {
+  color: #e0140f;
+}
+
 .note__foot {
   justify-content: center;
 }
 
-.note__like,
-.note__like-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font: 600 11px/1 var(--font-mono);
-}
-
-.note__like-button {
-  width: auto;
-  padding: 0 4px;
-  color: #8f1d3e;
-}
-
-.note__like-button {
-  background: transparent;
-  color: #2b2216;
-}
-
-.note__like-button[aria-pressed='true'] :is(svg, .note__like-fill) {
-  fill: #c0262d;
-}
-
-.note__like-error {
+.note__stamp {
   position: absolute;
-  top: 100%;
+  z-index: 3;
+  display: grid;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.note__stamp-action {
+  position: relative;
+}
+
+.note__stamp-picker {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  background: var(--paper);
+}
+
+.note__stamp-picker .note__act[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.note__stamp-picker .note__stamp-remove {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: auto;
+  padding: 4px;
+}
+
+.note__stamp-target {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: crosshair;
+}
+
+.note__stamp-target:focus-visible {
+  outline-offset: -6px;
+}
+
+.note__stamp-message {
+  position: absolute;
+  bottom: 100%;
   left: 0;
   width: max-content;
-  max-width: 100%;
+  max-width: 132px;
+  display: grid;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.note__stamp-message > span {
   padding: 4px;
   background: var(--paper);
+}
+
+.note__stamp-message--picker {
+  bottom: auto;
+  top: 100%;
+}
+
+.note__stamp-hint[data-under-pointer] {
+  opacity: 0.55;
 }
 
 /* ---- the report confirm ---- */

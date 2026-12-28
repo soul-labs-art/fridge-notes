@@ -5,7 +5,7 @@ import { useTimeTravel } from '../store/timeTravel'
 import { Cutout } from './Cutout'
 import { FridgeIcon } from './pixelIcons'
 
-/** Top of the page: the name on a paper cut-out and the generic capacity count (never which note falls). */
+/** Top of the page: the name on a paper cut-out and, in plain words, how much room is left (never which note falls). */
 export function BrandPlate() {
   const { t } = useTranslation()
   const { data: fridge } = useFridge()
@@ -13,32 +13,30 @@ export function BrandPlate() {
   const memory = useTimeTravel((s) => s.at !== null)
   const pastNotes = useNotes().data?.notes
   const shown = memory ? pastNotes?.length : fridge?.visible_count
-  const visible = shown ?? '—'
-  const capacity = fridge?.capacity ?? '—'
-  const filled = fridge && shown !== undefined ? Math.min(100, (shown / Math.max(1, fridge.capacity)) * 100) : 0
+  const room = fridge && shown !== undefined ? Math.max(0, fridge.capacity - shown) : null
 
   return (
     <header className="top">
-      <Cutout className="brandp">
+      <Cutout className="brandp" tapes={1} tapeSide="b">
         <div className="brand">
           <FridgeIcon className="brand__icon" />
           <h1>fridge-notes</h1>
         </div>
       </Cutout>
-      <Cutout className="capp">
-        <div className="capacity">
-          <p className="capacity__count">{t('capacity.count', { visible, capacity })}</p>
-          <div
-            className="capacity__bar"
-            role="progressbar"
-            aria-label={t('capacity.label')}
-            aria-valuemin={0}
-            aria-valuemax={fridge?.capacity}
-            aria-valuenow={shown}
-          >
-            <i style={{ width: `${filled}%` }} />
+      <Cutout className="capp" tapes={0}>
+        {fridge && room !== null && (
+          <div className="capacity__grid" aria-hidden="true">
+            {Array.from({ length: fridge.capacity }, (_, slot) => (
+              <span
+                key={slot}
+                className={slot < fridge.capacity - room ? 'capacity__slot capacity__slot--filled' : 'capacity__slot'}
+              />
+            ))}
           </div>
-        </div>
+        )}
+        <p className="capacity">
+          {room === null ? t('capacity.unknown') : room === 0 ? t('capacity.full') : t('capacity.room', { count: room })}
+        </p>
       </Cutout>
     </header>
   )

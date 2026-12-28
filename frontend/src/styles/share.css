@@ -1,15 +1,56 @@
-.about {
-  max-width: 32rem;
-  max-height: calc(92 * var(--dvh));
-  overflow-y: auto;
-  margin: calc(4 * var(--vh)) auto;
+.about,
+.share-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
 }
 
-.about .window-body {
+.about { width: min(32rem, calc(100 * var(--vw) - 52px)); }
+.share-dialog { width: min(940px, calc(100 * var(--vw) - 52px)); }
+
+.about__paper,
+.share-dialog__paper {
+  position: relative;
+}
+
+.about__window,
+.share-dialog__window {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100 * var(--dvh) - 60px);
+}
+
+.about__window > .title-bar,
+.share-dialog__window > .title-bar {
+  flex: none;
+  height: auto;
+  min-height: 26px;
+}
+
+.about__close,
+.share-dialog__close {
+  margin-left: auto;
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  .about__close { min-width: 44px; min-height: 44px; }
+}
+
+.about__body {
+  min-height: 0;
+  margin: 0;
   padding: 12px;
-  font-size: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font-size: 15px;
   line-height: 1.5;
 }
+
+.about__body > p:first-child { margin-top: 0; }
 
 .about__story {
   padding: 4px 14px 8px;
@@ -22,44 +63,22 @@
 .about__story h2 { margin-bottom: .3em; }
 .about__story p { margin-top: .3em; }
 
-.about h1,
-.about h2 {
-  font-size: 1.25rem;
+.about__body h2 {
+  font-size: 17px;
 }
 
-.about__button {
-  display: inline-block;
+.about .about__button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
   line-height: 0;
 }
 
-.share-dialog {
-  width: min(940px, calc(100 * var(--vw) - 24px));
-  max-height: calc(100 * var(--dvh) - 24px);
-  margin: auto;
-  padding: 3px;
-  background: var(--w98-face);
-  border: 0;
-  outline: 4px solid var(--c-paper);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  color: var(--c-ink);
-}
-
-.share-dialog::backdrop {
+.share-dialog::backdrop,
+.about::backdrop {
   background: rgb(8 28 32 / 50%);
-}
-
-.share-dialog h2 {
-  margin: 0;
-}
-
-.share-dialog .title-bar {
-  min-height: 30px;
-  align-items: center;
-  position: sticky;
-  top: 0;
-  z-index: 3;
 }
 
 .share-dialog__body {
@@ -69,28 +88,10 @@
   gap: 16px;
   margin: 0;
   padding: 10px 12px 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-
-.share-dialog__tapes {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 64px;
-  z-index: 2;
-  overflow: clip;
-  pointer-events: none;
-}
-
-.share-dialog__tape {
-  position: absolute;
-  top: 20px;
-  width: 76px;
-  height: 24px;
-  background: var(--c-tape);
-  clip-path: var(--tape-cut);
-}
-
-.share-dialog__tape--left { left: -20px; transform: rotate(-34deg); }
-.share-dialog__tape--right { right: -20px; transform: rotate(34deg); }
 
 .share-dialog__preview {
   --preview-height: clamp(190px, 77dvh, 760px);
@@ -100,7 +101,10 @@
   min-width: 0;
   margin: 0;
   padding: 6px;
-  background: #e4dfd2 url('/collage/kraft.jpg') center / cover;
+  /* Above the panel's printed grid (.cut::after, z 50): the grid covers the dialog, not the kraft paper. */
+  position: relative;
+  z-index: 51;
+  background: #e4dfd2 url('/collage/kraft.webp') center / cover;
   box-shadow: var(--bevel-sunken);
 }
 
@@ -149,7 +153,7 @@
 
 @media (max-width: calc(712px * 0.9)) {
   .share-dialog__body { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 8px; }
-  .share-dialog__preview { --preview-height: clamp(190px, 64dvh, 530px); }
+  .share-dialog__preview { --preview-height: clamp(145px, 48dvh, 425px); }
 }
 
 @media (pointer: coarse) {
@@ -204,7 +208,7 @@
   color: #1a1209;
   font-family: var(--font-w98);
   isolation: isolate;
-  background: #2a6f73 url('/collage/kitchen.jpg') center/cover;
+  background: #2a6f73 url('/collage/kitchen.webp') center/cover;
   box-shadow: 0 0 0 1px #000,3px 5px 0 rgba(0,0,0,.35);
 }
 
@@ -277,28 +281,29 @@
   min-width: 0;
 }
 
+/* The title face of the page's fridge-notes plate (.brand h1). */
 .sc-head :is(h1,h3) {
   margin: 0;
-  font: 700 var(--ts)/1.15 "Courier New",Courier,monospace;
+  font: 900 var(--ts)/1.15 var(--font-brand);
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
 .sc-site {
   display: block;
   margin-bottom: .25em;
-  font: 700 calc(var(--ts)*.62)/1 "Courier New",Courier,monospace;
-  color: #1a1209;
-  text-shadow: .08em .08em 0 #f4c95d;
-  letter-spacing: .02em;
+  font: 900 calc(var(--ts)*.62)/1 var(--font-brand);
+  color: var(--c-ink-deep);
+  text-shadow: .08em .08em 0 var(--c-brand-accent);
+  letter-spacing: -0.02em;
 }
 
 .sc-tp {
   position: absolute;
   width: 7cqw;
   height: 2.2cqw;
-  background: var(--c-tape);
-  box-shadow: 0 1px 2px rgba(0,0,0,.35);
-  clip-path: var(--tape-cut);
+  background: var(--tape-photo);
+  filter: var(--tape-shadow);
 }
 
 .sc-tp.a {
@@ -332,31 +337,53 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* The bottom panels are the page's paper cut-outs (Cutout: torn paper, tape and the printed grid of `.cut::after`). */
+.sc-panels {
+  display: grid;
+  gap: 2.6cqw;
+  min-width: 0;
+}
+
+/* `.cut` is placed absolutely on the page; in the card it takes part in the layout. */
+.sc-panels .cut,
+.share-card__message .cut {
+  position: relative;
+}
+
 .sc-win {
-  background: #c0c0c0;
   font-size: var(--fs);
-  box-shadow: inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf;
-  padding: .2em;
   transform: rotate(.8deg);
 }
 
-.sc-tb {
-  background: linear-gradient(90deg,#000080,#1084d0);
-  color: #fff;
-  font-weight: 700;
-  padding: .3em .6em;
+.sc-phrase {
+  transform: rotate(-.6deg);
+}
+
+/* The page's collage window, in the card's own units. */
+:is(.sc-win, .sc-error) .collage-window {
+  padding: .1em;
+  font: var(--fs)/1.3 var(--font-w98);
+}
+
+:is(.sc-win, .sc-error) .collage-window > .title-bar {
+  height: auto;
+  min-height: 1.9em;
+  padding: .15em .3em;
+  gap: .4em;
   font-size: .85em;
+}
+
+:is(.sc-win, .sc-error) .collage-window__icon {
+  width: .9em;
+  height: 1.28em;
 }
 
 .sc-st {
   list-style: none;
-  margin: .2em 0 0;
+  margin: 0;
   padding: .5em .8em;
   display: grid;
   gap: .2em;
-  background: #fff;
-  box-shadow: inset 1px 1px #808080,inset -1px -1px #dfdfdf;
-  color: #000;
 }
 
 .sc-st b {
@@ -372,16 +399,8 @@
   grid-column: 1 / -1;
 }
 
-.share-card--story:not(.share-card--note) .sc-st {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-
 .sc-st li {
   overflow-wrap: anywhere;
-}
-
-.hrt {
-  color: #d3202e;
 }
 
 .sc-foot {
@@ -527,10 +546,11 @@
   align-items: center;
   justify-content: center;
   gap: .6em;
-  margin: .2em 0 0;
+  margin: 0;
   padding: .45em;
-  background: #f8d8e6;
-  border: 1px solid #ad6a83;
+  background: var(--c-pink);
+  border: 1px solid var(--c-pink-line);
+  color: var(--c-ink);
   font: 700 var(--bs)/1.2 var(--font-mono);
   text-align: center;
 }
@@ -544,8 +564,31 @@
 .share-card__message {
   display: grid;
   place-items: center;
-  color: #fff;
   font-size: var(--fs);
+}
+
+/* Same panel as the app's error screens: paper, tape and the grid, centred over the kitchen. */
+.sc-error {
+  width: min(86%, 20em);
+  transform: rotate(-.8deg);
+}
+
+.sc-error .window-body {
+  display: grid;
+  justify-items: center;
+  gap: .6em;
+  margin: 0;
+  padding: 1em;
+  text-align: center;
+}
+
+.sc-error p {
+  margin: 0;
+}
+
+.sc-error .chunk {
+  font-size: .8em;
+  min-height: 2.2em;
 }
 
 

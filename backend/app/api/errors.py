@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from app.domain.errors import (
     FridgeNotFoundError,
     NoteNotFoundError,
+    NotYourNoteError,
     RateLimitedError,
     TextRejectedError,
 )
@@ -65,6 +66,10 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(NoteNotFoundError)
     async def note_not_found(request: Request, exc: NoteNotFoundError) -> JSONResponse:
         return error_response(404, "note_not_found")
+
+    @app.exception_handler(NotYourNoteError)
+    async def not_your_note(request: Request, exc: NotYourNoteError) -> JSONResponse:
+        return error_response(403, "not_your_note")
 
     @app.exception_handler(RateLimitedError)
     async def rate_limited(request: Request, exc: RateLimitedError) -> JSONResponse:

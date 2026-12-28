@@ -53,6 +53,22 @@ see `app/config.py`.
 To change dependencies edit `backend/pyproject.toml` and refresh the lock file with `uv lock`
 inside `backend/`, then rebuild the image.
 
+### Example notes for ageing
+
+Dev only. To see how notes age, put twelve example notes of different ages (5 minutes to 6.9 days old,
+square and shaped papers, some with stickers or drawings) on the local `global` fridge:
+
+```bash
+docker compose exec api python -m scripts.seed_ageing_examples          # seed; running it again replaces them
+docker compose exec api python -m scripts.seed_ageing_examples --clear  # remove them
+```
+
+The notes are backdated (`created_at`, with `expires_at` one `note_ttl` later) and carry a fixed sentinel
+`author_hash`, so `--clear` removes only them. It refuses to run unless the database host is the compose `db`
+service, or `--yes-dev-db` says the database is a dev one, and it stops instead of evicting real notes when
+the fridge has no room for twelve more. Open tabs show the examples after a reload. The retention scrub
+nulls the sentinel 30 days after a note's `created_at`; clear them before that.
+
 ## API
 
 Errors share one envelope: `{"error":{"code":"<snake_case>","field":"<json path>"}}`
@@ -63,12 +79,14 @@ or `month`). The frontend translates the codes. Codes: `invalid_note`
 
 | Endpoint | Result |
 |----------|--------|
-| `GET /api/catalog` | Allowed paper/ink/font/shape/sticker keys and the limits (`text_max` 280, `strokes_max` 64, `points_max` 2000, `stickers_max` 12, `rotation_max` 12). The backend is the single source of truth. |
+| `GET /api/catalog` | Allowed paper/ink/font/shape/sticker keys, the `stamps` keys (pixelarticons names) and the limits (`text_max` 280, `strokes_max` 64, `points_max` 2000, `stickers_max` 12, `rotation_max` 12). The backend is the single source of truth. |
 | `GET /api/fridges/{slug}` | `{slug, name, capacity, note_ttl_seconds, visible_count}`; `404 fridge_not_found` for an unknown fridge. |
 | `GET /api/fridges/{slug}/notes` | `{at, notes}`: the current view (visible, not expired) ordered by z ascending. With `?at=<ISO-8601 with time zone>` it is the fridge as it was at that instant (see History below); `at` is then echoed in UTC. |
-| `GET /api/fridges/{slug}/calendar?month=YYYY-MM` | `{days:[{date, note_count, visitors}]}`: every UTC day of the month up to today (see History below). |
-| `GET /api/fridges/{slug}/visitors?date=YYYY-MM-DD` | `{date, count}`: the distinct visitors of that UTC day (today by default); see Visitors below. |
-| `POST /api/fridges/{slug}/notes` | Pins a note and answers `201` with the note (`id`, `z`, `created_at`, `expires_at`, `like_count`, `liked` plus the payload). When the fridge is over capacity the oldest visible notes fall. Subject to the rate limit and the text filter below; a body over 64 KiB answers `413 payload_too_large`. |
+| `GET /api/fridges/{slug}/calendar?month=YYYY-MM` | `{days:[{date, note_count, visitors}]}`: every day of the month up to today in the optional `tz` zone (see History below). |
+| `GET /api/fridges/{slug}/visitors?date=YYYY-MM-DD` | `{date, count}`: the distinct visitors on that day in the optional `tz` zone; without `date` or `at`, the lifetime total. |
+| `POST /api/fridges/{slug}/notes` | Pins a note and answers `201` with the note (`id`, `z`, `created_at`, `expires_at`, `stamps`, `my_stamp` plus the payload). When the fridge is over capacity the oldest visible notes fall. Subject to the rate limit and the text filter below; a body over 64 KiB answers `413 payload_too_large`. |
+| `PUT /api/fridges/{slug}/notes/{id}/stamp` | Places or moves the visitor's stamp `{stamp, x, y}` on a note and answers `200 {stamps, my_stamp}`. See Stamps below. |
+| `DELETE /api/fridges/{slug}/notes/{id}/stamp` | Takes the visitor's stamp off and answers `200 {stamps, my_stamp: null}`. |
 | `POST /api/fridges/{slug}/notes/{id}/reports` | Reports a note (no body) and answers `202 {"hidden": bool}`. See Moderation below. |
 | `GET /ws/fridges/{slug}` (WebSocket) | Live notes, presence and ghost cursors. See Realtime below. |
 
@@ -156,6 +174,10 @@ client address from `X-Forwarded-For`: only the app's `TRUSTED_PROXY_HOPS` logic
 
 ## History: time travel and calendar
 
+In the page, memories are reached from the yellow clock on the taskbar. It is labelled "Memories" (icon only on
+narrow screens), its accessible name and tooltip read "Memories · travel to another day", and it opens the
+"Memories · Date/Time Properties" window.
+
 Nothing is snapshotted: notes are immutable and never deleted, so the fridge at any instant is rebuilt from
 the table (`created_at`, `fell_at`, `expires_at`, `status`).
 
@@ -170,8 +192,9 @@ it (a NUL included: it would otherwise cut the value short). Validation of `at`,
 before the fridge lookup, so a bad value on an unknown fridge is `422`.
 
 `GET /api/fridges/{slug}/calendar?month=YYYY-MM` returns `{"days":[{"date":"YYYY-MM-DD","note_count":n,"visitors":0}]}`
-for every UTC day of the month up to today (the whole month for past months, days 1..today for the
-current one). `note_count` is the notes pinned that UTC day and not hidden (fallen and expired notes count:
+for every day of the month up to today (the whole month for past months, days 1..today for the
+current one). Pass an IANA time zone as `tz`, for example `America/Bogota`, to use local day boundaries. The
+frontend sends the viewer's zone. The default is UTC. `note_count` is the notes pinned that day and not hidden (fallen and expired notes count:
 they were pinned that day). `visitors` is that day's visitor total (see Visitors below; `0` for a quiet day). A malformed month (anything but
 `YYYY-MM`) or a future one answers `422 invalid_note` with field `month`; an unknown fridge, `404`.
 
@@ -214,7 +237,8 @@ commit) and nothing is sent when the count did not change. A socket that connect
 `GET /api/fridges/{slug}/visitors` answers `{"date","count"}` with the lifetime total. Add
 `?at=<ISO-8601>` to count through that instant, including visits at the instant itself. The format and
 future-time validation match the notes endpoint. The `?date=YYYY-MM-DD` form continues to return the
-daily total used by the calendar. Use only one filter at a time. Unknown fridges return `404`.
+daily total used by the calendar. The optional `tz` sets the date boundaries and the response date. The
+instants used by `at` stay absolute. Use only one filter at a time. Unknown fridges return `404`.
 
 ## Retention
 
@@ -239,18 +263,27 @@ note that can still be reported would lower its count.
 The full HTTP/WebSocket contract (later endpoints included) is Log entry L39 in
 `odd/tasks/fridge-notes.md`.
 
-## Likes and sharing
+## Stamps and sharing
 
-`PUT /api/fridges/{slug}/notes/{id}/like` adds a like. `DELETE` removes it. Both requests
-are idempotent and return `{like_count, liked}`. A personal change is limited to 60 per hour by
-default (`LIKES_PER_HOUR`). Other sessions get the aggregate count through `note.likes`.
-History shows the count at the selected instant. Migration `0006` keeps the anonymous
-intervals when a note was liked, and the retention job clears the liker identity after
-`RETENTION_DAYS` from the last change.
+A note can carry small stamps, one per visitor, placed where the visitor clicked. The stamp is
+one of `stamps` in `GET /api/catalog`, a catalog of its own whose keys are pixelarticons names
+(`heart`, `star`, `smile`, `sparkles`, `sun`, `coffee`, `music`, `gift`).
+`PUT /api/fridges/{slug}/notes/{id}/stamp` with `{stamp, x, y}` (`x` and `y` are 0–1 inside the
+note) places it, and placing again moves or changes it. `DELETE` takes it off. Both return
+`{stamps, my_stamp}`, are idempotent, work on today's fridge only (`?at=` answers
+`409 past_view_read_only`) and answer `422 invalid_note` with the `field` for an unknown stamp or a
+position outside 0–1. Changing a stamp counts against a personal limit of 60 per hour by default
+(`STAMPS_PER_HOUR`; its former name `LIKES_PER_HOUR` still works); repeating what is already so does
+not. No response, event or share carries how many stamps a note has: every note shows its `stamps`
+(at most the 5 most recent active at that instant, oldest first) and `my_stamp` (the reader's own,
+`null` in history, shares and events). Other sessions get the stamps through `note.stamps`. History
+shows the stamps that were active at the selected instant. Migration `0010` turned every like of
+`0006` into a `heart` stamp keeping the anonymous intervals, and the retention job clears the
+stamper identity after `RETENTION_DAYS` from the last change.
 
 The share window creates a fridge link to `/?at=<ISO>` or a note link to `/n/<id>`. Both link
 types can be copied, and both offer PNGs in story (1080×1920), square (1080×1080) and wide
-(1200×630) formats. Browsers with file sharing can open their native share sheet. Vite adds
+(1200×630) formats. The window prepares all three one at a time, prioritizing the selected format. Browsers with file sharing can open their native share sheet. The frontend server adds
 Open Graph metadata to the local links using `PUBLIC_ORIGIN`. A social site needs to be able to
 reach that origin to fetch the preview.
 
@@ -273,6 +306,7 @@ PostgreSQL `LISTEN/NOTIFY`, so a socket hears the whole fridge whichever worker 
 | `{"type":"note.pinned","note":{…}}` | A note was pinned; `note` is exactly the `Note` of `GET …/notes`. |
 | `{"type":"note.fallen","id","fell_at","reason":"capacity"}` | The oldest note fell because the fridge was full. Always after the `note.pinned` of the note that made it fall. Expiry falls are never sent: clients schedule them from `expires_at`. |
 | `{"type":"note.hidden","id"}` | A note reached the report threshold. |
+| `{"type":"note.stamps","id","stamps":[{stamp,x,y}]}` | The stamps a note shows changed: its (at most 5) most recent ones, oldest first, the same for every socket, never `my_stamp` and never a count. |
 | `{"type":"visitors","date","count"}` | Lifetime visits, right after the first `presence` and whenever the count rises. See Visitors. |
 | `{"type":"cursors","cursors":[{"id","x","y"}]}` | Other visitors' ghost cursors (never your own). |
 
@@ -309,7 +343,12 @@ backoff (0.5 s doubling to 10 s) when it drops, logging every failure.
 its own count when it changes and repeats it every 5 s; the others keep what they last heard for 15 s,
 so the count of a crashed worker disappears by itself. A worker that starts asks the others for
 their counts instead of waiting for the next heartbeat. Counts are eventually consistent: a socket
-can see a count that is a moment behind.
+can see a count that is a moment behind. The page shows it as "N people in the kitchen" on the taskbar at every
+screen size; on narrow ones only the dot and the number are drawn and the sentence stays as the accessible name.
+Click or tap the button to see the kitchen's anonymous names and cursor colors, including your own. The other visitors' cursors appear on the live door while the list is open.
+
+The top plate shows one cell per place on the fridge, with occupied cells colored in and the room left
+printed across the grid. The "About this fridge" footer link opens the project story and credits in a dialog.
 
 **Ghost cursors** are ephemeral: nothing is stored. A cursor `id` is random per connection (16 hex
 characters), never derived from the IP or its hash, so reconnecting gives a new one. Each worker
@@ -329,6 +368,19 @@ npm run lint       # ESLint
 npm test           # Vitest
 npm run build      # type check + production build
 ```
+
+### Search engines
+
+The frontend server (`server.mjs` in production, a Vite middleware in development) writes the
+page metadata into the HTML it serves, in Spanish by default and in English with `?lang=en`.
+`/` and `/about` get a `<title>`, description, canonical link, Open Graph and `twitter:card`
+tags, and a short heading and text inside `#root` that React replaces on mount. Their absolute
+addresses come from `PUBLIC_ORIGIN`: the web server reads the same variable as the API (the
+Dockerfile sets the production origin, and without it the dev server uses `http://localhost:5173`).
+`/n/<id>`, any `?at=` view and `/_render/*` answer `X-Robots-Tag: noindex` (link previews still
+read their Open Graph tags), and a path that is neither an app route nor a file is a real `404`
+page. `public/robots.txt` and `public/sitemap.xml` carry the production origin as written. The
+server passes the visitor's `Accept-Language` to the API when it asks for a card's text.
 
 ### Browser tests
 

@@ -14,6 +14,8 @@ RUN npm run build
 FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+# Canonical and Open Graph addresses of the pages. Compose may override it, like the API's PUBLIC_ORIGIN.
+ENV PUBLIC_ORIGIN=https://fridge-notes.soul-labs.art
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
