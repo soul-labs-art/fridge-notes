@@ -233,7 +233,7 @@ def test_a_note_far_over_the_notify_limit_still_arrives_complete(
     big = note_in(
         texts=[text_in("a" * 280)],
         drawing={"strokes": [stroke(500) for _ in range(4)], "shapes": []},
-        stickers=[sticker(id="1F34E", x=i / 16) for i in range(12)],
+        stickers=[sticker(x=i / 16) for i in range(12)],
     )
     assert len(json.dumps(big)) > 8000
     with connect(a, fridge.slug) as on_a, connect(b, fridge.slug) as on_b:

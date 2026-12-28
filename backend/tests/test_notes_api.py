@@ -1,5 +1,6 @@
 import asyncio
 import copy
+import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -60,7 +61,7 @@ def note_in(**overrides: Any) -> dict[str, Any]:
                 }
             ],
         },
-        "stickers": [{"id": "1F34E", "x": 0.5, "y": 0.25, "rotation": 3.0, "scale": 1.0}],
+        "stickers": [{"id": "d2-apple", "x": 0.5, "y": 0.25, "rotation": 3.0, "scale": 1.0}],
     }
     body.update(overrides)
     return body
@@ -79,7 +80,7 @@ def box(body: str = "Hi!", **overrides: Any) -> dict[str, Any]:
 
 
 def sticker(**overrides: Any) -> dict[str, Any]:
-    return {"id": "1F34E", "x": 0.5, "y": 0.5, "rotation": 0.0, "scale": 1.0} | overrides
+    return {"id": "d2-apple", "x": 0.5, "y": 0.5, "rotation": 0.0, "scale": 1.0} | overrides
 
 
 async def test_keeps_text_and_brush_sizes_when_a_note_is_pinned(
@@ -123,6 +124,7 @@ async def insert_note(
     expires_at: datetime | None = None,
     fell_at: datetime | None = None,
     author_hash: bytes | None = None,
+    stickers: list[dict[str, Any]] | None = None,
 ) -> str:
     note_id = uuid4()
     now = datetime.now(UTC)
@@ -133,7 +135,7 @@ async def insert_note(
                 "drawing, stickers, author_hash, status, report_count, created_at, expires_at, "
                 "fell_at) "
                 "VALUES (:id, :fridge_id, CAST('[]' AS jsonb), 'yellow', 'square', 0.5, 0.5, 0, "
-                "CAST('{\"strokes\":[],\"shapes\":[]}' AS jsonb), CAST('[]' AS jsonb), "
+                'CAST(\'{"strokes":[],"shapes":[]}\' AS jsonb), CAST(:stickers AS jsonb), '
                 ":author_hash, CAST(:status AS note_status), 0, :created_at, :expires_at, :fell_at)"
             ),
             {
@@ -141,6 +143,7 @@ async def insert_note(
                 "fridge_id": fridge.id,
                 "status": status,
                 "author_hash": author_hash,
+                "stickers": json.dumps(stickers or []),
                 "created_at": created_at or now,
                 "expires_at": expires_at or now + timedelta(days=1),
                 "fell_at": fell_at,
@@ -173,7 +176,15 @@ async def test_catalog_is_the_single_source_of_keys_and_limits(client: AsyncClie
         "rotation_max": 12,
     }
     assert catalog["paper_shapes"] == [
-        "square", "heart", "flower", "star", "cloud", "circle", "rounded", "bubble", "badge"
+        "square",
+        "heart",
+        "flower",
+        "star",
+        "cloud",
+        "circle",
+        "rounded",
+        "bubble",
+        "badge",
     ]
     assert catalog["fonts"] == [
         "caveat",
@@ -190,7 +201,14 @@ async def test_catalog_is_the_single_source_of_keys_and_limits(client: AsyncClie
     assert len(set(catalog["stickers"])) == len(catalog["stickers"])
     assert catalog["shapes"]
     assert catalog["stamps"] == [
-        "heart", "star", "smile", "sparkles", "sun", "coffee", "music", "gift"
+        "heart",
+        "star",
+        "smile",
+        "sparkles",
+        "sun",
+        "coffee",
+        "music",
+        "gift",
     ]
     # Every advertised key is accepted by the pin endpoint, so the catalog cannot drift from it.
     assert note_in()["paper"] in {p["key"] for p in catalog["papers"]}

@@ -55,10 +55,6 @@ _d2 = json.loads(Path(__file__).with_name("catalog_d2.json").read_text(encoding=
 LEGACY_SHAPE_ICONS: dict[str, str] = {
     item["key"]: item["icon"] for item in _assets["shapes"]["shapes"]
 }
-LEGACY_STICKER_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = tuple(
-    (group["key"], tuple(item["hexcode"] for item in group["stickers"]))
-    for group in _assets["stickers"]["groups"]
-)
 SHAPES: tuple[str, ...] = tuple(_d2["shapes"])
 STICKER_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = tuple(
     (key, tuple(ids)) for key, ids in _d2["sticker_groups"].items()
@@ -71,8 +67,6 @@ PAPER_KEYS = frozenset(swatch.key for swatch in PAPERS)
 INK_KEYS = frozenset(swatch.key for swatch in INKS)
 FONT_KEYS = frozenset(FONTS)
 STAMP_KEYS = frozenset(STAMPS)
-# Older clients and stored notes keep their original identifiers.
+# Older clients and stored notes keep their original shape identifiers.
 SHAPE_KEYS = frozenset(SHAPES).union(LEGACY_SHAPE_ICONS)
-STICKER_IDS = frozenset(STICKERS).union(
-    sticker for _, ids in LEGACY_STICKER_GROUPS for sticker in ids
-)
+STICKER_IDS = frozenset(STICKERS)

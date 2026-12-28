@@ -1,20 +1,28 @@
-"""The editor's current catalog and compatibility with stickers and figures from earlier notes."""
+"""The editor's current catalog and compatibility with figures from earlier notes.
+
+T9 (S13): OpenMoji stickers (hexcode ids such as `1F34B`) are gone from the catalog. New notes may
+not use them; a note stored before still reads and shares, because only requests are validated.
+"""
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.domain import catalog
-from tests.conftest import MakeFridge
-from tests.test_notes_api import count_notes, note_in, sticker
+from tests.conftest import BuildClient, MakeFridge
+from tests.test_history_api import as_of, ids
+from tests.test_moderation_memories import PNG, FakeRenderer, renderer  # noqa: F401
+from tests.test_notes_api import count_notes, insert_note, note_in, sticker
 
 ASSETS = Path(catalog.__file__).with_name("catalog_assets.json")
 D2_ASSETS = ASSETS.with_name("catalog_d2.json")
 
-# The 40 stickers (and 8 shapes) that notes pinned before T20 may carry: they must stay valid.
+# The 40 OpenMoji stickers that notes pinned before T20 may carry, and the 8 shapes that stay valid.
 OLD_STICKERS = (  # noqa: SIM905
     "1F34E 1F34A 1F34B 1F34C 1F349 1F347 1F353 1F352 1F351 1F34D 1F955 1F33D 1F966 1F345 "
     "1F9C0 1F95A 1F95B 1F35E 1F950 1F355 1F36A 1F370 1F9C1 1F36B 1F36D 1F366 1F369 1F36F "
@@ -42,8 +50,9 @@ async def test_the_catalog_lists_d2_stickers_in_display_groups(client: AsyncClie
     assert len(set(flat)) == len(flat), "no sticker sits in two groups"
     assert len(flat) == 168
     assert all(key.startswith("d2-") for key in flat)
-    assert set(OLD_STICKERS) <= catalog.STICKER_IDS
     assert set(OLD_STICKERS).isdisjoint(flat)
+    assert set(flat) == catalog.STICKER_IDS, "no hexcode id is valid any more"
+    assert set(OLD_STICKERS).isdisjoint(catalog.STICKER_IDS)
 
 
 async def test_the_catalog_lists_vadivam_shapes_and_keeps_the_old_keys_valid(
@@ -59,14 +68,7 @@ async def test_the_catalog_lists_vadivam_shapes_and_keeps_the_old_keys_valid(
 def test_the_json_file_is_the_same_list_as_the_catalog_module() -> None:
     data = json.loads(ASSETS.read_text(encoding="utf-8"))
 
-    stickers = data["stickers"]
-    assert stickers["source"]["package"] == "openmoji"
-    assert stickers["source"]["version"] == "17.0.0"
-    assert stickers["source"]["license"] == "CC-BY-SA-4.0"
-    assert [(g["key"], [s["hexcode"] for s in g["stickers"]]) for g in stickers["groups"]] == [
-        (key, list(hexcodes)) for key, hexcodes in catalog.LEGACY_STICKER_GROUPS
-    ]
-    assert all(s["annotation"] for g in stickers["groups"] for s in g["stickers"])
+    assert set(data) == {"shapes"}, "the OpenMoji sticker list is gone from the file"
     shapes = data["shapes"]
     assert shapes["source"]["package"] == "@oreo-design/doodle-icons"
     assert shapes["source"]["license"] == "MIT"
@@ -135,7 +137,9 @@ async def test_every_sticker_of_every_group_is_accepted_when_pinned(
         assert response.status_code == 201, (batch, response.text)
 
 
-@pytest.mark.parametrize("hexcode", ["1F4A9", "1f34e", "1F34E-FE0F", "", "XYZ", "1F9FF"])
+@pytest.mark.parametrize(
+    "hexcode", ["1F4A9", "1f34e", "1F34E-FE0F", "", "XYZ", "1F9FF", *OLD_STICKERS]
+)
 async def test_a_sticker_outside_the_catalog_is_rejected_and_nothing_is_stored(
     client: AsyncClient, make_fridge: MakeFridge, engine: Any, hexcode: str
 ) -> None:
@@ -154,7 +158,37 @@ async def test_a_sticker_outside_the_catalog_is_rejected_and_nothing_is_stored(
 def test_the_groups_hold_only_valid_ids_and_the_sets_match() -> None:
     flat = [h for _, group in catalog.STICKER_GROUPS for h in group]
     assert list(catalog.STICKERS) == flat
-    legacy = {sticker for _, ids in catalog.LEGACY_STICKER_GROUPS for sticker in ids}
-    assert legacy.union(flat) == catalog.STICKER_IDS
-    assert set(OLD_STICKERS) <= catalog.STICKER_IDS
+    assert set(flat) == catalog.STICKER_IDS
     assert set(catalog.SHAPES).union(catalog.LEGACY_SHAPE_ICONS) == catalog.SHAPE_KEYS
+
+
+async def test_a_stored_note_with_an_old_sticker_still_lists_and_shares(
+    build_client: BuildClient,
+    make_fridge: MakeFridge,
+    engine: AsyncEngine,
+    renderer: FakeRenderer,  # noqa: F811
+) -> None:
+    fridge = await make_fridge()
+    client = await build_client(share_renderer_url=renderer.url)
+    root = f"/api/fridges/{fridge.slug}"
+    old = [sticker(id="1F34B"), sticker(id="2615", x=0.25), sticker(id="d2-apple", x=0.75)]
+    note = await insert_note(engine, fridge, stickers=old)
+    assert "1F34B" not in catalog.STICKER_IDS
+
+    listing = await client.get(f"{root}/notes")
+    assert listing.status_code == 200, listing.text
+    (listed,) = listing.json()["notes"]
+    assert (listed["id"], listed["stickers"]) == (note, old)
+    past = await as_of(client, fridge, datetime.now(UTC))
+    assert ids(past) == [note]
+    assert past.json()["notes"][0]["stickers"] == old
+    view = await client.get(f"{root}/share/view", params={"note": note})
+    assert view.status_code == 200, view.text
+    assert view.json()["notes"][0]["stickers"] == old
+    instant = await client.get(f"{root}/share/view", params={"at": datetime.now(UTC).isoformat()})
+    assert [n["stickers"] for n in instant.json()["notes"]] == [old]
+    metadata = await client.get(f"{root}/share/metadata", params={"note": note})
+    assert metadata.status_code == 200, metadata.text
+    image = await client.get(f"{root}/share/image", params={"note": note, "format": "wide"})
+    assert image.status_code == 200, image.text
+    assert image.content.startswith(PNG)
