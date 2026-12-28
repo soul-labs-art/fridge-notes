@@ -4,6 +4,92 @@ import { readFile } from 'node:fs/promises'
 
 const noteArticle = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
 
+for (const viewport of [{ width: 1278, height: 718 }, { width: 748, height: 844 }, { width: 390, height: 844 }, { width: 320, height: 844 }]) {
+  test(`memory banner reserves space above notes at ${viewport.width}px`, async ({ page }) => {
+    const at = '2025-01-01T12:00:00Z'
+    const note = {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', z: 1, paper: 'yellow', paper_shape: 'square',
+      x: 0.5, y: 0.08, rotation: 0, texts: [{ body: 'Top row', x: 0.1, y: 0.1, rotation: 0, color: 'black', font: 'caveat' }],
+      drawing: { strokes: [], shapes: [] }, stickers: [], created_at: '2025-01-01T11:00:00Z',
+      expires_at: '2025-01-08T11:00:00Z', stamps: [], my_stamp: null,
+    }
+    await page.setViewportSize(viewport)
+    await page.clock.install({ time: new Date('2025-01-02T12:00:00Z') })
+    await page.routeWebSocket('**/ws/**', ws => ws.close())
+    await page.route(/^https?:\/\/[^/]+\/api\//, route => {
+      if (route.request().method() !== 'GET') return route.abort()
+      const url = new URL(route.request().url())
+      if (url.pathname === '/api/catalog') return route.continue()
+      if (url.pathname.endsWith('/notes') || url.pathname.endsWith('/share/view')) return route.fulfill({ json: { at, notes: [note] } })
+      if (url.pathname.endsWith('/visitors')) return route.fulfill({ json: { date: '2025-01-01', count: 0 } })
+      if (url.pathname === '/api/fridges/global') return route.fulfill({ json: { slug: 'global', name: 'global', capacity: 150, note_ttl_seconds: 604800, visible_count: 1 } })
+      return route.abort()
+    })
+    await page.goto(`/?lang=en&at=${encodeURIComponent(at)}`)
+    const banner = page.getByRole('region', { name: 'Read-only memory' })
+    const fridge = page.locator('#fridge')
+    const topNote = noteArticle(page, 'Top row')
+    await expect(banner).toBeVisible()
+    await expect(topNote).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New note' })).toBeDisabled()
+    const brand = page.getByRole('heading', { name: 'fridge-notes' })
+    await expect(brand).toBeVisible()
+    const brandBox = (await brand.boundingBox())!
+    const bannerBox = (await banner.boundingBox())!
+    if (viewport.width < 1000) {
+      const metrics = await banner.evaluate(el => {
+        const stamp = el.querySelector<HTMLElement>('.membar__stamp')!
+        const date = el.querySelector('strong')!
+        const range = document.createRange()
+        range.selectNodeContents(stamp)
+        const style = getComputedStyle(stamp)
+        const intrinsic = range.getBoundingClientRect().width * el.clientWidth / el.getBoundingClientRect().width + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+          + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth)
+        const banner = el.getBoundingClientRect()
+        const fridge = document.querySelector('#fridge')!.getBoundingClientRect()
+        return { stampWidth: stamp.offsetWidth, stampBoundsWidth: stamp.getBoundingClientRect().width, intrinsic, stampBottom: stamp.getBoundingClientRect().bottom,
+          dateTop: date.getBoundingClientRect().top, bannerWidth: banner.width, bannerLeft: banner.left,
+          bannerRight: banner.right, fridgeCenter: (fridge.left + fridge.right) / 2 }
+      })
+      console.log(`${viewport.width}px memory banner bounds: ${JSON.stringify(metrics)}`)
+      expect(metrics.stampWidth).toBeLessThanOrEqual(metrics.intrinsic + 2)
+      expect(metrics.stampBottom).toBeLessThanOrEqual(metrics.dateTop)
+      expect(metrics.bannerWidth).toBeLessThanOrEqual(420)
+      expect(metrics.bannerLeft).toBeGreaterThanOrEqual(12)
+      expect(metrics.bannerRight).toBeLessThanOrEqual(viewport.width - 12)
+      expect(Math.abs((metrics.bannerLeft + metrics.bannerRight) / 2 - metrics.fridgeCenter)).toBeLessThan(2)
+    }
+    expect(brandBox.x + brandBox.width <= bannerBox.x || bannerBox.x + bannerBox.width <= brandBox.x
+      || brandBox.y + brandBox.height <= bannerBox.y || bannerBox.y + bannerBox.height <= brandBox.y).toBe(true)
+    const disjoint = async () => {
+      const b = (await banner.boundingBox())!
+      const f = (await fridge.boundingBox())!
+      expect(b.y + b.height).toBeLessThanOrEqual(f.y + 1)
+    }
+    await disjoint()
+    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom in' }).click()
+    await fridge.focus()
+    await fridge.press('Shift+ArrowDown')
+    await disjoint()
+    await topNote.focus()
+    await expect(topNote).toBeFocused()
+    const visible = await topNote.evaluate(el => {
+      const note = el.getBoundingClientRect()
+      const clip = el.closest('#fridge')!.getBoundingClientRect()
+      return Math.min(note.bottom, clip.bottom) > Math.max(note.top, clip.top)
+        && Math.min(note.right, clip.right) > Math.max(note.left, clip.left)
+    })
+    expect(visible).toBe(true)
+    const back = banner.getByRole('button', { name: 'Back to today' })
+    await back.focus()
+    await expect(back).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(banner).toHaveCount(0)
+    await expect(page).not.toHaveURL(/[?&]at=/)
+    await expect(page.getByRole('button', { name: 'New note' })).toBeEnabled()
+  })
+}
+
 test('PNG render removes filters except note shadows without changing the live fridge or public card', async ({ page }) => {
   const at = '2025-01-01T12:00:00Z'
   const note = {
