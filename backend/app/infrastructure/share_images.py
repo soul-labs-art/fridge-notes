@@ -10,6 +10,9 @@ from app.domain.entities import Stamp
 from app.domain.errors import RateLimitedError
 
 MAX_IMAGE = 8_000_000
+MAX_CACHED_IMAGES = 16
+# A story PNG is about 1.1 MB: all 16 fit at normal sizes, only unusually big images hit this.
+MAX_CACHED_BYTES = 24_000_000
 PNG = b"\x89PNG\r\n\x1a\n"
 # What a card draws that can change without the notes changing: the stamps each note shows.
 CardContents = tuple[tuple[UUID, tuple[Stamp, ...]], ...]
@@ -64,8 +67,10 @@ class ShareImages:
         if await read_contents() != contents:
             raise RendererUnavailable
         self._cache[path] = (contents, png, cutoff + max_age)
-        if len(self._cache) > 16:
-            self._cache.popitem(last=False)
+        cached_bytes = sum(len(item[1]) for item in self._cache.values())
+        while len(self._cache) > MAX_CACHED_IMAGES or cached_bytes > MAX_CACHED_BYTES:
+            _, (_, evicted, _) = self._cache.popitem(last=False)
+            cached_bytes -= len(evicted)
         return png
 
     def _render(self, path: str) -> bytes:

@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { pathToFileURL } from 'node:url'
 import { crc32 } from 'node:zlib'
 import { chromium } from 'playwright-core'
 
@@ -12,9 +13,139 @@ const UUID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 const SLUG = /^[a-z0-9-]{1,64}$/
 const tapeNotice = 'Masking tape: Neitram, "Malerkrepp", https://commons.wikimedia.org/wiki/File:Malerkrepp.jpg. Cropped, straightened and tinted. CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/.'
 const magnetNotice = 'Note magnet: MichaelFrey, "Round Refrigerator magnets", https://commons.wikimedia.org/wiki/File:Round_Refrigerator_magnets.jpg. Cropped, cut out and recolored. CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/.'
-let browser
+// Chromium grows slowly with use, so the shared browser is replaced after this many renders or this
+// long without any, and started again on the next render.
+const RECYCLE_AFTER_RENDERS = 200
+const RECYCLE_AFTER_IDLE_MS = 10 * 60_000
+const HEALTH_PROBE_MS = 2500
+// No extra launch flags: Playwright's headless Chromium already passes --disable-extensions,
+// --disable-background-networking and --disable-dev-shm-usage, and --disable-gpu or --in-process-gpu
+// did not lower peak memory beyond run-to-run noise.
 let active = 0
 let d2Notice
+
+/**
+ * One shared browser, handed out per render. A browser that reached its render limit, sat idle or
+ * crashed is retired: it takes no new renders, is closed once its running renders finish, and only
+ * then is the next one launched, so two browsers never coexist inside the container's memory limit.
+ */
+export function createBrowserHolder({
+  launch,
+  maxRenders = RECYCLE_AFTER_RENDERS,
+  idleMs = RECYCLE_AFTER_IDLE_MS,
+}) {
+  let current
+  let closing
+  let crashed = false
+  let idleTimer
+
+  async function shut(entry) {
+    try {
+      await (await entry.launched).close()
+    } catch {
+      // Already gone or never started.
+    }
+    entry.finished()
+    if (closing === entry.closed) closing = undefined
+  }
+
+  function retire(entry) {
+    if (entry.retired) return
+    entry.retired = true
+    if (current === entry) {
+      current = undefined
+      clearTimeout(idleTimer)
+    }
+    entry.closed = new Promise(resolve => { entry.finished = resolve })
+    closing = entry.closed
+    if (entry.leases === 0) shut(entry)
+  }
+
+  function start() {
+    const entry = { leases: 0, renders: 0, retired: false }
+    entry.launched = launch().then(instance => {
+      entry.browser = instance
+      crashed = false
+      instance.once('disconnected', () => {
+        if (!entry.retired) crashed = true
+        retire(entry)
+      })
+      return instance
+    })
+    entry.launched.catch(() => retire(entry))
+    return entry
+  }
+
+  function release(entry) {
+    entry.leases -= 1
+    if (entry.leases > 0) return
+    if (entry.retired) {
+      shut(entry)
+      return
+    }
+    idleTimer = setTimeout(() => retire(entry), idleMs)
+    idleTimer.unref()
+  }
+
+  return {
+    /** Lend the shared browser for one render; call release() when that render is over. */
+    async acquire() {
+      clearTimeout(idleTimer)
+      while (closing) await closing
+      current ??= start()
+      const entry = current
+      entry.leases += 1
+      entry.renders += 1
+      if (entry.renders >= maxRenders) retire(entry)
+      let browser
+      try {
+        browser = await entry.launched
+      } catch (error) {
+        release(entry)
+        throw error
+      }
+      let released = false
+      return {
+        browser,
+        release() {
+          if (released) return
+          released = true
+          release(entry)
+        },
+      }
+    },
+    /** Never launches a browser: a browser that is not running is not unhealthy, it starts on demand. */
+    async healthy(timeoutMs = HEALTH_PROBE_MS) {
+      if (crashed) return false
+      const entry = current
+      if (!entry?.browser) return true
+      let timer
+      const probe = (async () => {
+        const context = await entry.browser.newContext()
+        try {
+          await context.newPage()
+        } finally {
+          await context.close().catch(() => {})
+        }
+        return entry.browser.isConnected()
+      })()
+      const timeout = new Promise(resolve => {
+        timer = setTimeout(resolve, timeoutMs, false)
+      })
+      try {
+        return await Promise.race([probe, timeout])
+      } catch {
+        // A browser retired while probing was closed on purpose, unless it crashed.
+        return entry.retired && !crashed
+      } finally {
+        clearTimeout(timer)
+        probe.catch(() => {})
+      }
+    },
+  }
+}
+
+const holder = createBrowserHolder({ launch: () => chromium.launch() })
 
 /** Keep the attribution with the PNG, outside the artwork itself. */
 function withAttribution(png, notices) {
@@ -41,10 +172,11 @@ function d2License() {
   return d2Notice
 }
 
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   const url = new URL(request.url, 'http://renderer')
   if (request.method === 'GET' && url.pathname === '/health') {
-    response.writeHead(200).end('ok')
+    const healthy = await holder.healthy()
+    response.writeHead(healthy ? 200 : 503).end(healthy ? 'ok' : 'browser unavailable')
     return
   }
   const format = url.searchParams.get('format')
@@ -71,17 +203,11 @@ createServer(async (request, response) => {
   // Leave time for the API's 25-second request to receive the completed PNG.
   const deadline = performance.now() + 23_000
   const remaining = () => Math.max(1, deadline - performance.now())
+  let lease
   let context
   try {
-    browser ??= chromium.launch().then(instance => {
-      instance.once('disconnected', () => { browser = undefined })
-      return instance
-    }).catch(error => {
-      browser = undefined
-      throw error
-    })
-    const chromiumBrowser = await browser
-    context = await chromiumBrowser.newContext({
+    lease = await holder.acquire()
+    context = await lease.browser.newContext({
       viewport: formats[format],
       deviceScaleFactor: 1,
       locale: lang === 'en' ? 'en-US' : 'es',
@@ -120,6 +246,12 @@ createServer(async (request, response) => {
     response.writeHead(503).end()
   } finally {
     await context?.close().catch(() => {})
+    lease?.release()
     active -= 1
   }
-}).listen(Number(process.env.PORT || 3030), '::')
+})
+
+// Importing this file (for its tests) must not open a port.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  server.listen(Number(process.env.PORT || 3030), '::')
+}

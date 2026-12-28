@@ -1,4 +1,5 @@
 name: fridge-notes
+x-public-origin: &public-origin https://fridge-notes.soul-labs.art
 x-service: &service
   restart: unless-stopped
   cgroup_parent: fridge-notes.slice
@@ -10,7 +11,19 @@ services:
   db:
     <<: *service
     image: postgres:17
+    # Small settings for a small app: shared_buffers 64MB plus at most 40 connections stays inside 192m.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=40
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
     mem_limit: 192m
+    memswap_limit: 192m
     cpus: 0.5
     environment:
       POSTGRES_USER: fridge
@@ -28,11 +41,12 @@ services:
     <<: *service
     image: ghcr.io/soul-labs-art/fridge-notes-api@${API_DIGEST:?}
     mem_limit: 192m
+    memswap_limit: 192m
     cpus: 0.5
     environment:
       DATABASE_URL: postgresql+asyncpg://fridge:${POSTGRES_PASSWORD:?}@db:5432/fridge
       IP_HASH_SECRET: ${IP_HASH_SECRET:?}
-      PUBLIC_ORIGIN: https://fridge-notes.soul-labs.art
+      PUBLIC_ORIGIN: *public-origin
       CORS_ORIGINS: '["https://fridge-notes.soul-labs.art"]'
       TRUSTED_PROXY_HOPS: "2"
       SHARE_RENDERER_URL: http://renderer:3030
@@ -48,9 +62,14 @@ services:
     <<: *service
     image: ghcr.io/soul-labs-art/fridge-notes-web@${WEB_DIGEST:?}
     mem_limit: 128m
+    memswap_limit: 128m
     cpus: 0.5
     environment:
       API_ORIGIN: http://api:8000
+      PUBLIC_ORIGIN: *public-origin
+      # Node's default heap limit here is 259 MiB, above this container's 128m: cap it below so the
+      # garbage collector works harder before the kernel would kill the container.
+      NODE_OPTIONS: --max-old-space-size=80
     depends_on:
       api: {condition: service_healthy}
     healthcheck:
@@ -67,6 +86,7 @@ services:
     <<: *service
     image: ghcr.io/soul-labs-art/fridge-notes-renderer@${RENDERER_DIGEST:?}
     mem_limit: 640m
+    memswap_limit: 640m
     cpus: 1.0
     shm_size: 128m
     init: true
