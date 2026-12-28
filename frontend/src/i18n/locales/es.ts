@@ -73,8 +73,8 @@ const es = {
     group: 'Zoom',
     in: 'Acercar',
     out: 'Alejar',
-    fit: 'Ver todo: la heladera completa',
-    fitShort: 'Ver todo',
+    fit: 'Ajustar: la heladera completa',
+    fitShort: 'Ajustar',
   },
   visitors: {
     file: 'visitantes.txt',
