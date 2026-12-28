@@ -279,11 +279,15 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
           <time dateTime={note.created_at}>{t(`age.${age.unit}`, { n: age.n })}</time>
         </div>
       )}
+      {reveal.revealed && !leaving && !staticNote && own && (
+        <div className="note__top-actions">
+          <WithdrawAction id={note.id} note={root} />
+        </div>
+      )}
       {reveal.revealed && !leaving && !staticNote && (
         <div className="note__actions">
           <LikeAction note={note} readOnly={readOnly} />
           <div className="note__end-actions">
-            {own && <WithdrawAction id={note.id} note={root} />}
             <button
               type="button"
               className="note__act"

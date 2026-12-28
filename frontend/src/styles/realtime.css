@@ -136,8 +136,8 @@
 
 .note__actions {
   position: absolute;
-  right: 4px;
-  left: 4px;
+  right: 3px;
+  left: 3px;
   bottom: 0;
   z-index: 5;
   display: flex;
@@ -152,8 +152,9 @@
   padding-left: var(--fs);
 }
 
-.note[data-fold='br'] .note__actions {
-  padding-right: var(--fs);
+/* Share and report stay in the corner, lifted above the fold: squeezed sideways they would reach the age label. */
+.note[data-fold='br'] .note__end-actions {
+  transform: translateY(calc(var(--fs) * -1));
 }
 
 .note--shaped .note__actions {
@@ -165,6 +166,21 @@
 
 .note__end-actions {
   display: flex;
+}
+
+/* The withdraw trash (S7, L34): flush in the note's top-right corner, over the tape if there is one, apart from the bottom row so it never covers the age label. */
+.note__top-actions {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 6;
+  display: flex;
+  pointer-events: none;
+}
+
+/* A dog-eared top-right corner (ageing.ts) is cut away and folded over: stop short of its crease. */
+.note[data-fold='tr'] .note__top-actions {
+  right: calc(var(--fs) + 3px);
 }
 
 .note__act {
@@ -194,7 +210,13 @@
 
 /* The trash can of a note this browser pinned (S7, L22): red, the only mark of it on the note. */
 .note__act--withdraw {
+  background: transparent;
   color: #c4221f;
+}
+
+/* A silhouette leaves its box corner empty: the trash floats on the fridge there, so it keeps the chip the share and report buttons have. */
+.note--shaped .note__act--withdraw {
+  background: rgba(255, 255, 255, 0.6);
 }
 
 .note__act--withdraw:hover:not(:disabled) {

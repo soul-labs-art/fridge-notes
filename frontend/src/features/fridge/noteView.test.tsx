@@ -220,6 +220,68 @@ describe('the withdraw icon on a note this browser pinned (S7, L22)', () => {
     expect(button.querySelector('svg path')!.getAttribute('d')).toBe(expected)
   })
 
+  it('sits in its own top-right corner container, apart from the bottom actions (L34)', () => {
+    own()
+    const { article } = show(note)
+    fireEvent.focus(article)
+
+    const corner = article.querySelector('.note__top-actions')!
+    const bottom = article.querySelector('.note__actions')!
+    expect(corner.querySelectorAll('button')).toHaveLength(1)
+    expect(corner.contains(trash(article))).toBe(true)
+    expect(bottom.contains(trash(article))).toBe(false)
+    expect(bottom.querySelector('.note__act--withdraw')).toBeNull()
+    // Reading order: the corner first, then the bottom row; the bottom row stays the last child of the note.
+    expect(corner.compareDocumentPosition(bottom) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(article.lastElementChild).toBe(bottom)
+  })
+
+  it('keeps share and report together in the bottom-right container, with the trash gone from it', () => {
+    own()
+    const { article } = show(note)
+    fireEvent.focus(article)
+
+    const labels = Array.from(article.querySelectorAll('.note__actions .note__end-actions button'), (b) => b.getAttribute('aria-label'))
+    expect(labels).toEqual(['Share this note', 'Report this note'])
+  })
+
+  it('mounts no corner container when there is nothing to put in it: at rest, on a note that is not mine', () => {
+    const mine = show(note)
+    own()
+    expect(mine.article.querySelector('.note__top-actions')).toBeNull()
+    mine.unmount()
+
+    useOwnNotes.setState({ keys: {} })
+    const other = show(note)
+    fireEvent.focus(other.article)
+    expect(other.article.querySelector('.note__top-actions')).toBeNull()
+    expect(within(other.article).getByRole('button', { name: 'Share this note' })).toBeTruthy()
+  })
+
+  it('puts the corner container flush at the top right, above the tape, clear of a dog-ear, and chips it on a silhouette', () => {
+    const block = (selector: string) => {
+      const start = realtimeCss.indexOf(`${selector} {`)
+      expect(start, selector).toBeGreaterThanOrEqual(0)
+      return realtimeCss.slice(start, realtimeCss.indexOf('}', start))
+    }
+    const corner = block('.note__top-actions')
+    expect(corner).toMatch(/position:\s*absolute/)
+    expect(corner).toMatch(/\n\s*top:\s*3px/)
+    expect(corner).toMatch(/\n\s*right:\s*3px/)
+    // The bottom row keeps the same margin, so the two corners match; the tape has no z-index, so a higher one puts the trash over it.
+    expect(block('.note__actions')).toMatch(/\n\s*right:\s*3px/)
+    expect(Number(/z-index:\s*(\d+)/.exec(corner)?.[1])).toBeGreaterThan(5)
+    expect(block(".note[data-fold='tr'] .note__top-actions")).toContain('var(--fs)')
+    expect(block('.note--shaped .note__act--withdraw')).toMatch(/background:\s*rgba\(255, 255, 255/)
+    expect(block('.note__act--withdraw')).toMatch(/background:\s*transparent/)
+  })
+
+  it('lifts share and report above a dog-eared bottom-right corner instead of squeezing them into the age label', () => {
+    const lifted = realtimeCss.slice(realtimeCss.indexOf(".note[data-fold='br'] .note__end-actions {"))
+    expect(lifted.slice(0, lifted.indexOf('}'))).toContain('var(--fs)')
+    expect(realtimeCss).not.toMatch(/data-fold='br'\] \.note__actions \{/)
+  })
+
   it('is red, at rest and under the pointer', () => {
     const red = (selector: string) => {
       const start = realtimeCss.indexOf(`${selector} {`)
