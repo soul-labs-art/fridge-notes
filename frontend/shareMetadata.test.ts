@@ -120,6 +120,11 @@ describe('the first paint (index.html)', () => {
   const preloads = [...head.matchAll(/<link rel="preload"[^>]*>/g)].map((match) => match[0])
   const lqips = [...critical.matchAll(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/g)].map((match) => Buffer.from(match[1]!, 'base64'))
 
+  it('carries the Google Search Console verification tag, also after metadata injection', () => {
+    const tag = '<meta name="google-site-verification" content="CWDyRY4Ghgm8LQT6NLx9at58WIydLNHCULLLxn7J3G0" />'
+    expect(head).toContain(tag)
+  })
+
   it('paints the page from an inline style that arrives before the script and the stylesheet', () => {
     expect(critical).not.toBe('')
     expect(template.indexOf('<style>')).toBeLessThan(template.indexOf('<script'))
