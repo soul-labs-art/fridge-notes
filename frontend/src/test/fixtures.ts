@@ -26,8 +26,8 @@ export function makeNote(id: string, ageMs: number, overrides: NoteOverrides = {
     stickers: [],
     created_at: new Date(created).toISOString(),
     expires_at: new Date(created + 7 * DAY).toISOString(),
-    like_count: 0,
-    liked: false,
+    stamps: [],
+    my_stamp: null,
     ...rest,
   }
 }
@@ -72,6 +72,7 @@ export const CATALOG: Catalog = {
     '1F36A', '1F370', '1F9C1', '1F36B', '1F36D', '1F366', '1F369', '1F36F', '2615', '1F375',
     '1F9C3', '1F9CA', '1F374', '1F431', '1F436', '1F430', '1F41D', '1F338', '1F308', '1F496',
   ],
+  stamps: ['heart', 'star', 'smile', 'sparkles', 'sun', 'coffee', 'music', 'gift'],
   limits: { text_max: 280, strokes_max: 64, points_max: 2000, stickers_max: 12, rotation_max: 12 },
 }
 
@@ -90,8 +91,8 @@ export function created(body: NoteIn, id = 'posted-1'): Route {
     z: 100,
     created_at: NOW.toISOString(),
     expires_at: new Date(now + 7 * DAY).toISOString(),
-    like_count: 0,
-    liked: false,
+    stamps: [],
+    my_stamp: null,
   }
   return { status: 201, body: note }
 }

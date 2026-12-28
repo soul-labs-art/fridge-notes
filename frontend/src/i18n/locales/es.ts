@@ -25,10 +25,13 @@ const es = {
     hours: 'hace {{n}} h',
     days: 'hace {{n}} d',
   },
-  like: {
-    count_one: '{{count}} me gusta',
-    count_other: '{{count}} me gusta',
-    button: 'Me gusta esta nota, {{count}}',
+  stamp: {
+    choose: 'Elegir un sello',
+    place: 'Poner el sello en la nota',
+    hint: 'Hacé clic o tocá la nota, o presioná Enter para sellar el centro.',
+    remove: 'Quitar mi sello',
+    mark: 'Sello: {{name}}',
+    names: { heart: 'Corazón', star: 'Estrella', smile: 'Sonrisa', sparkles: 'Destellos', sun: 'Sol', coffee: 'Café', music: 'Música', gift: 'Regalo' },
   },
   share: {
     noteFile: 'nota.txt',

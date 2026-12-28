@@ -174,7 +174,7 @@ test('the calendar opens above the editor and preserves its draft', async ({ pag
   await expect(draft).toHaveValue('Tea for whoever gets here later')
 })
 
-test('two browsers pin concurrently, react, and revisit the same moment', async ({ browser, baseURL }) => {
+test('two browsers pin concurrently, stamp a neighbour’s note, and revisit the same moment', async ({ browser, baseURL }) => {
   const viewport = { width: 1440, height: 900 }
   const a = await browser.newContext({ locale: 'en-US', viewport })
   const b = await browser.newContext({ locale: 'en-US', viewport })
@@ -200,14 +200,20 @@ test('two browsers pin concurrently, react, and revisit the same moment', async 
     }
 
     const one = noteArticle(first, names[0])
-    await expect(one.getByRole('button', { name: /^Like note/ })).toHaveCount(0)
-    // This covers keyboard reveal as well as the same live event in two sessions.
+    const picker = { name: 'Choose a stamp' }
     await one.focus()
-    await one.getByRole('button', { name: 'Like note, 0 likes' }).press('Enter')
-    await expect(one.getByRole('button', { name: 'Like note, 1 like' })).toHaveAttribute('aria-pressed', 'true')
-    const elsewhere = noteArticle(second, names[0])
-    await elsewhere.focus()
-    await expect(elsewhere.getByRole('button', { name: 'Like note, 1 like' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(one.getByRole('button', picker)).toHaveCount(0)
+    // Keyboard placement on the neighbour's note, then public visibility in the owner's session.
+    const neighbour = noteArticle(first, names[1])
+    await neighbour.focus()
+    await neighbour.getByRole('button', picker).press('Enter')
+    await neighbour.getByRole('button', { name: 'Star', exact: true }).press('Space')
+    const place = neighbour.getByRole('button', { name: 'Place stamp on the note' })
+    await expect(place).toBeFocused()
+    await place.press('Enter')
+    await expect(neighbour.getByRole('img', { name: 'Star stamp' })).toBeVisible()
+    const elsewhere = noteArticle(second, names[1])
+    await expect(elsewhere.getByRole('img', { name: 'Star stamp' })).toBeVisible()
 
     const instant = await first.request.get(`${baseURL}/api/fridges/global/share/instant`)
     const { at } = await instant.json()
@@ -215,10 +221,13 @@ test('two browsers pin concurrently, react, and revisit the same moment', async 
     await expect(noteArticle(second, names[1])).toBeVisible()
     await expect(second.getByRole('img', { name: /^Visits through / })).toBeVisible()
     await expect(second.getByRole('button', { name: 'New note' })).toBeDisabled()
-    await noteArticle(second, names[0]).focus()
-    await expect(noteArticle(second, names[0]).getByRole('button', { name: /^Like note/ })).toHaveCount(0)
-    await noteArticle(second, names[0]).getByRole('button', { name: 'Share this note' }).focus()
-    await expect(noteArticle(second, names[0]).getByRole('button', { name: 'Share this note' })).toBeFocused()
+    const remembered = noteArticle(second, names[1])
+    await remembered.focus()
+    await expect(remembered.getByRole('img', { name: 'Star stamp' })).toBeVisible()
+    await expect(remembered.getByRole('button', picker)).toHaveCount(0)
+    await expect(remembered.getByRole('button', { name: 'Place stamp on the note' })).toHaveCount(0)
+    await remembered.getByRole('button', { name: 'Share this note' }).focus()
+    await expect(remembered.getByRole('button', { name: 'Share this note' })).toBeFocused()
   } finally {
     await Promise.all([a.close(), b.close()])
   }

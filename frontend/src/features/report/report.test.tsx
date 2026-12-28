@@ -83,20 +83,26 @@ describe('on-note actions follow hover, focus and touch (L35)', () => {
     expect(reportButton(note)).toBeNull()
   })
 
-  it('paint the heart as soon as it is pressed, and unpaint it if the server refuses', async () => {
+  it('announces a refused stamp without changing the note or losing the placement', async () => {
     const { fetchMock, note } = await fridgeWith()
     let refuse: (reason: Error) => void = () => undefined
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
-      url.endsWith('/like') ? new Promise((_, reject) => { refuse = reject }) : (fetchMock as unknown as typeof fetch)(url, init))
+      url.endsWith('/stamp') ? new Promise((_, reject) => { refuse = reject }) : (fetchMock as unknown as typeof fetch)(url, init))
     fireEvent.mouseEnter(note)
-    const like = note.querySelector('.note__like-button')!
-    expect(like.getAttribute('aria-pressed')).toBe('false')
-
-    fireEvent.click(like)
-    await waitFor(() => expect(like.getAttribute('aria-pressed')).toBe('true'))
+    fireEvent.click(within(note).getByRole('button', { name: 'Choose a stamp' }))
+    fireEvent.click(within(note).getByRole('button', { name: 'Heart' }))
+    const target = within(note).getByRole('button', { name: 'Place stamp on the note' })
+    const reads = fetchMock.mock.calls.length
+    fireEvent.click(target)
+    await waitFor(() => expect(target.getAttribute('aria-disabled')).toBe('true'))
+    expect(within(note).queryByRole('img', { name: 'Heart stamp' })).toBeNull()
     act(() => refuse(new TypeError('Failed to fetch')))
 
-    await waitFor(() => expect(like.getAttribute('aria-pressed')).toBe('false'))
+    expect((await within(note).findByRole('status')).textContent).toBeTruthy()
+    expect(target.getAttribute('aria-disabled')).toBe('false')
+    expect(document.activeElement).toBe(target)
+    expect(within(note).queryByRole('img', { name: 'Heart stamp' })).toBeNull()
+    expect(fetchMock.mock.calls).toHaveLength(reads)
   })
 
   it('never change the note or call the server just by being revealed', async () => {
@@ -116,7 +122,7 @@ describe('on-note actions follow hover, focus and touch (L35)', () => {
     expect(within(note).getByText('body a')).toBeTruthy()
   })
 
-  it('places sharing and reporting together, opposite the like button', async () => {
+  it('keeps sharing and reporting together in the end actions', async () => {
     const { note } = await fridgeWith()
 
     fireEvent.mouseEnter(note)

@@ -1,4 +1,4 @@
-import type { Calendar, Catalog, Fridge, Note, NoteIn, NotesResponse, PinnedNote, Visitors } from './types'
+import type { Calendar, Catalog, Fridge, NoteIn, NoteStamps, NotesResponse, PinnedNote, Stamp, Visitors } from './types'
 
 /** A server error envelope or a failure detected by the client. */
 export class ApiError extends Error {
@@ -119,8 +119,10 @@ export const deleteNote = (slug: string, noteId: string, withdrawKey: string) =>
 export const postReport = (slug: string, noteId: string) =>
   write<{ hidden: boolean }>('POST', `/api/fridges/${encodeURIComponent(slug)}/notes/${encodeURIComponent(noteId)}/reports`)
 
-export const setNoteLike = (slug: string, noteId: string, liked: boolean) =>
-  write<Pick<Note, 'like_count' | 'liked'>>(
-    liked ? 'PUT' : 'DELETE',
-    `/api/fridges/${encodeURIComponent(slug)}/notes/${encodeURIComponent(noteId)}/like`,
+/** Places or replaces the visitor's stamp, or removes it when passed null. */
+export const setNoteStamp = (slug: string, noteId: string, stamp: Stamp | null) =>
+  write<NoteStamps>(
+    stamp ? 'PUT' : 'DELETE',
+    `/api/fridges/${encodeURIComponent(slug)}/notes/${encodeURIComponent(noteId)}/stamp`,
+    stamp ?? undefined,
   )

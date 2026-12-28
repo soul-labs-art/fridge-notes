@@ -26,7 +26,11 @@ interface Props {
 }
 
 /** Pictures the card paints with CSS: they must be decoded before it is photographed. */
-const CARD_IMAGES = ['/collage/kitchen.jpg', '/collage/fridge.jpg', '/collage/kraft.jpg']
+const CARD_IMAGES = [
+  '/collage/kitchen.jpg', '/collage/fridge.jpg', '/collage/kraft.jpg',
+  '/collage/paper/aged-clean.webp', '/collage/paper/aged-foxed.webp',
+  '/collage/paper/crumple-creases.webp', '/collage/paper/crumple-soft.webp',
+]
 /** A card older than this is a memory: the fridge is shown in sepia, as on the canvas. */
 const MEMORY_AFTER_MS = 10 * 60_000
 const NOTE_ID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
@@ -115,7 +119,6 @@ export function ShareCard({ target, format, slug = 'global', render }: Props) {
   const heading = note ? t('share.noteTitle') : t('share.fridgeTitle')
   const loaded = Boolean(view && catalog.data)
   const ready = useReady(root, Boolean(render) && loaded && laidOut && (note || !visits.isPending), view?.notes)
-  const hearts = view?.notes.reduce((sum, item) => sum + item.like_count, 0) ?? 0
   const palette = buildPalette(catalog.data)
   const age = only && view ? ageLabel(only, Date.parse(view.at)) : undefined
   const showLink = !render
@@ -167,11 +170,6 @@ export function ShareCard({ target, format, slug = 'global', render }: Props) {
                 </li>
               )}
               {!note && visits.data && <li>{t('visitors.counter', { value: visits.data.count })}</li>}
-              {view && (
-                <li>
-                  <span className="hrt">♥</span> <b>{note ? (only?.like_count ?? 0) : hearts}</b>
-                </li>
-              )}
               {age && <li>{t(`age.${age.unit}`, { n: age.n })}</li>}
             </ul>
             <p className="share-card__phrase">

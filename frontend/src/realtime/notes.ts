@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 
 import { fridgeKey, notesKey } from '../api/queries'
-import type { Fridge, Note, NotesResponse } from '../api/types'
+import type { Fridge, Note, NoteStamps, NotesResponse } from '../api/types'
 import { forgetOwnNote } from '../store/ownNotes'
 import { useRealtime } from '../store/realtime'
 import type { ServerMessage } from './messages'
@@ -103,7 +103,7 @@ function applyWhenIdle(qc: QueryClient) {
  * the read to end and applies it on top, so a burst of events costs no extra read and never blanks the fridge.
  */
 export function applyNoteEvent(qc: QueryClient, message: NoteEvent) {
-  if (message.type !== 'note.pinned' && message.type !== 'note.likes') forgetOwnNote(message.id)
+  if (message.type !== 'note.pinned' && message.type !== 'note.stamps') forgetOwnNote(message.id)
   if (message.type === 'note.hidden' || message.type === 'note.withdrawn') dropFromViews(qc, message.id)
   if (qc.isFetching({ queryKey: notesKey }) > 0) {
     if (queued.length >= QUEUE_MAX) {
@@ -117,14 +117,16 @@ export function applyNoteEvent(qc: QueryClient, message: NoteEvent) {
   // Not loaded and not loading (a memory is on screen): the next read of the live fridge will be current anyway.
   if (!readNotes(qc)) return
   if (message.type === 'note.pinned') return upsert(qc, message.note)
-  if (message.type === 'note.likes') {
-    qc.setQueryData<NotesResponse>(notesKey, (old) => old && {
-      ...old,
-      notes: old.notes.map((note) => note.id === message.id ? { ...note, like_count: message.like_count } : note),
-    })
-    return
-  }
+  if (message.type === 'note.stamps') return updateNoteStamps(qc, message.id, { stamps: message.stamps })
   retire(qc, message.id, message.type === 'note.fallen' ? 'fall' : 'fade')
+}
+
+/** Broadcasts carry only the public marks; only the visitor's own mutation can replace their private mark. */
+export function updateNoteStamps(qc: QueryClient, id: string, marks: Pick<NoteStamps, 'stamps'> & Partial<NoteStamps>) {
+  qc.setQueryData<NotesResponse>(notesKey, (old) => old && {
+    ...old,
+    notes: old.notes.map((note) => note.id === id ? { ...note, ...marks } : note),
+  })
 }
 
 /**

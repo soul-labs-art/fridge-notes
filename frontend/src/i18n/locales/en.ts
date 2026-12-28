@@ -29,10 +29,13 @@ const en: Messages = {
     hours: '{{n}} h ago',
     days: '{{n}} d ago',
   },
-  like: {
-    count_one: '{{count}} like',
-    count_other: '{{count}} likes',
-    button: 'Like note, {{count}}',
+  stamp: {
+    choose: 'Choose a stamp',
+    place: 'Place stamp on the note',
+    hint: 'Click or tap the note, or press Enter to stamp the centre.',
+    remove: 'Remove my stamp',
+    mark: '{{name}} stamp',
+    names: { heart: 'Heart', star: 'Star', smile: 'Smile', sparkles: 'Sparkles', sun: 'Sun', coffee: 'Coffee', music: 'Music', gift: 'Gift' },
   },
   share: {
     noteFile: 'note.txt',

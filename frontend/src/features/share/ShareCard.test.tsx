@@ -12,11 +12,11 @@ const NOTE_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 
 const apple = { id: '1F34E', x: 0.7, y: 0.7, rotation: 0, scale: 1 }
 const notes = [
-  makeNote('a', HOURS, { like_count: 3, stickers: [apple], texts: [
+  makeNote('a', HOURS, { stamps: [{ stamp: 'heart', x: 0.3, y: 0.6 }], stickers: [apple], texts: [
     { body: 'uno', x: 0.1, y: 0.1, rotation: 30, color: 'black', font: 'caveat' },
     { body: 'dos', x: 0.1, y: 0.5, rotation: -12, color: 'red', font: 'gaegu' },
   ] }),
-  makeNote('b', 2 * HOURS, { x: 0.2, y: 0.3, like_count: 2 }),
+  makeNote('b', 2 * HOURS, { x: 0.2, y: 0.3, stamps: [{ stamp: 'star', x: 0.4, y: 0.2 }] }),
 ]
 
 function openCard(path: string, options: Parameters<typeof mockApi>[0] = {}) {
@@ -52,15 +52,14 @@ describe('the share card looks like the canvas artboard (S22)', () => {
     expect(win.querySelector('svg')).not.toBeNull()
   })
 
-  it('says how many notes, how many visits through that moment and how many hearts, with the date and time', async () => {
+  it('preserves note and visit totals and the timestamp without a reaction total', async () => {
     openCard(`/_render/share?at=${AT}&format=square`)
 
     const win = (await screen.findByText('2 notes')).closest('.sc-win') as HTMLElement
-    const items = [...win.querySelectorAll('.sc-st li')].map((li) => li.textContent)
-
-    expect(items).toContain('2 notes')
-    expect(items).toContain('♥ 5')
     await waitFor(() => expect(win.textContent).toContain('Total visits: 4218'))
+    expect([...win.querySelectorAll('.sc-st li')].map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/Dec 22, 2026.*UTC/), '2 notes', 'Total visits: 4218',
+    ])
     const when = win.querySelector('time')!
     expect(when.getAttribute('datetime')).toBe(NOW.toISOString())
     expect(when.textContent).toMatch(/Dec 22, 2026.*UTC/)
@@ -76,15 +75,16 @@ describe('the share card looks like the canvas artboard (S22)', () => {
     expect(card().querySelector('.sc-tb')?.textContent).toBe('heladera.txt')
   })
 
-  it('shows a single note with its date, hearts, age and where it hangs on the fridge', async () => {
+  it('shows a single note with its date, age, stamp and where it hangs on the fridge', async () => {
     openCard(`/n/${NOTE_ID}`)
 
     await screen.findByRole('article')
     const win = card().querySelector('.sc-win') as HTMLElement
     expect(win.querySelector('.sc-tb')?.textContent).toBe('note.txt')
     expect([...win.querySelectorAll('.sc-st li')].map((li) => li.textContent)).toEqual([
-      expect.stringMatching(/Dec 22, 2026.*UTC/), '♥ 2', '2 h ago',
+      expect.stringMatching(/Dec 22, 2026.*UTC/), '2 h ago',
     ])
+    expect(screen.getByRole('img', { name: 'Star stamp' })).toBeTruthy()
     // The silhouette marks the note's place on the door: 20 % across and 30 % down.
     const marker = card().querySelector('.sc-sil rect[data-note]')!
     expect(Number(marker.getAttribute('x'))).toBeCloseTo(4 + 0.2 * 20, 1)

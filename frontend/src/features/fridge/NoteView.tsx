@@ -12,7 +12,7 @@ import { DrawingLayer } from './DrawingLayer'
 import { fitCanvasText, fontFor, textBoxWidth } from './fonts'
 import { CANVAS } from './drawing'
 import { noteHalfSize } from './geometry'
-import { LikeAction } from './LikeAction'
+import { StampAction, StampMarks } from './LikeAction'
 import { type Palette, inkHex, paperHex } from './palette'
 import { paperShapeOf, safeRect } from './paperShapes'
 import { stickerSource } from './stickerLabels'
@@ -263,6 +263,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
         >
           <NoteWear wear={wear} />
           <NoteCanvas note={note} palette={palette} />
+          <StampMarks note={note} live={!staticNote && !readOnly} />
         </div>
       </div>
       {wear.fold && <i className="note__flap" aria-hidden="true" />}
@@ -286,7 +287,7 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
       )}
       {reveal.revealed && !leaving && !staticNote && (
         <div className="note__actions">
-          <LikeAction note={note} readOnly={readOnly} />
+          {!readOnly && !own && <StampAction note={note} />}
           <div className="note__end-actions">
             <button
               type="button"

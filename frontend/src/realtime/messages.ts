@@ -1,4 +1,4 @@
-import type { Note } from '../api/types'
+import type { Note, Stamp } from '../api/types'
 
 export interface GhostCursor {
   id: string
@@ -14,13 +14,17 @@ export type ServerMessage =
   | { type: 'note.hidden'; id: string }
   /** The visitor who pinned the note withdrew it: it is gone for good, memories included. */
   | { type: 'note.withdrawn'; id: string }
-  | { type: 'note.likes'; id: string; like_count: number }
+  | { type: 'note.stamps'; id: string; stamps: Stamp[] }
   | { type: 'cursors'; cursors: GhostCursor[] }
   /** The lifetime visit count. */
   | { type: 'visitors'; date: string; count: number }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const isUnit = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1
+
+const isStamp = (v: unknown): v is Stamp =>
+  isRecord(v) && typeof v.stamp === 'string' && isUnit(v.x) && isUnit(v.y)
+const areStamps = (v: unknown): v is Stamp[] => Array.isArray(v) && v.every(isStamp)
 
 /** Enough of a note for the fridge to draw it without crashing; the server owns the rest. */
 function isNote(v: unknown): v is Note {
@@ -35,6 +39,7 @@ function isNote(v: unknown): v is Note {
     typeof v.created_at === 'string' &&
     typeof v.expires_at === 'string' &&
     Array.isArray(v.stickers) &&
+    areStamps(v.stamps) &&
     Array.isArray(v.texts) &&
     isRecord(drawing) &&
     Array.isArray(drawing.strokes) &&
@@ -61,15 +66,14 @@ export function parseMessage(data: unknown): ServerMessage | null {
         ? { type: 'visitors', date: value.date, count: value.count }
         : null
     case 'note.pinned':
-      return isNote(value.note) ? { type: 'note.pinned', note: value.note } : null
+      return isNote(value.note) ? { type: 'note.pinned', note: { ...value.note, my_stamp: null } } : null
     case 'note.fallen':
     case 'note.hidden':
     case 'note.withdrawn':
       return typeof value.id === 'string' ? { type: value.type, id: value.id } : null
-    case 'note.likes':
-      return typeof value.id === 'string' && typeof value.like_count === 'number' &&
-        Number.isSafeInteger(value.like_count) && value.like_count >= 0
-        ? { type: 'note.likes', id: value.id, like_count: value.like_count }
+    case 'note.stamps':
+      return typeof value.id === 'string' && areStamps(value.stamps)
+        ? { type: 'note.stamps', id: value.id, stamps: value.stamps }
         : null
     case 'cursors':
       return Array.isArray(value.cursors)

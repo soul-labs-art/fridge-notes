@@ -371,16 +371,8 @@
   grid-column: 1 / -1;
 }
 
-.share-card--story:not(.share-card--note) .sc-st {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-}
-
 .sc-st li {
   overflow-wrap: anywhere;
-}
-
-.hrt {
-  color: #d3202e;
 }
 
 .sc-foot {

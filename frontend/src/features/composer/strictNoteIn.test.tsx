@@ -337,7 +337,7 @@ describe('a pinned note stays the fridge\'s (S8)', () => {
     const found = Array.from(note.querySelectorAll(interactive))
 
     expect(found.map((e) => e.getAttribute('aria-label'))).toEqual([
-      'Like note, 0 likes', 'Share this note', 'Report this note',
+      'Choose a stamp', 'Share this note', 'Report this note',
     ])
     expect(note.querySelector('.note__actions')).toBeTruthy()
   })

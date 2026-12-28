@@ -145,7 +145,7 @@ describe('one click travels', () => {
     expect(backToday('Volver a hoy', 'Recuerdo de solo lectura')).toBeTruthy()
   })
 
-  it('allows sharing in the past while notes and likes stay read-only', async () => {
+  it('allows sharing in the past while notes and stamps stay read-only', async () => {
     await boot()
     await travelTo12th()
 

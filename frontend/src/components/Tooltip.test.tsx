@@ -191,14 +191,14 @@ describe('tooltips', () => {
     for (const [el, text] of expected) expect(hoverText(el), text).toBe(text)
   })
 
-  it('names the like, share and report buttons on a note', async () => {
+  it('names the stamp, share and report buttons on a note', async () => {
     mockApi({ notes: { body: notesBody([makeNote('n1', HOURS)]) } })
     render(<App />)
     const note = await screen.findByRole('article')
     act(() => note.focus())
     fakeTimers()
 
-    expect(hoverText(within(note).getByRole('button', { name: /^Like note/ }))).toBe('Like note, 0 likes')
+    expect(hoverText(within(note).getByRole('button', { name: 'Choose a stamp' }))).toBe('Choose a stamp')
     expect(hoverText(within(note).getByRole('button', { name: 'Share this note' }))).toBe('Share this note')
     expect(hoverText(within(note).getByRole('button', { name: 'Report this note' }))).toBe('Report this note')
   })
