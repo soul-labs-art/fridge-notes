@@ -191,3 +191,25 @@ async def test_changed_contents_render_again_and_replace_the_cached_image() -> N
     await images.image("1000-card", b"d", constant(after))
     assert images.renders == ["1000-card", "1000-card"]
     assert len(images._cache) == 1
+
+
+async def test_requests_that_share_a_key_share_the_image_while_the_content_is_the_same() -> None:
+    images = CountingImages()
+    visitor = b"v"
+
+    first = await images.image("1000-a", visitor, constant(), key="minute")
+    again = await images.image("1000-b", visitor, constant(), key="minute")
+    assert again == first
+    assert images.renders == ["1000-a"]
+
+    changed: CardContents = ((NOTE, ()), (uuid4(), ()))
+    await images.image("1000-c", visitor, constant(changed), key="minute")
+    assert images.renders == ["1000-a", "1000-c"]
+
+
+async def test_hiding_a_note_drops_the_image_cached_under_a_shared_key() -> None:
+    images = CountingImages()
+    await images.image("1000-a", b"v", constant(), key="minute")
+    images.invalidate(NOTE)
+    await images.image("1000-b", b"v", constant(), key="minute")
+    assert images.renders == ["1000-a", "1000-b"]

@@ -42,7 +42,9 @@ class ShareImages:
         visitor: bytes,
         read_contents: Callable[[], Awaitable[CardContents]],
         max_age: float = float("inf"),
+        key: str | None = None,
     ) -> bytes:
+        key = path if key is None else key
         cutoff = monotonic()
         end, count = self._visitors.pop(visitor, (cutoff + 60, 0))
         if end <= cutoff:
@@ -54,9 +56,9 @@ class ShareImages:
             raise RateLimitedError(max(1, int(end - cutoff) + 1))
 
         contents = await read_contents()
-        cached = self._cache.pop(path, None)
+        cached = self._cache.pop(key, None)
         if cached is not None and cached[0] == contents and monotonic() < cached[2]:
-            self._cache[path] = cached
+            self._cache[key] = cached
             return cached[1]
         if not self._renderer_url:
             raise RendererUnavailable
@@ -66,7 +68,7 @@ class ShareImages:
             png = await asyncio.to_thread(self._render, path)
         if await read_contents() != contents:
             raise RendererUnavailable
-        self._cache[path] = (contents, png, cutoff + max_age)
+        self._cache[key] = (contents, png, cutoff + max_age)
         cached_bytes = sum(len(item[1]) for item in self._cache.values())
         while len(self._cache) > MAX_CACHED_IMAGES or cached_bytes > MAX_CACHED_BYTES:
             _, (_, evicted, _) = self._cache.popitem(last=False)

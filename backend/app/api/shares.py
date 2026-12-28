@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from urllib.parse import urlencode
 from uuid import UUID
@@ -21,6 +21,8 @@ router = APIRouter(
 )
 
 FORMAT_SIZE = {"story": (1080, 1920), "square": (1080, 1080), "wide": (1200, 630)}
+# An instant this recent is the live one the share button asked for, not a chosen past moment.
+LIVE_WINDOW = timedelta(minutes=2)
 Format = Literal["story", "square", "wide"]
 SHARE_TEXT = {
     "es": (
@@ -160,11 +162,23 @@ async def get_image(
     query = {"note": str(note_id)} if note_id else {"at": instant.isoformat() if instant else ""}
     language = share_language(lang, request.headers.get("accept-language", ""))
     path = urlencode({"slug": slug, "format": format, "lang": language, **query})
+    # Every click takes a new live instant, so the cache is keyed on its minute: clicks within a
+    # minute reuse the image while the content check still redraws it if anything changed.
+    key = path
+    if instant is not None and timedelta(0) <= datetime.now(UTC) - instant < LIVE_WINDOW:
+        key = urlencode(
+            {
+                "slug": slug,
+                "format": format,
+                "lang": language,
+                "at": instant.replace(second=0, microsecond=0).isoformat(),
+            }
+        )
     # The age shown on a single note can change even with the same content and stamps.
     max_age = 60 if note_id is not None else float("inf")
     try:
         png = await request.app.state.share_images.image(
-            path, identity.hash(client_ip), contents, max_age=max_age
+            path, identity.hash(client_ip), contents, max_age=max_age, key=key
         )
     except RendererUnavailable:
         raise ApiError(503, "share_unavailable") from None
