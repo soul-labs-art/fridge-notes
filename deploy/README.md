@@ -52,12 +52,22 @@ limits are in effect with `systemctl status fridge-notes.slice` (see "Check memo
 Settings that keep a service inside its limit:
 
 - **PostgreSQL** (`db` command flags): `shared_buffers=64MB`, `max_connections=40`, `work_mem=4MB`,
-  `maintenance_work_mem=32MB`. The API pool opens at most 15 connections. To change one, edit the
-  flag in `compose.yaml` and redeploy; the data volume is untouched.
+  `maintenance_work_mem=32MB`. The API pool opens at most 15 connections (5 plus 10 overflow), and
+  `pg_dump` at release and an admin session use a few more. The app's queries (notes of one fridge, a
+  calendar count, a few inserts) are small, so in normal use the container stays well below 192m. This
+  is a realistic bound, not a worst case: in a test, 15 clients each sorting 300000 rows of a warm
+  table made the kernel kill PostgreSQL in 192m, and lowering `work_mem` to 2MB and `max_connections`
+  to 30 did not prevent it either (the memory is not mostly `work_mem`: every backend has its own
+  baseline and a spilling sort writes temporary files), so the values were kept. If PostgreSQL is killed, `restart: unless-stopped`
+  restarts it and `docker inspect` shows `OOMKilled=true` (see "Check memory"). To change one, edit
+  the flag in `compose.yaml` and redeploy; the data volume is untouched.
 - **Renderer** (`renderer/server.mjs`): at most 2 renders at once (a third gets `429`). The shared
   Chromium is closed and relaunched after 200 renders or after 10 minutes without a render, once the
-  renders in flight have finished, so memory it accumulated is returned. Peak memory with two renders
-  is about 450 MiB of the 640 MiB limit.
+  renders in flight have finished, so memory it accumulated is returned. If a close does not finish
+  within 5 s, Chromium is killed before the next one starts. Two renders at once peaked at 553 MiB in
+  the container's cgroup (what the limit is enforced on: Chromium's memory plus file cache), against
+  the 640 MiB limit; `docker stats` showed 337 MiB at the same moment because it leaves out part of the
+  file cache, which the kernel reclaims under pressure.
 - **Renderer health** (`/health`, used by the `compose.yaml` health check): `200` while no browser is
   running (it starts on demand; a probe never launches one), or while the running browser opens a blank
   page; `503` if that page cannot be opened within 2.5 s or the browser crashed and no render has started

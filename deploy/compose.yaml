@@ -11,7 +11,9 @@ services:
   db:
     <<: *service
     image: postgres:17
-    # Small settings for a small app: shared_buffers 64MB plus at most 40 connections stays inside 192m.
+    # Small settings for a small app. Not a worst-case guarantee: 15 clients each sorting 300000 rows
+    # with warm buffers OOM-killed Postgres in 192m, and so did the same load with work_mem=2MB; the
+    # app's own queries are light (see deploy/README.md). A killed db restarts on its own.
     command:
       - postgres
       - -c

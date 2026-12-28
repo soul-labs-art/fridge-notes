@@ -114,3 +114,80 @@ async def test_the_visitor_limit_still_applies() -> None:
         await fetch(images, "1000-one")
     with pytest.raises(RateLimitedError):
         await fetch(images, "1000-one")
+
+
+async def test_an_image_over_the_byte_cap_is_served_but_not_cached() -> None:
+    images = CountingImages()
+    path = f"{24 * MEGABYTE + 1}-huge"
+    assert len(await fetch(images, path)) == 24 * MEGABYTE + 1
+
+    await fetch(images, path, visitor=1)
+    assert images.renders == [path, path]
+    assert len(images._cache) == 0
+
+
+async def test_an_image_exactly_at_the_byte_cap_is_kept() -> None:
+    images = CountingImages()
+    path = f"{24 * MEGABYTE}-exact"
+    await fetch(images, path)
+
+    await fetch(images, path, visitor=1)
+    assert images.renders == [path]
+
+
+async def test_a_big_image_evicts_older_ones_until_the_total_fits() -> None:
+    images = CountingImages()
+    small = [f"{5 * MEGABYTE}-{n}" for n in range(4)]
+    for visitor, path in enumerate(small):
+        await fetch(images, path, visitor)
+    big = f"{20 * MEGABYTE}-big"  # 20 + 4 x 5 = 40 MB: all four older ones must go
+    await fetch(images, big, visitor=10)
+
+    assert list(images._cache) == [big]
+    await fetch(images, big, visitor=11)
+    assert images.renders == [*small, big]
+    await fetch(images, small[3], visitor=12)  # even the newest small one was dropped
+    assert images.renders[-1] == small[3]
+
+
+async def test_a_cache_hit_refreshes_recency_before_the_cap_evicts() -> None:
+    images = CountingImages()
+    first, second, third = (f"{10 * MEGABYTE}-{n}" for n in range(3))
+    await fetch(images, first, visitor=0)
+    await fetch(images, second, visitor=1)
+    await fetch(images, first, visitor=2)  # a hit: `second` is now the oldest
+    await fetch(images, third, visitor=3)  # 30 MB: the oldest goes
+
+    assert list(images._cache) == [first, third]
+    assert images.renders == [first, second, third]
+
+
+async def test_invalidating_unknown_or_evicted_notes_is_safe() -> None:
+    images = CountingImages()
+    images.invalidate(uuid4())  # nothing cached yet
+
+    other: CardContents = ((UUID(int=2), ()),)
+    await images.image(f"{20 * MEGABYTE}-old", b"a", constant(other))
+    await fetch(images, f"{20 * MEGABYTE}-new", visitor=1)  # evicts the first
+    assert list(images._cache) == [f"{20 * MEGABYTE}-new"]
+
+    images.invalidate(UUID(int=2))  # the evicted note's id
+    images.invalidate(uuid4())
+    assert list(images._cache) == [f"{20 * MEGABYTE}-new"]
+    images.invalidate(NOTE)
+    assert len(images._cache) == 0
+
+
+async def test_changed_contents_render_again_and_replace_the_cached_image() -> None:
+    images = CountingImages()
+    before: CardContents = ((NOTE, ()),)
+    after: CardContents = ((NOTE, ()), (UUID(int=3), ()))
+    await images.image("1000-card", b"a", constant(before))
+    await images.image("1000-card", b"b", constant(before))
+    assert images.renders == ["1000-card"]
+
+    await images.image("1000-card", b"c", constant(after))
+    assert images.renders == ["1000-card", "1000-card"]
+    await images.image("1000-card", b"d", constant(after))
+    assert images.renders == ["1000-card", "1000-card"]
+    assert len(images._cache) == 1

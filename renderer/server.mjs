@@ -18,6 +18,8 @@ const magnetNotice = 'Note magnet: MichaelFrey, "Round Refrigerator magnets", ht
 const RECYCLE_AFTER_RENDERS = 200
 const RECYCLE_AFTER_IDLE_MS = 10 * 60_000
 const HEALTH_PROBE_MS = 2500
+// A Chromium that does not answer close() is killed after this long, so it cannot block new renders.
+const CLOSE_TIMEOUT_MS = 5000
 // No extra launch flags: Playwright's headless Chromium already passes --disable-extensions,
 // --disable-background-networking and --disable-dev-shm-usage, and --disable-gpu or --in-process-gpu
 // did not lower peak memory beyond run-to-run noise.
@@ -28,22 +30,43 @@ let d2Notice
  * One shared browser, handed out per render. A browser that reached its render limit, sat idle or
  * crashed is retired: it takes no new renders, is closed once its running renders finish, and only
  * then is the next one launched, so two browsers never coexist inside the container's memory limit.
+ * A close that fails or takes longer than closeTimeoutMs is followed by kill(); the next browser starts
+ * once that has returned, or has itself timed out (the old browser is then dropped and logged).
  */
 export function createBrowserHolder({
   launch,
+  close = instance => instance.close(),
+  kill = instance => instance.kill?.(),
   maxRenders = RECYCLE_AFTER_RENDERS,
   idleMs = RECYCLE_AFTER_IDLE_MS,
+  closeTimeoutMs = CLOSE_TIMEOUT_MS,
 }) {
   let current
   let closing
   let crashed = false
   let idleTimer
 
-  async function shut(entry) {
+  /** Runs action for at most closeTimeoutMs: 'done', 'failed' (it threw) or 'timeout' (still running). */
+  async function bounded(action) {
+    let timer
+    const timedOut = new Promise(resolve => { timer = setTimeout(resolve, closeTimeoutMs, 'timeout') })
     try {
-      await (await entry.launched).close()
+      return await Promise.race([Promise.resolve().then(action).then(() => 'done', () => 'failed'), timedOut])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  async function shut(entry) {
+    let instance
+    try {
+      instance = await entry.launched
     } catch {
-      // Already gone or never started.
+      // Never started: nothing to close.
+    }
+    if (instance && await bounded(() => close(instance)) !== 'done') {
+      // Closing failed or hung: end the process before the next browser starts.
+      if (await bounded(() => kill(instance)) === 'timeout') console.error('Chromium did not exit after kill; dropped it')
     }
     entry.finished()
     if (closing === entry.closed) closing = undefined
@@ -145,7 +168,24 @@ export function createBrowserHolder({
   }
 }
 
-const holder = createBrowserHolder({ launch: () => chromium.launch() })
+// Playwright's Browser has no way to kill its process, so Chromium is launched as a server on loopback
+// (which can be killed) and this process connects to it. A close that never returns is then killed.
+const servers = new WeakMap()
+const holder = createBrowserHolder({
+  async launch() {
+    const server = await chromium.launchServer({ host: '127.0.0.1' })
+    try {
+      const browser = await chromium.connect(server.wsEndpoint())
+      servers.set(browser, server)
+      return browser
+    } catch (error) {
+      await server.kill().catch(() => {})
+      throw error
+    }
+  },
+  close: browser => servers.get(browser).close(),
+  kill: browser => servers.get(browser).kill(),
+})
 
 /** Keep the attribution with the PNG, outside the artwork itself. */
 function withAttribution(png, notices) {
