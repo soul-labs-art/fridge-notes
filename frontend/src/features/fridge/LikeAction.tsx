@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type MouseEvent, useId, useLayoutEffect, useRef, useState } from 'react'
+import { type MouseEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Coffee } from 'pixelarticons/react/Coffee.js'
@@ -16,7 +16,6 @@ import { FRIDGE_SLUG, notesKey, useCatalog } from '../../api/queries'
 import type { Note, NoteStamps, Stamp } from '../../api/types'
 import { errorMessage } from '../../i18n'
 import { updateNoteStamps } from '../../realtime/notes'
-import { toLocal } from '../../ui/scale'
 
 const ART = {
   heart: [Heart, '#b72548'],
@@ -54,15 +53,13 @@ export function StampMarks({ note, live }: { note: NoteStamps; live: boolean }) 
   ))
 }
 
-/** The empty, borderless target supplies offsets relative to the turned paper; remove the root's CSS zoom. */
-function stampAt(event: MouseEvent<HTMLButtonElement>, stamp: string): Stamp {
-  const { clientWidth, clientHeight } = event.currentTarget
-  const axis = (point: number, length: number) => length > 0 ? Math.max(0, Math.min(1, toLocal(point) / length)) : 0.5
-  return event.detail === 0 ? { stamp, x: 0.5, y: 0.5 } : {
-    stamp,
-    x: axis(event.nativeEvent.offsetX, clientWidth),
-    y: axis(event.nativeEvent.offsetY, clientHeight),
-  }
+/** Map screen coordinates to the paper's unit square, without relying on the browser's offset units. */
+function stampAt({ currentTarget, detail, clientX, clientY }: MouseEvent<HTMLButtonElement>, stamp: string): Stamp {
+  const transform = detail === 0 ? null : currentTarget.querySelector('svg')?.getScreenCTM()
+  if (!transform) return { stamp, x: 0.5, y: 0.5 }
+  const { a, b, c, d, e, f } = transform.inverse()
+  const clamp = (point: number) => Math.max(0, Math.min(1, point))
+  return { stamp, x: clamp(a * clientX + c * clientY + e), y: clamp(b * clientX + d * clientY + f) }
 }
 
 export function StampAction({ note }: { note: Note }) {
@@ -73,6 +70,7 @@ export function StampAction({ note }: { note: Note }) {
   const trigger = useRef<HTMLButtonElement>(null)
   const picker = useRef<HTMLDivElement>(null)
   const target = useRef<HTMLButtonElement>(null)
+  const hintLabel = useRef<HTMLSpanElement>(null)
   const hint = useId()
   const close = () => {
     trigger.current?.focus({ preventScroll: true })
@@ -92,8 +90,28 @@ export function StampAction({ note }: { note: Note }) {
     else if (step) target.current?.focus({ preventScroll: true })
   }, [step])
 
-  if (!keys.length) return null
   const placing = step && step !== 'pick' ? step : null
+  useEffect(() => {
+    const label = hintLabel.current
+    if (!placing || !label) return
+
+    // The message lets clicks through to the paper, so read the mouse position against its bounds.
+    const trackMouse = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return
+      const { left, right, top, bottom } = label.getBoundingClientRect()
+      label.toggleAttribute('data-under-pointer',
+        event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom)
+    }
+    const clear = () => label.removeAttribute('data-under-pointer')
+    document.addEventListener('pointermove', trackMouse, { passive: true })
+    document.addEventListener('pointerleave', clear)
+    return () => {
+      document.removeEventListener('pointermove', trackMouse)
+      document.removeEventListener('pointerleave', clear)
+    }
+  }, [placing])
+
+  if (!keys.length) return null
   const active = placing?.stamp ?? note.my_stamp?.stamp ?? 'sparkles'
   return (
     <div className="note__stamp-action" onKeyDown={(event) => {
@@ -138,12 +156,15 @@ export function StampAction({ note }: { note: Note }) {
         <button ref={target} type="button" className="note__stamp-target" aria-label={t('stamp.place')}
           aria-describedby={hint} aria-disabled={mutation.isPending} onClick={(event) => {
             if (!mutation.isPending) mutation.mutate(stampAt(event, placing.stamp))
-          }} />,
+          }}>
+          <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 1 1" preserveAspectRatio="none"
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
+        </button>,
         placing.paper,
       )}
       {(placing || mutation.isError) && (
         <div className={`note__stamp-message${step === 'pick' ? ' note__stamp-message--picker' : ''}`}>
-          {placing && <span id={hint}>{t('stamp.hint')}</span>}
+          {placing && <span ref={hintLabel} className="note__stamp-hint" id={hint}>{t('stamp.hint')}</span>}
           {mutation.isError && <span role="status">{errorMessage(t, mutation.error)}</span>}
         </div>
       )}

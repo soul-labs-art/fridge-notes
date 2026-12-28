@@ -211,7 +211,7 @@ describe('pointer math under the 90 % scale', () => {
     await fridge()
     fireEvent.click(screen.getByRole('button', { name: 'New note' }))
     fireEvent.click(screen.getByRole('button', { name: 'Stickers' }))
-    const item = screen.getAllByRole('button', { name: /Red apple/ })[0]
+    const item = screen.getByRole('button', { name: 'Apple' })
 
     fireEvent.pointerDown(item, { pointerId: 4, button: 0, clientX: 450, clientY: 360 })
     fireEvent.pointerMove(document, { pointerId: 4, clientX: 540, clientY: 450 })

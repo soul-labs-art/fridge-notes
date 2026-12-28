@@ -22,7 +22,9 @@ export function Taskbar() {
   const { t, i18n } = useTranslation()
   const now = useNow()
   const presence = useRealtime((s) => s.presence)
+  const showCursors = useRealtime((s) => s.showCursors)
   const open = useTimeTravel((s) => s.open)
+  const past = useTimeTravel((s) => s.at !== null)
   const sharingFridge = useShare((s) => !!s.target && 'at' in s.target)
   const share = useMutation({
     mutationFn: async (trigger: HTMLButtonElement) => {
@@ -69,11 +71,18 @@ export function Taskbar() {
               </button>
             ))}
           </div>
-          <p className="presence" role="status" data-tip={t('presence.tip')}>
+          <button
+            type="button"
+            className="presence"
+            data-tip={t(showCursors && !past ? 'presence.hideCursors' : 'presence.showCursors')}
+            aria-pressed={showCursors && !past}
+            disabled={past}
+            onClick={() => useRealtime.getState().toggleCursors()}
+          >
             <i aria-hidden="true" data-online={presence !== null} />
             <b className="presence__n" aria-hidden="true">{presence ?? '—'}</b>
-            <span className="presence__text">{presence === null ? t('presence.none') : t('presence.count', { count: presence })}</span>
-          </p>
+            <span className="presence__text" aria-live="polite">{presence === null ? t('presence.none') : t('presence.count', { count: presence })}</span>
+          </button>
           <button
             type="button"
             id={CLOCK_BUTTON_ID}

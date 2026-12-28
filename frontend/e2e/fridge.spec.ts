@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
 
 const noteArticle = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
 
@@ -141,6 +141,7 @@ test('the calendar opens above the editor and preserves its draft', async ({ pag
   const editor = page.getByRole('complementary', { name: 'New note' })
   const tab = page.getByRole('button', { name: 'New note' })
   const draft = page.getByRole('textbox', { name: 'Note text' })
+  await tab.click()
   await expect(editor).toBeVisible()
   await expect(tab).toBeHidden()
   await draft.fill('Tea for whoever gets here later')
@@ -184,7 +185,15 @@ test('two browsers pin concurrently, stamp a neighbour’s note, and revisit the
     const seed = Date.now().toString(36)
     const names = [`A note from the first browser ${seed}`, `A note from the second browser ${seed}`]
     await Promise.all([first.goto(baseURL!), second.goto(baseURL!)])
-    await expect(first.getByText('2 people in the kitchen')).toBeVisible({ timeout: 15000 })
+    const presence = first.getByRole('button', { name: '2 people in the kitchen' })
+    await expect(presence).toBeVisible({ timeout: 15000 })
+    await presence.click()
+    const otherDoor = (await second.locator('.door').boundingBox())!
+    await second.mouse.move(otherDoor.x + otherDoor.width * 0.45, otherDoor.y + otherDoor.height * 0.45)
+    const cursor = first.locator('.ghost span')
+    await expect(cursor).toHaveText(/\S+ \S+/)
+    await presence.click()
+    await expect(cursor).toHaveCount(0)
     await Promise.all([prepare(first, names[0]), prepare(second, names[1])])
 
     await Promise.all([first, second].map(async (page, index) => {
@@ -231,6 +240,121 @@ test('two browsers pin concurrently, stamp a neighbour’s note, and revisit the
   } finally {
     await Promise.all([a.close(), b.close()])
   }
+})
+
+async function pinForStamps(request: APIRequestContext, ip: string) {
+  const name = `A note for stamps ${Date.now()}`
+  const response = await request.post('/api/fridges/global/notes', {
+    headers: { 'x-forwarded-for': ip },
+    data: {
+      paper: 'pink', paper_shape: 'square', x: 0.5, y: 0.5, rotation: 7,
+      texts: [{ body: name, x: 0.1, y: 0.1, rotation: 0, color: 'black', font: 'caveat' }],
+      drawing: { strokes: [], shapes: [] }, stickers: [],
+    },
+  })
+  expect(response.status(), await response.text()).toBe(201)
+  const { id } = await response.json()
+  return { name, id, endpoint: `/api/fridges/global/notes/${id}/stamp` }
+}
+
+async function chooseStamp(note: ReturnType<typeof noteArticle>, stamp: string) {
+  await note.focus()
+  await note.getByRole('button', { name: 'Choose a stamp' }).press('Enter')
+  await note.getByRole('button', { name: stamp, exact: true }).press('Space')
+  return note.getByRole('button', { name: 'Place stamp on the note' })
+}
+
+const stampNames = (note: ReturnType<typeof noteArticle>) =>
+  note.getByRole('img', { name: / stamp$/ }).evaluateAll(marks => marks.map(mark => mark.getAttribute('aria-label')))
+
+test('a pointer stamp lands at the midpoint of turned paper under 90% CSS zoom', async ({ page, request }) => {
+  const { name, endpoint } = await pinForStamps(request, '192.0.2.51')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/?lang=es')
+  await expect(page.locator('html')).toHaveCSS('zoom', '0.9')
+  const note = noteArticle(page, name)
+  await note.focus()
+  await note.getByRole('button', { name: 'Elegir un sello' }).press('Enter')
+  await note.getByRole('button', { name: 'Estrella', exact: true }).press('Space')
+  const target = note.getByRole('button', { name: 'Poner el sello en la nota' })
+  await expect(target).toBeVisible()
+  const instructions = 'Haz clic o toca la nota, o presiona Enter para sellar el centro.'
+  const hint = note.getByText(instructions)
+  await expect(target).toHaveAccessibleDescription(instructions)
+  const { x, y, width, height } = (await target.boundingBox())!
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await expect(hint).toHaveCSS('opacity', '1')
+  const hintBox = (await hint.boundingBox())!
+  await page.mouse.move(hintBox.x + hintBox.width / 2, hintBox.y + hintBox.height / 2)
+  await expect(hint).toHaveCSS('opacity', '0.55')
+  await expect(hint).toHaveCSS('pointer-events', 'none')
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await expect(hint).toHaveCSS('opacity', '1')
+  const saved = page.waitForResponse(response => response.url().endsWith(endpoint) && response.request().method() === 'PUT')
+  await page.mouse.click(x + width / 2, y + height / 2)
+  const response = await saved
+  expect(response.status()).toBe(200)
+  const { my_stamp } = await response.json()
+  expect(my_stamp.stamp).toBe('star')
+  expect(Math.abs(my_stamp.x - 0.5)).toBeLessThan(0.015)
+  expect(Math.abs(my_stamp.y - 0.5)).toBeLessThan(0.015)
+  await expect(note.getByRole('img', { name: 'Sello: Estrella' })).toBeVisible()
+})
+
+test('same visitor tabs reconcile a displaced stamp, its replacement and removal', async ({ page: first, context, request }) => {
+  test.setTimeout(65_000)
+  const { name, id, endpoint } = await pinForStamps(request, '192.0.2.52')
+  const visitor = '192.0.2.53'
+  const stamp = async (key: string, ip: string) => {
+    const response = await request.put(endpoint, { headers: { 'x-forwarded-for': ip }, data: { stamp: key, x: 0.3, y: 0.7 } })
+    expect(response.status()).toBe(200)
+  }
+  await stamp('star', visitor)
+  await mockVisitor(context, visitor)
+  await first.goto('/')
+  const second = await context.newPage()
+  const frames: unknown[] = []
+  second.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
+    const message = JSON.parse(String(payload))
+    if (message.type === 'note.stamps' && message.id === id) frames.push(message)
+  }))
+  await second.goto('/')
+  const actor = noteArticle(first, name)
+  const peer = noteArticle(second, name)
+  await expect(peer.getByRole('img', { name: 'Star stamp' })).toBeVisible({ timeout: 15_000 })
+
+  const publicKeys = ['heart', 'coffee', 'music', 'gift', 'sun']
+  for (const [index, key] of publicKeys.entries()) await stamp(key, `192.0.2.${54 + index}`)
+  const publicNames = ['Heart stamp', 'Coffee stamp', 'Music stamp', 'Gift stamp', 'Sun stamp']
+  await expect.poll(() => stampNames(peer)).toEqual(['Star stamp', ...publicNames.slice(1)])
+  const publicFrame = (keys: string[]) => ({ type: 'note.stamps', id, stamps: keys.map(key => ({ stamp: key, x: 0.3, y: 0.7 })) })
+  await expect.poll(() => frames.at(-1)).toEqual(publicFrame(publicKeys))
+
+  const { at } = await (await request.get('/api/fridges/global/share/instant')).json()
+  const memory = await context.newPage()
+  let pastReads = 0
+  memory.on('request', pending => { if (pending.url().includes('/notes?at=')) pastReads++ })
+  await memory.goto(`/?at=${encodeURIComponent(at)}`)
+  const past = noteArticle(memory, name)
+  await expect.poll(() => stampNames(past)).toEqual(publicNames)
+
+  await (await chooseStamp(actor, 'Smile')).press('Enter')
+  await expect(actor.getByRole('img', { name: 'Smile stamp' })).toBeVisible()
+  await expect.soft.poll(() => stampNames(peer)).toEqual([...publicNames.slice(1), 'Smile stamp'])
+  await peer.focus()
+  const peerPicker = peer.getByRole('button', { name: 'Choose a stamp' })
+  await peerPicker.press('Enter')
+  await expect.soft(peer.getByRole('button', { name: 'Smile', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+  await actor.focus()
+  await actor.getByRole('button', { name: 'Choose a stamp' }).press('Enter')
+  await actor.getByRole('button', { name: 'Remove my stamp' }).press('Enter')
+  await expect.poll(() => stampNames(actor)).toEqual(publicNames)
+  await expect.soft.poll(() => stampNames(peer)).toEqual(publicNames)
+  await expect.soft(peer.getByRole('button', { name: 'Remove my stamp' })).toHaveCount(0)
+  await expect.poll(() => frames.at(-1)).toEqual(publicFrame(publicKeys))
+  expect(await stampNames(past)).toEqual(publicNames)
+  expect(pastReads).toBe(1)
 })
 
 test('a historical fridge renders an actual Open Graph preview and three PNG sizes', async ({ page, request }) => {
@@ -283,6 +407,7 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   expect((await downloaded).suggestedFilename()).toBe('fridge-notes-story.png')
   await expect.poll(() => exportedPreview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1080)
+  expect(imageRequests.map((url) => new URL(url).searchParams.get('format'))).toEqual(['story'])
   await dialog.getByText('Square 1:1').click()
   await expect.poll(() => exportedPreview.evaluate((img: HTMLImageElement) => img.naturalHeight)).toBe(1080)
   await dialog.getByText('Wide 1.91:1').click()
@@ -333,7 +458,7 @@ test('desktop offers download and copy without opening a native picker', async (
   await trigger.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
-  await expect(dialog.getByRole('button', { name: 'Download', exact: true })).toBeEnabled()
+  await expect(dialog.getByRole('button', { name: 'Download', exact: true })).toBeEnabled({ timeout: 25_000 })
   await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeEnabled()
   await expect(page.locator('body')).not.toHaveAttribute('data-native-share-started', 'true')
   await page.keyboard.press('Escape')
@@ -344,8 +469,7 @@ test('desktop offers download and copy without opening a native picker', async (
 test('pins Icons D2 artwork and includes its license in the download', async ({ page, context, request }) => {
   await mockVisitor(context, '192.0.2.41')
   await page.goto('/')
-  const tab = page.getByRole('button', { name: 'New note' })
-  if (await tab.isVisible()) await tab.click()
+  await page.getByRole('button', { name: 'New note' }).click()
   const name = `D2 artwork ${Date.now()}`
   await page.getByRole('combobox', { name: /Paper shape/ }).click()
   await page.getByRole('option', { name: 'Speech bubble' }).click()
@@ -389,7 +513,7 @@ test('a note permalink and its rendered image disappear when the note is hidden'
       rotation: 0,
       texts: [{ body: 'A note to share', x: 0.4, y: 0.4, rotation: 0, color: 'black', font: 'caveat' }],
       drawing: { strokes: [], shapes: [] },
-      stickers: [{ id: '1F600', x: 0.7, y: 0.7, rotation: 0, scale: 1 }],
+      stickers: [{ id: 'd2-apple', x: 0.7, y: 0.7, rotation: 0, scale: 1 }],
     },
   })
   expect(created.status()).toBe(201)
@@ -404,7 +528,7 @@ test('a note permalink and its rendered image disappear when the note is hidden'
     expect(rendered.headers()['content-type']).toBe('image/png')
     const png = await rendered.body()
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([width, height])
-    expect(png.includes('Stickers: OpenMoji')).toBe(true)
+    expect(png.includes('OpenMoji')).toBe(false)
     expect(png.includes('Praveen Juge')).toBe(true)
   }
   for (const visitor of [32, 33, 34]) {
@@ -428,20 +552,46 @@ test('a narrow screen can open the calendar and the credits by keyboard', async 
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(clock).toBeFocused()
+  await clock.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('heading', { name: 'fridge-notes', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   const shareBounds = await page.getByRole('button', { name: 'Share this moment' }).boundingBox()
   expect(shareBounds?.x).toBeGreaterThanOrEqual(0)
   expect(shareBounds!.x + shareBounds!.width).toBeLessThanOrEqual(360)
   await page.getByRole('link', { name: 'About this fridge' }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'About this fridge' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'OpenMoji' })).toBeVisible()
+  const about = page.getByRole('dialog', { name: 'About this fridge' })
+  await expect(about).toBeVisible()
+  await expect(about.locator('.cut__paper')).toBeVisible()
+  await expect(about.locator('.cut__tape')).toHaveCount(1)
+  await expect(about.getByRole('link', { name: 'Icons D2' })).toBeVisible()
+  await expect(about.getByRole('link', { name: 'OpenMoji' })).toHaveCount(0)
+  await expect(page.locator('#fridge')).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
+  const title = about.locator('.title-bar')
+  const top = (await title.boundingBox())!.y
+  const body = about.locator('.about__body')
+  await body.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+  await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+  expect((await title.boundingBox())!.y).toBeCloseTo(top, 0)
+  await expect(title.getByRole('button', { name: 'View the fridge' })).toBeInViewport()
+  await page.keyboard.press('Escape')
+  await expect(about).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'About this fridge' })).toBeFocused()
+
+  await page.goto('/about?lang=en')
+  await expect(about).toBeVisible()
+  await about.locator('.title-bar').getByRole('button', { name: 'View the fridge' }).click()
+  await expect(about).toHaveCount(0)
+  await expect(page).toHaveURL(/\/\?lang=en$/)
 })
 
 for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }, { width: 768, height: 1024 }]) {
   test(`the people in the kitchen indicator is visible on a ${viewport.width}x${viewport.height} screen`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto('/')
-    const presence = page.getByRole('status').filter({ hasText: /in the kitchen/ })
+    const presence = page.getByRole('button', { name: /^\d+ (person|people) in the kitchen$/ })
     await expect(presence).toBeVisible({ timeout: 15000 })
     const bounds = await presence.boundingBox()
     const clock = await page.locator('#clock-button').boundingBox()

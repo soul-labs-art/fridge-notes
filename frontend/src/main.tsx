@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import '98.css'
@@ -22,11 +22,22 @@ import './styles/travel.css'
 import './styles/share.css'
 import './styles/compact.css'
 import './styles/tooltip.css'
-import App from './App'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <AppErrorBoundary><App /></AppErrorBoundary>
-  </StrictMode>,
-)
+const loadPage = () => location.pathname === '/_render/share'
+  ? import('./features/share/RenderShare')
+  : import('./App')
+
+function mount() {
+  // The renderer needs the card and its assets, without loading the editor or opening a socket.
+  const Page = lazy(loadPage)
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <AppErrorBoundary>
+        <Suspense fallback={null}><Page /></Suspense>
+      </AppErrorBoundary>
+    </StrictMode>,
+  )
+}
+
+mount()

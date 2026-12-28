@@ -82,8 +82,8 @@ or `month`). The frontend translates the codes. Codes: `invalid_note`
 | `GET /api/catalog` | Allowed paper/ink/font/shape/sticker keys, the `stamps` keys (pixelarticons names) and the limits (`text_max` 280, `strokes_max` 64, `points_max` 2000, `stickers_max` 12, `rotation_max` 12). The backend is the single source of truth. |
 | `GET /api/fridges/{slug}` | `{slug, name, capacity, note_ttl_seconds, visible_count}`; `404 fridge_not_found` for an unknown fridge. |
 | `GET /api/fridges/{slug}/notes` | `{at, notes}`: the current view (visible, not expired) ordered by z ascending. With `?at=<ISO-8601 with time zone>` it is the fridge as it was at that instant (see History below); `at` is then echoed in UTC. |
-| `GET /api/fridges/{slug}/calendar?month=YYYY-MM` | `{days:[{date, note_count, visitors}]}`: every UTC day of the month up to today (see History below). |
-| `GET /api/fridges/{slug}/visitors?date=YYYY-MM-DD` | `{date, count}`: the distinct visitors of that UTC day (today by default); see Visitors below. |
+| `GET /api/fridges/{slug}/calendar?month=YYYY-MM` | `{days:[{date, note_count, visitors}]}`: every day of the month up to today in the optional `tz` zone (see History below). |
+| `GET /api/fridges/{slug}/visitors?date=YYYY-MM-DD` | `{date, count}`: the distinct visitors on that day in the optional `tz` zone; without `date` or `at`, the lifetime total. |
 | `POST /api/fridges/{slug}/notes` | Pins a note and answers `201` with the note (`id`, `z`, `created_at`, `expires_at`, `stamps`, `my_stamp` plus the payload). When the fridge is over capacity the oldest visible notes fall. Subject to the rate limit and the text filter below; a body over 64 KiB answers `413 payload_too_large`. |
 | `PUT /api/fridges/{slug}/notes/{id}/stamp` | Places or moves the visitor's stamp `{stamp, x, y}` on a note and answers `200 {stamps, my_stamp}`. See Stamps below. |
 | `DELETE /api/fridges/{slug}/notes/{id}/stamp` | Takes the visitor's stamp off and answers `200 {stamps, my_stamp: null}`. |
@@ -192,8 +192,9 @@ it (a NUL included: it would otherwise cut the value short). Validation of `at`,
 before the fridge lookup, so a bad value on an unknown fridge is `422`.
 
 `GET /api/fridges/{slug}/calendar?month=YYYY-MM` returns `{"days":[{"date":"YYYY-MM-DD","note_count":n,"visitors":0}]}`
-for every UTC day of the month up to today (the whole month for past months, days 1..today for the
-current one). `note_count` is the notes pinned that UTC day and not hidden (fallen and expired notes count:
+for every day of the month up to today (the whole month for past months, days 1..today for the
+current one). Pass an IANA time zone as `tz`, for example `America/Bogota`, to use local day boundaries. The
+frontend sends the viewer's zone. The default is UTC. `note_count` is the notes pinned that day and not hidden (fallen and expired notes count:
 they were pinned that day). `visitors` is that day's visitor total (see Visitors below; `0` for a quiet day). A malformed month (anything but
 `YYYY-MM`) or a future one answers `422 invalid_note` with field `month`; an unknown fridge, `404`.
 
@@ -236,7 +237,8 @@ commit) and nothing is sent when the count did not change. A socket that connect
 `GET /api/fridges/{slug}/visitors` answers `{"date","count"}` with the lifetime total. Add
 `?at=<ISO-8601>` to count through that instant, including visits at the instant itself. The format and
 future-time validation match the notes endpoint. The `?date=YYYY-MM-DD` form continues to return the
-daily total used by the calendar. Use only one filter at a time. Unknown fridges return `404`.
+daily total used by the calendar. The optional `tz` sets the date boundaries and the response date. The
+instants used by `at` stay absolute. Use only one filter at a time. Unknown fridges return `404`.
 
 ## Retention
 
@@ -343,10 +345,10 @@ so the count of a crashed worker disappears by itself. A worker that starts asks
 their counts instead of waiting for the next heartbeat. Counts are eventually consistent: a socket
 can see a count that is a moment behind. The page shows it as "N people in the kitchen" on the taskbar at every
 screen size; on narrow ones only the dot and the number are drawn and the sentence stays as the accessible name.
+Click or tap this button to toggle the other visitors' cursors and their anonymous nicknames on the live door.
 
-The top plate turns `capacity - visible_count` into plain text ("Room for 147 more notes", "Room for 1 more note",
-"The fridge is full"), with no bar; it never says which note falls next. The footer link to the project page and
-credits reads "About this fridge".
+The top plate shows one cell per place on the fridge, with occupied cells colored in and the room left
+printed across the grid. The "About this fridge" footer link opens the project story and credits in a dialog.
 
 **Ghost cursors** are ephemeral: nothing is stored. A cursor `id` is random per connection (16 hex
 characters), never derived from the IP or its hash, so reconnecting gives a new one. Each worker

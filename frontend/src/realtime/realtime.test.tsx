@@ -159,6 +159,7 @@ describe('live notes', () => {
     receive(socket, { type: 'note.fallen', id: 'a', fell_at: NOW.toISOString(), reason: 'capacity' })
 
     expect(a.classList.contains('note--fall')).toBe(true)
+    expect(a.classList.contains('note--fade')).toBe(false)
     expect(screen.getByRole('article', { name: 'body b' }).classList.contains('note--fall')).toBe(false)
     fireEvent.animationEnd(a)
     await waitFor(() => expect(notesOnScreen()).toEqual(['body b']))
@@ -193,6 +194,7 @@ describe('live notes', () => {
     receive(socket, { type: 'note.hidden', id: 'a' })
 
     expect(a.classList.contains('note--fade')).toBe(true)
+    expect(a.classList.contains('note--fall')).toBe(false)
     fireEvent.animationEnd(a)
     await waitFor(() => expect(notesOnScreen()).toEqual(['body b']))
   })
@@ -349,6 +351,10 @@ describe('ghost cursors', () => {
     await screen.findByText(/The fridge is empty/)
 
     receive(socket, { type: 'cursors', cursors: [{ id: 'aaaa', x: 0.25, y: 0.5 }, { id: 'bbbb', x: 0.8, y: 0.1 }] })
+    expect(ghosts()).toHaveLength(0)
+    const presence = screen.getByRole('button', { name: /people in the kitchen/ })
+    fireEvent.click(presence)
+    expect(presence.getAttribute('aria-pressed')).toBe('true')
     expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['aaaa', 'bbbb'])
     expect(ghosts()[0].style.left).toBe('25%')
     expect(ghosts()[0].style.top).toBe('50%')
@@ -356,6 +362,9 @@ describe('ghost cursors', () => {
     const name = ghosts()[0].textContent
     expect(name).toMatch(/\w+ \w+/)
     expect(ghosts()[1].textContent).not.toBe(name)
+    fireEvent.click(presence)
+    expect(ghosts()).toHaveLength(0)
+    fireEvent.click(presence)
 
     skew = 2000
     receive(socket, { type: 'cursors', cursors: [{ id: 'aaaa', x: 0.3, y: 0.55 }] })
@@ -371,6 +380,7 @@ describe('ghost cursors', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
     const { socket } = await connect()
     await screen.findByText(/The fridge is empty/)
+    fireEvent.click(screen.getByRole('button', { name: /people in the kitchen/ }))
 
     receive(socket, { type: 'cursors', cursors: [{ id: 'ok', x: 0.5, y: 0.5 }, { id: 'bad', x: 2, y: 0.5 }, { id: 'worse', x: 'a', y: 0 }, { x: 0.1, y: 0.1 }] })
     expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['ok'])
@@ -466,19 +476,37 @@ describe('a note withdrawn by its owner leaves every view, like one removed by m
     expect(parseMessage(JSON.stringify({ type: 'note.withdrawn', id: 7 }))).toBeNull()
   })
 
-  it('fades the note off the fridge, keeps the others and moves the capacity count once', async () => {
+  it.each([
+    [false, 'note--fall'],
+    [true, 'note--fade'],
+  ])('animates a withdrawal with %s reduced motion as %s and moves the capacity count once', async (reduce, animation) => {
+    if (reduce) vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener() {}, removeEventListener() {} }))
     const { socket } = await connect({ notes: { body: notesBody([makeNote('a', HOURS), makeNote('b', HOURS, { x: 0.2 })]) } })
     const a = await screen.findByRole('article', { name: 'body a' })
     await screen.findByText('Room for 148 more notes')
+    fireEvent.mouseEnter(a)
+    expect(within(a).getByRole('button', { name: 'Share this note' })).toBeTruthy()
 
     receive(socket, { type: 'note.withdrawn', id: 'a' })
-    receive(socket, { type: 'note.withdrawn', id: 'a' })
 
-    expect(a.classList.contains('note--fade')).toBe(true)
-    expect(screen.getByRole('article', { name: 'body b' }).classList.contains('note--fade')).toBe(false)
+    expect(a.classList.contains(animation)).toBe(true)
+    expect(a.classList.contains(reduce ? 'note--fall' : 'note--fade')).toBe(false)
+    expect(within(a).queryAllByRole('button')).toHaveLength(0)
+    expect(a.tabIndex).toBe(-1)
     expect(await screen.findByText('Room for 149 more notes')).toBeTruthy()
+
+    receive(socket, { type: 'note.withdrawn', id: 'a' })
+
+    expect(document.querySelectorAll('.note--fade, .note--fall')).toHaveLength(1)
+    expect(screen.getByRole('article', { name: 'body a' })).toBe(a)
+    expect(a.classList.contains(animation)).toBe(true)
+    expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
     fireEvent.animationEnd(a)
     await waitFor(() => expect(notesOnScreen()).toEqual(['body b']))
+
+    receive(socket, { type: 'note.withdrawn', id: 'a' })
+
+    expect(notesOnScreen()).toEqual(['body b'])
     expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
   })
 

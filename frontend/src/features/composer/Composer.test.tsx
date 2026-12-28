@@ -191,8 +191,8 @@ describe('building the note', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Red ink' }))
     stroke([[0.75, 0.75], [0.8, 0.8]])
     pickFrom('Shapes', 'Star')
-    pickFrom('Stickers', 'Red apple')
-    const sticker = screen.getByRole('group', { name: 'Red apple' })
+    pickFrom('Stickers', 'Apple')
+    const sticker = screen.getByRole('group', { name: 'Apple' })
     for (const key of ['ArrowRight', 'ArrowDown', ']', '+']) fireEvent.keyDown(sticker, { key })
 
     fireEvent.click(pinButton())
@@ -222,7 +222,7 @@ describe('building the note', () => {
         ],
         shapes: [{ shape: 'star', x: 0.5, y: 0.5, size: 0.22, rotation: 0, color: 'red' }],
       },
-      stickers: [{ id: '1F34E', x: 0.52, y: 0.52, rotation: 10, scale: 1.1 }],
+      stickers: [{ id: 'd2-apple', x: 0.52, y: 0.52, rotation: 10, scale: 1.1 }],
     } satisfies NoteIn)
     const [url, init] = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST')!
     expect(url).toBe('/api/fridges/global/notes')
@@ -259,8 +259,8 @@ describe('building the note', () => {
     const fetchMock = mockApi({})
     render(<App />)
     await openComposer()
-    pickFrom('Stickers', 'Red apple')
-    const sticker = screen.getByRole('group', { name: 'Red apple' })
+    pickFrom('Stickers', 'Apple')
+    const sticker = screen.getByRole('group', { name: 'Apple' })
 
     fireEvent.keyDown(sticker, { key: 'ArrowLeft' })
     fireEvent.keyDown(sticker, { key: 'ArrowUp', shiftKey: true })
@@ -269,7 +269,7 @@ describe('building the note', () => {
     fireEvent.keyDown(sticker, { key: '+' })
     const body = await pinWithEnter(fetchMock)
 
-    expect(body.stickers).toStrictEqual([{ id: '1F34E', x: 0.48, y: 0.42, rotation: -10, scale: 1.2 }])
+    expect(body.stickers).toStrictEqual([{ id: 'd2-apple', x: 0.48, y: 0.42, rotation: -10, scale: 1.2 }])
   })
 
   it('drags a sticker from the picker onto the note and then moves it on the note', async () => {
@@ -287,18 +287,18 @@ describe('building the note', () => {
     fireEvent.pointerUp(sticker, { pointerId: 2, ...at(0.7, 0.6) })
     const body = await pinWithEnter(fetchMock)
 
-    expect(body.stickers).toStrictEqual([{ id: '1F352', x: 0.7, y: 0.6, rotation: 0, scale: 1 }])
+    expect(body.stickers).toStrictEqual([{ id: 'd2-cherry', x: 0.7, y: 0.6, rotation: 0, scale: 1 }])
   })
 
   it('removes the selected sticker', async () => {
     mockApi({})
     render(<App />)
     await openComposer()
-    pickFrom('Stickers', 'Red apple')
+    pickFrom('Stickers', 'Apple')
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete selected element' }))
 
-    expect(screen.queryByRole('group', { name: 'Red apple' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Apple' })).toBeNull()
     expect(pinButton().disabled).toBe(true)
   })
 
@@ -377,8 +377,8 @@ describe('limits from the catalog', () => {
     render(<App />)
     await openComposer()
 
-    pickFrom('Stickers', 'Red apple')
-    pickFrom('Stickers', 'Lemon')
+    pickFrom('Stickers', 'Apple')
+    pickFrom('Stickers', 'Carrot')
     fireEvent.click(screen.getByRole('button', { name: 'Stickers' }))
     const third = screen.getByRole('button', { name: 'Banana' })
     fireEvent.click(third)
@@ -733,15 +733,15 @@ describe('errors keep the draft and speak es and en', () => {
   })
 })
 
-describe('stickers are OpenMoji images', () => {
-  it('renders each sticker of a note as an <img> of its local OpenMoji file, named in es and en', async () => {
+describe('supported D2 stickers', () => {
+  it('renders each sticker of a note as its local D2 image, named in es and en', async () => {
     mockApi({
       notes: {
         body: notesBody([
           makeNote('s', 3_600_000, {
             stickers: [
-              { id: '1F34E', x: 0.2, y: 0.3, rotation: 15, scale: 1.5 },
-              { id: '1F600', x: 0.7, y: 0.6, rotation: 0, scale: 1 },
+              { id: 'd2-apple', x: 0.2, y: 0.3, rotation: 15, scale: 1.5 },
+              { id: 'd2-carrot', x: 0.7, y: 0.6, rotation: 0, scale: 1 },
             ],
           }),
         ]),
@@ -751,30 +751,34 @@ describe('stickers are OpenMoji images', () => {
 
     const note = await screen.findByRole('article')
     const images = Array.from(note.querySelectorAll('img'))
-    expect(images.map((i) => i.getAttribute('src'))).toEqual(['/stickers/1F34E.svg', '/stickers/1F600.svg'])
-    expect(images.map((i) => i.getAttribute('alt'))).toEqual(['Red apple', 'grinning face'])
+    expect(images.map((i) => i.getAttribute('src'))).toEqual(['/stickers/d2/apple.svg', '/stickers/d2/carrot.svg'])
+    expect(images.map((i) => i.getAttribute('alt'))).toEqual(['Apple', 'Carrot'])
     const first = images[0].closest<HTMLElement>('[data-sticker]')!
     expect(first.style.left).toBe('20%')
     expect(first.style.top).toBe('30%')
 
     fireEvent.click(screen.getByRole('button', { name: 'Español' }))
-    expect(Array.from(note.querySelectorAll('img')).map((i) => i.getAttribute('alt'))).toEqual(['Manzana roja', 'Cara sonriente'])
+    expect(Array.from(note.querySelectorAll('img')).map((i) => i.getAttribute('alt'))).toEqual(['Manzana', 'Zanahoria'])
   })
 
-  it('lists the 40 catalog stickers in the picker and shows the chosen one on the note canvas', async () => {
+  it('lists the supported catalog sticker groups and shows the chosen artwork on the note canvas', async () => {
     mockApi({})
     render(<App />)
     await openComposer()
 
     fireEvent.click(screen.getByRole('button', { name: 'Stickers' }))
-    const tray = screen.getByRole('group', { name: 'Stickers' })
-    const trayImages = Array.from(tray.querySelectorAll('img'))
-    expect(trayImages).toHaveLength(40)
-    expect(trayImages.map((i) => i.getAttribute('src'))).toEqual(CATALOG.stickers.map((h) => `/stickers/${h}.svg`))
-    fireEvent.click(within(tray).getByRole('button', { name: 'Red apple' }))
+    const [tray, groups] = screen.getAllByRole('group', { name: 'Stickers' })
+    const tabs = within(groups).getAllByRole('button')
+    expect(tabs).toHaveLength(CATALOG.sticker_groups!.length)
+    const artwork = CATALOG.sticker_groups!.flatMap((_group, i) => {
+      fireEvent.click(tabs[i])
+      return Array.from(tray.querySelectorAll('img'), (img) => img.getAttribute('src'))
+    })
+    expect(artwork).toEqual(CATALOG.stickers.map((id) => `/stickers/d2/${id.slice(3)}.svg`))
 
-    const image = within(canvas()).getByRole('img', { name: 'Red apple' })
-    expect(image.getAttribute('src')).toBe('/stickers/1F34E.svg')
+    fireEvent.click(within(groups).getByRole('button', { name: 'Food' }))
+    fireEvent.click(within(tray).getByRole('button', { name: 'Apple' }))
+    expect(within(canvas()).getByRole('img', { name: 'Apple' }).getAttribute('src')).toBe('/stickers/d2/apple.svg')
   })
 })
 

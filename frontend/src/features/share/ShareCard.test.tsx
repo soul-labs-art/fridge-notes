@@ -5,14 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../../App'
 import i18n from '../../i18n'
-import { HOURS, NOW, makeNote, mockApi } from '../../test/fixtures'
+import { HOURS, NOW, SAVED_STICKERS, makeNote, mockApi } from '../../test/fixtures'
 
 const css = readFileSync('src/styles/share.css', 'utf8')
 const NOTE_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 
-const apple = { id: '1F34E', x: 0.7, y: 0.7, rotation: 0, scale: 1 }
 const notes = [
-  makeNote('a', HOURS, { stamps: [{ stamp: 'heart', x: 0.3, y: 0.6 }], stickers: [apple], texts: [
+  makeNote('a', HOURS, { stamps: [{ stamp: 'heart', x: 0.3, y: 0.6 }], stickers: SAVED_STICKERS, texts: [
     { body: 'uno', x: 0.1, y: 0.1, rotation: 30, color: 'black', font: 'caveat' },
     { body: 'dos', x: 0.1, y: 0.5, rotation: -12, color: 'red', font: 'gaegu' },
   ] }),
@@ -101,13 +100,22 @@ describe('the share card looks like the canvas artboard (S22)', () => {
     expect(boxes.map((b) => [b.textContent, b.style.transform])).toContainEqual(['dos', 'rotate(-12deg)'])
   })
 
+  it('keeps the shared note and draws only supported sticker artwork (S13)', async () => {
+    openCard(`/_render/share?at=${AT}&format=story`)
+
+    await screen.findByText('2 notes')
+    const note = within(card()).getByRole('article', { name: 'uno dos' })
+    expect(Array.from(note.querySelectorAll('[data-sticker]'), (el) => el.getAttribute('data-sticker'))).toEqual(['d2-apple'])
+    expect(Array.from(note.querySelectorAll('img'), (img) => img.getAttribute('src'))).toEqual(['/stickers/d2/apple.svg'])
+  })
+
   it('shows no licence or credit text, even with stickers on the fridge, in any language', async () => {
     for (const lang of ['en', 'es']) {
       await i18n.changeLanguage(lang)
       const view = openCard(`/_render/share?at=${AT}&format=story`)
       await screen.findByText(lang === 'en' ? '2 notes' : '2 notas')
 
-      expect(card().querySelectorAll('img[src^="/stickers/"]').length).toBeGreaterThan(0)
+      expect(card().querySelectorAll('img[src="/stickers/d2/apple.svg"]')).toHaveLength(1)
       expect(card().textContent).not.toMatch(/CC BY|OpenMoji|licen[cs]|creative commons|credit|crédito/i)
       expect(card().querySelector('.share-card__credit, a[href*="creativecommons"]')).toBeNull()
       view.unmount()

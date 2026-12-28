@@ -66,6 +66,9 @@ createServer(async (request, response) => {
     return
   }
   active += 1
+  // Leave time for the API's 25-second request to receive the completed PNG.
+  const deadline = performance.now() + 23_000
+  const remaining = () => Math.max(1, deadline - performance.now())
   let context
   try {
     browser ??= chromium.launch().then(instance => {
@@ -94,18 +97,15 @@ createServer(async (request, response) => {
     })
     const page = await context.newPage()
     await page.routeWebSocket('**/*', socket => socket.close())
-    await page.goto(target.href, { waitUntil: 'domcontentloaded', timeout: 8000 })
+    await page.goto(target.href, { waitUntil: 'commit', timeout: Math.min(8000, remaining()) })
     // The card reports its own readiness after layout, fonts and image decoding.
-    await page.locator('[data-share-ready]').waitFor({ timeout: 15000 })
-    const screenshot = await page.screenshot({ type: 'png', animations: 'disabled', timeout: 5000 })
-    const notices = []
-    if (await page.locator('.sc-hero img[src^="/stickers/"]:not([src^="/stickers/d2/"])').count()) {
-      notices.push('Stickers: OpenMoji (https://openmoji.org/), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Unmodified artwork.')
-    }
-    if (await page.locator('.sc-hero :is(img[src^="/stickers/d2/"], path[data-shape^="d2-"], [data-paper-shape])').count()) {
-      notices.push(await d2License())
-    }
-    const png = withAttribution(screenshot, notices)
+    await page.locator('[data-share-ready]').waitFor({ timeout: remaining() })
+    const usesD2 = await page.locator('.sc-hero :is(img[src^="/stickers/d2/"], path[data-shape^="d2-"], [data-paper-shape])').count()
+    const [screenshot, notice] = await Promise.all([
+      page.screenshot({ type: 'png', animations: 'disabled', timeout: remaining() }),
+      usesD2 ? d2License() : undefined,
+    ])
+    const png = withAttribution(screenshot, notice ? [notice] : [])
     response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }).end(png)
   } catch (error) {
     console.error('Share render failed:', error.message)

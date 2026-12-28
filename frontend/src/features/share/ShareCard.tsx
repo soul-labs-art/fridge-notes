@@ -25,12 +25,6 @@ interface Props {
   render?: boolean
 }
 
-/** Pictures the card paints with CSS: they must be decoded before it is photographed. */
-const CARD_IMAGES = [
-  '/collage/kitchen.jpg', '/collage/fridge.jpg', '/collage/kraft.jpg',
-  '/collage/paper/aged-clean.webp', '/collage/paper/aged-foxed.webp',
-  '/collage/paper/crumple-creases.webp', '/collage/paper/crumple-soft.webp',
-]
 /** A card older than this is a memory: the fridge is shown in sepia, as on the canvas. */
 const MEMORY_AFTER_MS = 10 * 60_000
 const NOTE_ID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
@@ -56,19 +50,28 @@ function useReady(root: React.RefObject<HTMLElement | null>, enabled: boolean, n
     const card = root.current
     let cancelled = false
     void (async () => {
-      // Let the browser lay the card out: that is what asks for the fonts.
-      await nextFrame()
-      await nextFrame()
       const fonts = typeof document !== 'undefined' ? document.fonts : undefined
       const used = new Set((notes ?? []).flatMap((note) => note.texts.map((text) => text.font)))
-      await Promise.all([...used].map((slug) => fonts?.load(`24px ${fontFor(slug).fontFamily}`).catch(() => undefined)))
-      await fonts?.ready
-      const css = CARD_IMAGES.map((url) => {
+      // Decode the CSS backgrounds this card actually paints, once per image.
+      const backgrounds = new Set(['/collage/kitchen.jpg'])
+      if (card.querySelector('.fridge')) backgrounds.add('/collage/fridge.jpg')
+      if (card.querySelector('.note--shaped .note__foot')) backgrounds.add('/collage/kraft.jpg')
+      if (card.querySelector('.note__flap')) backgrounds.add('/collage/paper/aged-clean.webp')
+      for (const texture of card.querySelectorAll<HTMLElement>('.note__tex[data-map]')) {
+        backgrounds.add(`/collage/paper/${texture.dataset.map}.webp`)
+      }
+      const css = [...backgrounds].map((url) => {
         const image = new Image()
         image.src = url
         return decoded(image)
       })
-      await Promise.all([...css, ...[...card.querySelectorAll('img')].map(decoded)])
+      await Promise.all([
+        ...css,
+        ...[...card.querySelectorAll('img')].map(decoded),
+        ...[...used].map((slug) => fonts?.load(`24px ${fontFor(slug).fontFamily}`).catch(() => undefined)),
+      ])
+      // The layout also uses interface fonts and may load a different subset for a note.
+      await nextFrame()
       await fonts?.ready
       // Let the text boxes refit with their loaded fonts before taking the screenshot.
       await nextFrame()
@@ -103,7 +106,7 @@ export function ShareCard({ target, format, slug = 'global', render }: Props) {
     queryFn: () => getShareView(slug, query),
     enabled: !invalidNote,
   })
-  const visits = useVisitors('at' in target ? target.at : null)
+  const visits = useVisitors('at' in target ? target.at : null, !note)
   const view = snapshot.data
   const loadError = (!view && snapshot.error) || (!catalog.data && catalog.error)
   const missing = invalidNote || (note && (

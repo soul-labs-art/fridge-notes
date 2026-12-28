@@ -24,6 +24,7 @@ interface RealtimeState {
   /** Why live updates are off for good, when a retry cannot help. */
   fatal: Fatal | null
   cursors: Record<string, Ghost>
+  showCursors: boolean
   /** Notes playing their exit animation, by id. They stay on screen until it ends. */
   leaving: Record<string, Leaving>
 
@@ -33,6 +34,7 @@ interface RealtimeState {
   setVisitors: (date: string, count: number) => void
   setCursors: (cursors: GhostCursor[], now: number) => void
   sweepCursors: (now: number) => void
+  toggleCursors: () => void
   startLeaving: (id: string, kind: Leaving) => void
   endLeaving: (id: string) => boolean
   reset: () => void
@@ -44,6 +46,7 @@ const initial = {
   visitors: null,
   fatal: null,
   cursors: {},
+  showCursors: false,
   leaving: {},
 }
 
@@ -70,6 +73,7 @@ export const useRealtime = create<RealtimeState>((set, get) => ({
       const alive = Object.entries(s.cursors).filter(([, g]) => now - g.seen < CURSOR_TTL_MS)
       return alive.length === Object.keys(s.cursors).length ? s : { cursors: Object.fromEntries(alive) }
     }),
+  toggleCursors: () => set((state) => ({ showCursors: !state.showCursors })),
   startLeaving: (id, kind) => set((s) => ({ leaving: { ...s.leaving, [id]: kind } })),
   endLeaving: (id) => {
     if (!get().leaving[id]) return false

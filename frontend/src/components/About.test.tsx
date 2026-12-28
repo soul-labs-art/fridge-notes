@@ -1,28 +1,56 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import App from '../App'
 import i18n from '../i18n'
 import { mockApi } from '../test/fixtures'
 
-describe('"About this fridge"', () => {
+beforeEach(() => {
+  mockApi({})
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute('open', '') },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.removeAttribute('open') },
+    },
+  })
+})
+
+describe('the fridge credits modal', () => {
   it.each([
-    ['en', 'English', 'About this fridge'],
-    ['es', 'Español', 'Sobre esta heladera'],
-  ] as const)('names the footer link and the page heading the same in %s', async (lang, toggle, label) => {
-    mockApi({})
-    const view = render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: toggle }))
-
-    const link = screen.getByRole('link', { name: label })
-    expect(link.getAttribute('href')).toMatch(/^\/about/)
-    expect(screen.queryByText(/About and credits|Sobre la heladera y créditos/)).toBeNull()
-    view.unmount()
-
-    history.replaceState(null, '', '/about')
-    await i18n.changeLanguage(lang)
+    ['English', 'About this fridge', 'View the fridge'],
+    ['Español', 'Sobre esta heladera', 'Ver la heladera'],
+  ])('opens in %s and returns focus without leaving the fridge', (language, label, closeLabel) => {
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: label })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: language }))
+    const trigger = screen.getByRole('link', { name: label })
+    const fridge = document.getElementById('fridge')
+
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: label })
+    expect(document.getElementById('fridge')).toBe(fridge)
+    expect(location.pathname).toBe('/')
+    const close = within(dialog.querySelector('.title-bar') as HTMLElement).getByRole('button', { name: closeLabel })
+    fireEvent.click(close)
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    expect(document.getElementById('fridge')).toBe(fridge)
+  })
+
+  it('opens the same dialog from a direct link and can close it with Escape', () => {
+    history.replaceState(null, '', '/about?lang=en')
+    render(<App />)
+
+    const dialog = screen.getByRole('dialog', { name: 'About this fridge' })
+    expect(document.getElementById('fridge')).not.toBeNull()
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(location.pathname + location.search).toBe('/?lang=en')
   })
 })
 
@@ -31,18 +59,17 @@ describe('the credits list the fridge magnets (S11)', () => {
     screen.getByText((_, element) => element?.tagName === 'LI' && element.textContent?.startsWith(label) === true)
 
   it.each([
-    ['en', 'Sun and crab fridge magnets (cropped and cut out)', 'Alphabet fridge magnet (cropped and cut out)', 'Public domain'],
-    ['es', 'Imanes de heladera de sol y cangrejo (recortados)', 'Imán de heladera con letra (recortado)', 'Dominio público'],
+    ['en', 'Sun and fish fridge magnets (cropped and cut out)', 'Alphabet fridge magnet (cropped and cut out)', 'Public domain'],
+    ['es', 'Imanes de heladera de sol y pez (recortados)', 'Imán de heladera con letra (recortado)', 'Dominio público'],
   ] as const)('names each photo, its author and its licence in %s', async (lang, souvenir, letter, publicDomain) => {
-    mockApi({})
     history.replaceState(null, '', '/about')
     await i18n.changeLanguage(lang)
     render(<App />)
 
-    const sunAndCrab = credit(souvenir)
-    expect(within(sunAndCrab).getByRole('link', { name: 'Rumensz' }).getAttribute('href'))
+    const sunAndFish = credit(souvenir)
+    expect(within(sunAndFish).getByRole('link', { name: 'Rumensz' }).getAttribute('href'))
       .toBe('https://commons.wikimedia.org/wiki/File:Refrigerator_magnets_1.JPG')
-    expect(within(sunAndCrab).getByRole('link', { name: publicDomain }).getAttribute('href'))
+    expect(within(sunAndFish).getByRole('link', { name: publicDomain }).getAttribute('href'))
       .toBe('https://commons.wikimedia.org/wiki/Template:PD-self')
 
     const alphabet = credit(letter)
@@ -53,7 +80,6 @@ describe('the credits list the fridge magnets (S11)', () => {
   })
 
   it('keeps the kraft paper credit while the stage and the share card still print it', () => {
-    mockApi({})
     history.replaceState(null, '', '/about')
     render(<App />)
 
@@ -69,7 +95,6 @@ describe('the credits list the paper textures (S5, L18)', () => {
     ['en', 'Crumpled paper texture (Paper003, grey and relief maps)', 'Aged paper scan (Old paper 1, evened and cropped)', 'Public domain'],
     ['es', 'Textura de papel arrugado (Paper003, mapas gris y relieve)', 'Escaneo de papel antiguo (Old paper 1, uniformado y recortado)', 'Dominio público'],
   ] as const)('names each scan, its source and its licence in %s', async (lang, crumple, aged, publicDomain) => {
-    mockApi({})
     history.replaceState(null, '', '/about')
     await i18n.changeLanguage(lang)
     render(<App />)

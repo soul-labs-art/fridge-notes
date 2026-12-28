@@ -48,6 +48,7 @@ function Properties() {
   const [focus, setFocus] = useState(selected ?? today)
   const [mode, setMode] = useState(kind)
   const [yearText, setYearText] = useState(focus.slice(0, 4))
+  const dialog = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const moved = useRef(true)
   const month = monthKey(focus)
@@ -60,6 +61,18 @@ function Properties() {
     moved.current = false
     grid.current?.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus()
   }, [focus])
+
+  useEffect(() => {
+    const dismissOutside = (event: PointerEvent) => {
+      const panel = dialog.current?.parentElement
+      const clock = document.getElementById(CLOCK_BUTTON_ID)
+      const path = event.composedPath()
+      if ((panel && path.includes(panel)) || (clock && path.includes(clock))) return
+      useTimeTravel.getState().setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismissOutside, true)
+    return () => document.removeEventListener('pointerdown', dismissOutside, true)
+  }, [])
 
   const goTo = (date: string, keepFocus = true) => {
     const next = clampDate(date, today)
@@ -115,6 +128,7 @@ function Properties() {
   return (
     <Cutout className="dtp" tapes={1}>
       <div
+        ref={dialog}
         className="window dtp__window"
         role="dialog"
         aria-labelledby="dtp-title"

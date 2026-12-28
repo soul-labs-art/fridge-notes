@@ -140,9 +140,9 @@ describe('fridge states', () => {
   })
 
   it.each([
-    ['es', 42, 'Caben 108 notas más'],
+    ['es', 42, 'Espacio para 108 notas más'],
     ['en', 42, 'Room for 108 more notes'],
-    ['es', 149, 'Cabe 1 nota más'],
+    ['es', 149, 'Espacio para 1 nota más'],
     ['en', 149, 'Room for 1 more note'],
     ['es', 150, 'La heladera está llena'],
     ['en', 150, 'The fridge is full'],

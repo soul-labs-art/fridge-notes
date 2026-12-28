@@ -24,8 +24,8 @@ const at = (file: string, left: number, top: number, width: number, height: numb
 }
 
 export const MAGNETS: DoorMagnet[] = [
-  // A resin sunflower with a ladybird, a plastic alphabet letter and a resin crab: the classic fridge magnets.
+  // A sunflower with a ladybird, an alphabet letter and a yellow fish on a blue tile.
   at('sun', 786, 150, 84, 77),
   at('letter', 126, 1030, 74, 68),
-  at('crab', 780, 1230, 98, 91),
+  at('fish', 794, 690, 98, 101),
 ]

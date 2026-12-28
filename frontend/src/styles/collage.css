@@ -577,7 +577,7 @@
   color: color-mix(in srgb, var(--ink) calc(100% * (1 - var(--fade-now))), transparent);
 }
 
-/* OpenMoji stickers (CC BY-SA 4.0, public/stickers/CREDITS.md) fade and sepia with the note's age. */
+/* Stickers fade and take on sepia with the note's age. */
 .note__sticker {
   position: absolute;
   z-index: 3;

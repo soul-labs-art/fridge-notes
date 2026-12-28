@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { ApiError, deleteNote, getCatalog, getFridge, getNotes, postNote } from './client'
+import { ApiError, deleteNote, getCalendar, getCatalog, getFridge, getNotes, getVisitors, postNote } from './client'
 import type { NoteIn } from './types'
 
 function stubFetch(response: Response | Error) {
@@ -24,6 +24,36 @@ describe('api client', () => {
       '/api/fridges/global',
       '/api/fridges/global/notes',
       '/api/catalog',
+    ])
+  })
+
+  it('sends a calendar zone and a visitor zone without altering the supplied instant', async () => {
+    const fetchMock = stubFetch(Response.json({ ok: true }))
+
+    await expect(getCalendar('global', '2027-01', 'Pacific/Kiritimati')).resolves.toEqual({ ok: true })
+    await expect(getVisitors('global', undefined, 'America/Los_Angeles')).resolves.toEqual({ ok: true })
+    await expect(getVisitors('global', '2027-01-01T14:30:12.123456+14:00', 'Etc/GMT+8')).resolves.toEqual({ ok: true })
+
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][]
+    expect(calls.map(([url]) => url)).toEqual([
+      '/api/fridges/global/calendar?month=2027-01&tz=Pacific%2FKiritimati',
+      '/api/fridges/global/visitors?tz=America%2FLos_Angeles',
+      '/api/fridges/global/visitors?at=2027-01-01T14%3A30%3A12.123456%2B14%3A00&tz=Etc%2FGMT%2B8',
+    ])
+    for (const [, init] of calls) expect(init).toMatchObject({ method: undefined, body: undefined })
+  })
+
+  it('keeps calendar and visitor requests compatible with UTC callers that omit the zone', async () => {
+    const fetchMock = stubFetch(Response.json({ ok: true }))
+
+    await getCalendar('global', '2027-01')
+    await getVisitors('global')
+    await getVisitors('global', '2027-01-01T00:30:12.123456Z')
+
+    expect(fetchMock.mock.calls.map((c) => String((c as unknown[])[0]))).toEqual([
+      '/api/fridges/global/calendar?month=2027-01',
+      '/api/fridges/global/visitors',
+      '/api/fridges/global/visitors?at=2027-01-01T00%3A30%3A12.123456Z',
     ])
   })
 

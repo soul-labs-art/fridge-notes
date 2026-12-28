@@ -24,6 +24,16 @@ export function BrandPlate() {
         </div>
       </Cutout>
       <Cutout className="capp" tapes={0}>
+        {fridge && room !== null && (
+          <div className="capacity__grid" aria-hidden="true">
+            {Array.from({ length: fridge.capacity }, (_, slot) => (
+              <span
+                key={slot}
+                className={slot < fridge.capacity - room ? 'capacity__slot capacity__slot--filled' : 'capacity__slot'}
+              />
+            ))}
+          </div>
+        )}
         <p className="capacity">
           {room === null ? t('capacity.unknown') : room === 0 ? t('capacity.full') : t('capacity.room', { count: room })}
         </p>

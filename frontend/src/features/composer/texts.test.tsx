@@ -73,7 +73,7 @@ describe('several text boxes on one note (S23)', () => {
     expect(body.texts.every((t) => t.x >= 0 && t.x <= 1 && t.y >= 0 && t.y <= 1)).toBe(true)
   })
 
-  it('posts texts as an empty list for a note with only a drawing, and drops blank and invisible boxes', async () => {
+  it('posts texts as an empty list for a note with only a sticker, and drops blank and invisible boxes', async () => {
     const fetchMock = mockApi({})
     render(<App />)
     await openComposer()
@@ -81,7 +81,7 @@ describe('several text boxes on one note (S23)', () => {
     fireEvent.click(addButton())
     say(boxes()[1], '   ')
     fireEvent.click(screen.getByRole('button', { name: 'Stickers' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Red apple' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Apple' }))
 
     const body = await pin(fetchMock)
 
@@ -339,7 +339,7 @@ describe('click outside collapses the composer (S26)', () => {
 
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Draw' }), { pointerId: 1, button: 0 })
     fireEvent.click(screen.getByRole('button', { name: 'Stickers' }))
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Red apple' }), { pointerId: 2, button: 0 })
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Apple' }), { pointerId: 2, button: 0 })
     fireEvent.pointerDown(screen.getByRole('group', { name: 'Note canvas' }), { pointerId: 3, button: 0 })
     fireEvent.click(screen.getByRole('combobox', { name: /Handwriting/ }))
     fireEvent.pointerDown(screen.getByRole('option', { name: /Gaegu/ }), { pointerId: 4, button: 0 })

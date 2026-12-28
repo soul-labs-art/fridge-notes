@@ -24,7 +24,7 @@ export interface DrawingShape {
 }
 
 export interface Sticker {
-  /** Catalog ID, including legacy OpenMoji hexcodes. */
+  /** Catalog ID on new notes; older notes can still return saved IDs no longer in the catalog. */
   id: string
   x: number
   y: number

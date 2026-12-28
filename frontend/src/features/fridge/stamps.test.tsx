@@ -35,7 +35,7 @@ function open(path = '/', stamps = latest, mine: typeof star | null = null) {
   })
   vi.stubGlobal('fetch', transport)
   render(<App />)
-  return { calls, transport }
+  return { calls, transport, setLive: (next: typeof state) => { state = next } }
 }
 
 const note = () => screen.findByRole('article', { name: `body ${noteId}` })
@@ -44,10 +44,12 @@ const names = (article: HTMLElement) => stampsIn(article).map((mark) => mark.get
 const button = (article: HTMLElement, name: string) => within(article).getByRole('button', { name })
 
 function pointAt(target: HTMLElement, x: number, y: number) {
-  // jsdom has no layout or transformed hit-testing; supply the browser's target-local offsets.
-  Object.defineProperties(target, { clientWidth: { value: 200 }, clientHeight: { value: 100 } })
+  // jsdom has no layout: model a paper at (10, 20) with a 180×90 viewport rect under 90% zoom.
+  Object.defineProperty(target.querySelector('svg'), 'getScreenCTM', { value: () => ({
+    inverse: () => ({ a: 1 / 180, b: 0, c: 0, d: 1 / 90, e: -10 / 180, f: -20 / 90 }),
+  }) })
   const event = createEvent.click(target, { detail: 1 })
-  Object.defineProperties(event, { offsetX: { value: x }, offsetY: { value: y } })
+  Object.defineProperties(event, { clientX: { value: x }, clientY: { value: y } })
   fireEvent(target, event)
 }
 
@@ -87,13 +89,13 @@ describe('S2 stamps on the fridge', () => {
     const article = await revealed()
     document.documentElement.dataset.uiScale = '0.9'
     const place = choose(article, 'Star')
-    pointAt(place, 45, 67.5)
+    pointAt(place, 55, 87.5)
     await waitFor(() => expect(names(article)).toEqual(['Coffee stamp', 'Music stamp', 'Gift stamp', 'Sun stamp', 'Star stamp']))
     expect(stampsIn(article).at(-1)?.getAttribute('style')).toContain('left: 25%; top: 75%')
     expect(calls).toEqual([['PUT', endpoint, star]])
 
     const move = choose(article, 'Smile')
-    pointAt(move, 144, 18)
+    pointAt(move, 154, 38)
     await waitFor(() => expect(names(article)).toEqual(['Coffee stamp', 'Music stamp', 'Gift stamp', 'Sun stamp', 'Smile stamp']))
     expect(calls.at(-1)).toEqual(['PUT', endpoint, { stamp: 'smile', x: 0.8, y: 0.2 }])
 
@@ -127,11 +129,15 @@ describe('S2 stamps on the fridge', () => {
   })
 
   it('keeps a displaced own stamp locally without exceeding five or trusting a private field on the socket', async () => {
-    open('/', [star, ...latest.slice(0, 4)], star)
+    const { setLive, transport } = open('/', [star, ...latest.slice(0, 4)], star)
     const article = await note()
     expect(names(article)).toEqual(['Star stamp', 'Heart stamp', 'Coffee stamp', 'Music stamp', 'Gift stamp'])
+    setLive({ stamps: latest, my_stamp: star })
     act(() => lastSocket().receive({ type: 'note.stamps', id: noteId, stamps: latest, my_stamp: { ...heart, stamp: 'sparkles' } }))
-    await waitFor(() => expect(names(article)).toEqual(['Star stamp', 'Coffee stamp', 'Music stamp', 'Gift stamp', 'Sun stamp']))
+    await waitFor(() => {
+      expect(transport.mock.calls.filter(([url]) => url === '/api/fridges/global/notes')).toHaveLength(2)
+      expect(names(article)).toEqual(['Star stamp', 'Coffee stamp', 'Music stamp', 'Gift stamp', 'Sun stamp'])
+    })
     act(() => lastSocket().receive({ type: 'note.likes', id: noteId, like_count: 999 }))
     expect(names(article)).toHaveLength(5)
     expect(article.textContent).not.toContain('999')

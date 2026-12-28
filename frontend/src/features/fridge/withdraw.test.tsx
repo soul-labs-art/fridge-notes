@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../../App'
+import i18n from '../../i18n'
 import { ownNoteKey, rememberOwnNote, useOwnNotes } from '../../store/ownNotes'
 import { useTimeTravel } from '../../store/timeTravel'
 import { useWithdraw } from '../../store/withdraw'
@@ -140,14 +141,18 @@ describe('withdrawing a note', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('sends DELETE with the key only in the X-Withdraw-Key header, takes the note off the fridge at once and forgets the key', async () => {
+  it('sends DELETE with the key only in the X-Withdraw-Key header, starts the fall and forgets the key on success', async () => {
     const { note, deletes } = await fridgeWith()
     await screen.findByText('Room for 148 more notes')
     const dialog = await openDialog(note)
 
     fireEvent.click(confirmButton(dialog))
 
-    await waitFor(() => expect(screen.queryByRole('article', { name: 'body a' })).toBeNull())
+    await screen.findByText('Your note was withdrawn.')
+    expect(screen.getByRole('article', { name: 'body a' })).toBe(note)
+    expect(note.classList.contains('note--fall')).toBe(true)
+    expect(within(note).queryAllByRole('button')).toHaveLength(0)
+    expect(note.tabIndex).toBe(-1)
     expect(deletes()).toHaveLength(1)
     const [url, init] = deletes()[0]
     expect(url).toBe('/api/fridges/global/notes/a')
@@ -155,7 +160,6 @@ describe('withdrawing a note', () => {
     expect(init!.body).toBeUndefined()
     expect(url).not.toContain(KEY)
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(document.querySelectorAll('.note--fade, .note--fall')).toHaveLength(0)
     expect(screen.getByRole('article', { name: 'body b' })).toBeTruthy()
     expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
     expect(screen.getByText('Your note was withdrawn.')).toBeTruthy()
@@ -163,21 +167,55 @@ describe('withdrawing a note', () => {
     expect(ownNoteKey('a')).toBeNull()
     expect(localStorage.getItem('fridge-notes:own-notes')).not.toContain(KEY)
     expect(ownNoteKey('x-not-shown')).toBe(OTHER_KEY)
+    fireEvent.animationEnd(note)
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'body a' })).toBeNull())
   })
 
-  it('counts the note once when the live feed announces the withdrawal afterwards', async () => {
-    await fridgeWith()
+  it.each(['HTTP', 'WebSocket'])('keeps one running fall and counts the withdrawal once when %s arrives first', async (first) => {
+    let release: () => void = () => {}
+    const { note, deletes } = await fridgeWith(() => new Promise((resolve) => (release = () => resolve({ status: 204 }))))
     await screen.findByText('Room for 148 more notes')
     await waitFor(() => expect(MockSocket.instances).toHaveLength(1))
     act(() => lastSocket().open())
-    const note = screen.getByRole('article', { name: 'body a' })
+    const announce = () => act(() => lastSocket().receive({ type: 'note.withdrawn', id: 'a' }))
+    const succeed = async () => {
+      await act(async () => release())
+      await screen.findByText('Your note was withdrawn.')
+    }
     fireEvent.click(confirmButton(await openDialog(note)))
+    await waitFor(() => expect(deletes()).toHaveLength(1))
+    expect(note.classList.contains('note--fall')).toBe(false)
+    expect(screen.getByText('Room for 148 more notes')).toBeTruthy()
+
+    if (first === 'HTTP') await succeed()
+    else announce()
+
+    await screen.findByText('Room for 149 more notes')
+    expect(note.classList.contains('note--fall')).toBe(true)
+    expect(ownNoteKey('a')).toBeNull()
+    const mutations = vi.fn()
+    const classChanges = new MutationObserver(mutations)
+    classChanges.observe(note, { attributes: true, attributeFilter: ['class'] })
+
+    if (first === 'HTTP') announce()
+    else await succeed()
+    announce()
+
+    expect(screen.getByRole('article', { name: 'body a' })).toBe(note)
+    expect(note.classList.contains('note--fall')).toBe(true)
+    expect(classChanges.takeRecords()).toHaveLength(0)
+    expect(mutations).not.toHaveBeenCalled()
+    classChanges.disconnect()
+    expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
+    expect(document.activeElement).toBe(document.getElementById('fridge'))
+    fireEvent.animationEnd(note)
     await waitFor(() => expect(screen.queryByRole('article', { name: 'body a' })).toBeNull())
 
-    act(() => lastSocket().receive({ type: 'note.withdrawn', id: 'a' }))
+    announce()
 
-    expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
+    expect(screen.queryByRole('article', { name: 'body a' })).toBeNull()
     expect(screen.getByRole('article', { name: 'body b' })).toBeTruthy()
+    expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
   })
 
   it('does not send twice while the first request is in flight', async () => {
@@ -199,7 +237,7 @@ describe('withdrawing a note', () => {
     const logs = [vi.spyOn(console, 'log'), vi.spyOn(console, 'info'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')]
     const { note, calls } = await fridgeWith()
     fireEvent.click(confirmButton(await openDialog(note)))
-    await waitFor(() => expect(screen.queryByRole('article', { name: 'body a' })).toBeNull())
+    await screen.findByText('Your note was withdrawn.')
 
     for (const [url, init] of calls) {
       const header = new Headers(init?.headers).get('X-Withdraw-Key')
@@ -230,11 +268,13 @@ describe('withdrawing a note', () => {
       expect(screen.getByRole('dialog')).toBeTruthy()
       expect(screen.getByRole('article', { name: 'body a' })).toBe(note)
       expect(ownNoteKey('a')).toBe(KEY)
-      expect(screen.getByText(lang === 'es' ? 'Caben 148 notas más' : 'Room for 148 more notes')).toBeTruthy()
+      expect(screen.getByText(i18n.t('capacity.room', { lng: lang, count: 148 }))).toBeTruthy()
     })
 
     it('takes a note the server no longer has off the fridge and forgets its key, saying so', async () => {
       const { note } = await fridgeWith(() => ({ status: 404, body: { error: { code: 'note_not_found' } } }))
+      await waitFor(() => expect(MockSocket.instances).toHaveLength(1))
+      act(() => lastSocket().open())
       const dialog = await openDialog(note)
 
       fireEvent.click(confirmButton(dialog))
@@ -242,6 +282,11 @@ describe('withdrawing a note', () => {
       expect((await within(dialog).findByRole('alert')).textContent).toContain('That note is no longer on the fridge.')
       expect(screen.queryByRole('article', { name: 'body a' })).toBeNull()
       expect(ownNoteKey('a')).toBeNull()
+      expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
+
+      act(() => lastSocket().receive({ type: 'note.withdrawn', id: 'a' }))
+
+      expect(screen.queryByRole('article', { name: 'body a' })).toBeNull()
       expect(screen.getByText('Room for 149 more notes')).toBeTruthy()
     })
 
@@ -258,7 +303,8 @@ describe('withdrawing a note', () => {
       expect(ownNoteKey('a')).toBe(KEY)
       fireEvent.click(confirmButton(dialog))
 
-      await waitFor(() => expect(screen.queryByRole('article', { name: 'body a' })).toBeNull())
+      await screen.findByText('Your note was withdrawn.')
+      expect(note.classList.contains('note--fall')).toBe(true)
       expect(screen.queryByRole('dialog')).toBeNull()
     })
 

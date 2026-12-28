@@ -43,7 +43,7 @@
   z-index: 24;
 }
 
-.cmp__window {
+.collage-window {
   position: relative;
   padding: 3px;
   color: #000;
@@ -76,7 +76,7 @@
   outline: none;
 }
 
-.cmp .title-bar {
+.collage-window > .title-bar {
   height: 26px;
   justify-content: flex-start;
   gap: 4px;
@@ -84,7 +84,7 @@
   padding: 2px 4px;
 }
 
-.cmp__title-icon {
+.collage-window__icon {
   width: 13px;
   height: 18px;
   flex: none;
@@ -113,7 +113,7 @@
   font: 700 15px/1 var(--font-w98);
 }
 
-.cmp .title-bar-text h2 {
+.collage-window .title-bar-text h2 {
   font: 700 13px/1 var(--font-w98);
 }
 

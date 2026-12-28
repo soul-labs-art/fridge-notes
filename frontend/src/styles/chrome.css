@@ -41,17 +41,48 @@
   right: 22px;
   top: 22px;
   width: 228px;
-  height: 66px;
-  display: flex;
-  align-items: center;
+  min-height: 66px;
+  display: grid;
+  grid-template: "plate" / minmax(0, 1fr);
+  place-items: center;
   transform: rotate(1.8deg);
-  color: #000;
+  color: var(--c-ink-deep);
+}
+
+.capacity__grid {
+  grid-area: plate;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(25, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.capacity__slot {
+  aspect-ratio: 1;
+  border: 1px solid rgb(94 75 59 / 30%);
+  background-color: rgb(255 255 255 / 28%);
+}
+
+/* The paper colours repeat by slot, never by note or author. */
+.capacity__slot:nth-child(4n + 1) { --slot-color: #fff2a0; }
+.capacity__slot:nth-child(4n + 2) { --slot-color: #ffcfdc; }
+.capacity__slot:nth-child(4n + 3) { --slot-color: #cfeaff; }
+.capacity__slot:nth-child(4n) { --slot-color: #d5f5df; }
+
+.capacity__slot--filled {
+  border-color: rgb(94 75 59 / 48%);
+  background-color: var(--slot-color);
 }
 
 .capacity {
+  grid-area: plate;
+  z-index: 1;
   margin: 0;
-  padding: 6px 8px;
-  font: 700 14px/1.2 var(--font-w98);
+  padding: 3px 5px;
+  background-color: color-mix(in srgb, var(--c-paper) 45%, transparent);
+  font: 700 0.875rem/1.2 var(--font-w98);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* ---- visitors window (98.css .window / .title-bar / .window-body) ---- */
@@ -355,12 +386,21 @@
   content: '✓ ';
 }
 
-.presence {
+.taskbar .presence {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 6px;
+  background: transparent;
+  box-shadow: none;
   white-space: nowrap;
+}
+
+.taskbar .presence[aria-pressed='true'] {
+  box-shadow: inset 1px 1px #776951, inset -1px -1px #fff6e7;
 }
 
 .presence i {
@@ -522,14 +562,6 @@
     height: 34px;
   }
 
-  .capp {
-    width: 150px;
-  }
-
-  .capacity {
-    font-size: 12px;
-  }
-
   .cmptab {
     right: 14px;
     top: 98px;
@@ -561,11 +593,6 @@
   .brand__icon {
     width: 20px;
     height: 28px;
-  }
-
-  .capp {
-    right: 12px;
-    width: 150px;
   }
 
   .cmptab {

@@ -1,15 +1,49 @@
 .about {
-  max-width: 32rem;
-  max-height: calc(92 * var(--dvh));
-  overflow-y: auto;
-  margin: calc(4 * var(--vh)) auto;
+  width: min(32rem, calc(100 * var(--vw) - 52px));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
 }
 
-.about .window-body {
+.about__paper {
+  position: relative;
+}
+
+.about__window {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100 * var(--dvh) - 60px);
+}
+
+.about__window > .title-bar {
+  flex: none;
+  height: auto;
+  min-height: 26px;
+}
+
+.about__close {
+  margin-left: auto;
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  .about__close { min-width: 44px; min-height: 44px; }
+}
+
+.about__body {
+  min-height: 0;
+  margin: 0;
   padding: 12px;
-  font-size: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font-size: 15px;
   line-height: 1.5;
 }
+
+.about__body > p:first-child { margin-top: 0; }
 
 .about__story {
   padding: 4px 14px 8px;
@@ -22,13 +56,16 @@
 .about__story h2 { margin-bottom: .3em; }
 .about__story p { margin-top: .3em; }
 
-.about h1,
-.about h2 {
-  font-size: 1.25rem;
+.about__body h2 {
+  font-size: 17px;
 }
 
-.about__button {
-  display: inline-block;
+.about .about__button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
   line-height: 0;
 }
 
@@ -46,7 +83,8 @@
   color: var(--c-ink);
 }
 
-.share-dialog::backdrop {
+.share-dialog::backdrop,
+.about::backdrop {
   background: rgb(8 28 32 / 50%);
 }
 

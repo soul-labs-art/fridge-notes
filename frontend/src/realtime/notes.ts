@@ -49,7 +49,7 @@ export function finishLeaving(qc: QueryClient, id: string) {
   qc.setQueryData<NotesResponse>(notesKey, (old) => old && { ...old, notes: old.notes.filter((n) => n.id !== id) })
 }
 
-/** A note the server took off the fridge (fallen or hidden): it leaves, and the capacity count goes down once. */
+/** A note the server took off the fridge: it leaves, and the capacity count goes down once. */
 export function retire(qc: QueryClient, id: string, kind: 'fall' | 'fade') {
   if (leave(qc, id, kind)) countVisible(qc, -1)
 }
@@ -103,8 +103,8 @@ function applyWhenIdle(qc: QueryClient) {
  * the read to end and applies it on top, so a burst of events costs no extra read and never blanks the fridge.
  */
 export function applyNoteEvent(qc: QueryClient, message: NoteEvent) {
-  if (message.type !== 'note.pinned' && message.type !== 'note.stamps') forgetOwnNote(message.id)
-  if (message.type === 'note.hidden' || message.type === 'note.withdrawn') dropFromViews(qc, message.id)
+  if (message.type === 'note.fallen') forgetOwnNote(message.id)
+  if (message.type === 'note.hidden' || message.type === 'note.withdrawn') purgeRemovedNote(qc, message.id)
   if (qc.isFetching({ queryKey: notesKey }) > 0) {
     if (queued.length >= QUEUE_MAX) {
       queued.shift()
@@ -117,12 +117,18 @@ export function applyNoteEvent(qc: QueryClient, message: NoteEvent) {
   // Not loaded and not loading (a memory is on screen): the next read of the live fridge will be current anyway.
   if (!readNotes(qc)) return
   if (message.type === 'note.pinned') return upsert(qc, message.note)
-  if (message.type === 'note.stamps') return updateNoteStamps(qc, message.id, { stamps: message.stamps })
-  retire(qc, message.id, message.type === 'note.fallen' ? 'fall' : 'fade')
+  if (message.type === 'note.stamps') {
+    // The public five cannot tell us whether a private mark was displaced, replaced or removed in another tab.
+    updateNoteStamps(qc, message.id, { stamps: message.stamps, my_stamp: null })
+    // Let any queued events finish replaying before starting one fresh, visitor-specific live read.
+    queueMicrotask(() => void qc.invalidateQueries({ queryKey: notesKey, exact: true }, { cancelRefetch: false }))
+    return
+  }
+  retire(qc, message.id, message.type === 'note.hidden' ? 'fade' : 'fall')
 }
 
-/** Broadcasts carry only the public marks; only the visitor's own mutation can replace their private mark. */
-export function updateNoteStamps(qc: QueryClient, id: string, marks: Pick<NoteStamps, 'stamps'> & Partial<NoteStamps>) {
+/** Updates the displayed marks of one live note; only HTTP answers supply a visitor's own mark. */
+export function updateNoteStamps(qc: QueryClient, id: string, marks: NoteStamps) {
   qc.setQueryData<NotesResponse>(notesKey, (old) => old && {
     ...old,
     notes: old.notes.map((note) => note.id === id ? { ...note, ...marks } : note),
@@ -135,7 +141,8 @@ export function updateNoteStamps(qc: QueryClient, id: string, marks: Pick<NoteSt
  * predate the event and would bring the note back. A share picture is never fetched by itself (its query is disabled),
  * so it is reset, not refreshed: a dialog that is open drops the picture it had prepared.
  */
-function dropFromViews(qc: QueryClient, id: string) {
+function purgeRemovedNote(qc: QueryClient, id: string) {
+  forgetOwnNote(id)
   for (const root of ['notes-at', 'share-view']) {
     qc.setQueriesData<NotesResponse>({ queryKey: [root] }, (old) => old && {
       ...old,
@@ -148,10 +155,13 @@ function dropFromViews(qc: QueryClient, id: string) {
   void qc.cancelQueries({ queryKey: ['share-png'] }).then(() => qc.resetQueries({ queryKey: ['share-png'] }))
 }
 
-/**
- * The note is gone now, with no exit animation: the visitor who withdrew it has seen the server say so. Every view
- * drops it, and the capacity count goes down once, even if the live feed announces it afterwards or already did.
- */
+/** On DELETE success, purge non-live views and start the same fall as `note.withdrawn` without waiting for the feed. */
+export function retireWithdrawn(qc: QueryClient, id: string) {
+  purgeRemovedNote(qc, id)
+  retire(qc, id, 'fall')
+}
+
+/** The server already had no such note: drop it from every view without starting an exit. */
 export function removeNow(qc: QueryClient, id: string) {
   const leaving = useRealtime.getState().leaving[id]
   clearTimeout(exits.get(id))
@@ -162,6 +172,5 @@ export function removeNow(qc: QueryClient, id: string) {
     // A note already leaving was counted when it started to.
     if (!leaving) countVisible(qc, -1)
   }
-  forgetOwnNote(id)
-  dropFromViews(qc, id)
+  purgeRemovedNote(qc, id)
 }

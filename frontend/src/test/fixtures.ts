@@ -40,6 +40,64 @@ export const fridge: Fridge = {
   visible_count: 2,
 }
 
+/** Placements returned by the read API, including an old saved sticker and an unrecognized ID. */
+export const SAVED_STICKERS = [
+  { id: '1F34B', x: 0.1, y: 0.2, rotation: -20, scale: 0.8 },
+  { id: 'd2-not-in-catalog', x: 0.7, y: 0.6, rotation: 0, scale: 1 },
+  { id: 'd2-apple', x: 0.2, y: 0.3, rotation: 15, scale: 1.5 },
+] satisfies Note['stickers']
+
+const STICKER_GROUPS = [
+  { key: 'food', stickers: [
+    'd2-apple', 'd2-banana', 'd2-cherry', 'd2-carrot', 'd2-pizza', 'd2-ice-cream',
+    'd2-grape', 'd2-citrus', 'd2-burger', 'd2-salad', 'd2-dumpling', 'd2-egg',
+    'd2-candy', 'd2-lollipop', 'd2-choco-strawberry', 'd2-chocolate-box', 'd2-candy-cane', 'd2-candy-corn',
+    'd2-mandarin-orange', 'd2-jalebi', 'd2-laddoo', 'd2-mithai-box',
+  ] },
+  { key: 'kitchen', stickers: [
+    'd2-coffee', 'd2-bread', 'd2-cookie', 'd2-croissant', 'd2-sandwich', 'd2-hot-cocoa',
+    'd2-teapot', 'd2-milk', 'd2-donut', 'd2-cake', 'd2-popcorn', 'd2-chef-hat',
+    'd2-baguette', 'd2-soup', 'd2-cooking-pot', 'd2-cup-soda', 'd2-glass-water', 'd2-chopsticks',
+    'd2-baby-bottle',
+  ] },
+  { key: 'animals', stickers: [
+    'd2-cat', 'd2-black-cat', 'd2-dog', 'd2-rabbit', 'd2-bird', 'd2-fish',
+    'd2-turtle', 'd2-butterfly', 'd2-bee', 'd2-avatar-fox', 'd2-avatar-frog', 'd2-avatar-panda',
+    'd2-avatar-bear', 'd2-avatar-bunny', 'd2-avatar-cat', 'd2-avatar-dino', 'd2-avatar-dog', 'd2-avatar-koala',
+    'd2-avatar-owl', 'd2-avatar-penguin', 'd2-avatar-tiger', 'd2-avatar-unicorn', 'd2-paw-print', 'd2-lion-head',
+    'd2-dragon-head', 'd2-ghost', 'd2-bug',
+  ] },
+  { key: 'nature', stickers: [
+    'd2-flower', 'd2-rose', 'd2-sprout', 'd2-leaf', 'd2-clover', 'd2-mushroom',
+    'd2-cactus', 'd2-lotus', 'd2-potted-plant', 'd2-palm-tree', 'd2-mountain', 'd2-peacock-feather',
+    'd2-bamboo', 'd2-tree-pine', 'd2-tree-deciduous', 'd2-snowflake', 'd2-marigold', 'd2-holly',
+    'd2-mistletoe', 'd2-feather', 'd2-mountain-snow',
+  ] },
+  { key: 'sky', stickers: [
+    'd2-sun', 'd2-moon-star', 'd2-rainbow', 'd2-cloud-sun', 'd2-sparkles', 'd2-star',
+    'd2-cloud', 'd2-cloud-rain', 'd2-cloud-lightning', 'd2-sunset', 'd2-north-star', 'd2-rocket',
+    'd2-moon', 'd2-globe', 'd2-cloud-snow', 'd2-cloud-drizzle', 'd2-cloud-moon', 'd2-cloud-hail',
+    'd2-cloud-sun-rain',
+  ] },
+  { key: 'hearts', stickers: [
+    'd2-heart', 'd2-heart-gift', 'd2-heart-balloon', 'd2-heart-pair', 'd2-love-letter', 'd2-hand-heart',
+    'd2-cupid-bow', 'd2-heart-crack', 'd2-heart-handshake', 'd2-heart-pulse', 'd2-heart-plus', 'd2-heart-off',
+    'd2-love-lock', 'd2-love-scroll', 'd2-message-circle-heart',
+  ] },
+  { key: 'objects', stickers: [
+    'd2-book-open', 'd2-notebook', 'd2-pencil', 'd2-camera', 'd2-headphones', 'd2-umbrella',
+    'd2-gift', 'd2-guitar', 'd2-music-note', 'd2-teddy-bear', 'd2-kite', 'd2-refrigerator',
+    'd2-backpack', 'd2-book', 'd2-book-marked', 'd2-bookmark', 'd2-paintbrush', 'd2-palette',
+    'd2-bike', 'd2-piano', 'd2-radio', 'd2-film', 'd2-lamp', 'd2-glasses',
+    'd2-key', 'd2-crayon', 'd2-crystal-ball', 'd2-gamepad', 'd2-lamp-desk', 'd2-notebook-pen',
+    'd2-paper-fan', 'd2-clapperboard', 'd2-hourglass', 'd2-magnet',
+  ] },
+  { key: 'party', stickers: [
+    'd2-balloon', 'd2-party-popper', 'd2-crown', 'd2-gift-stack', 'd2-bauble', 'd2-flag',
+    'd2-wand-sparkles', 'd2-trophy', 'd2-medal', 'd2-award', 'd2-megaphone',
+  ] },
+]
+
 /** The catalog the API serves (backend/app/domain/catalog.py). */
 export const CATALOG: Catalog = {
   papers: [
@@ -66,12 +124,8 @@ export const CATALOG: Catalog = {
   fonts: ['caveat', 'gaegu', 'patrick-hand', 'reenie-beanie', 'shadows-into-light'],
   paper_shapes: ['square', 'heart', 'flower', 'star', 'cloud', 'circle', 'rounded', 'bubble', 'badge'],
   shapes: ['heart', 'star', 'flower', 'sun', 'cloud', 'arrow', 'circle', 'smile'],
-  stickers: [
-    '1F34E', '1F34A', '1F34B', '1F34C', '1F349', '1F347', '1F353', '1F352', '1F351', '1F34D',
-    '1F955', '1F33D', '1F966', '1F345', '1F9C0', '1F95A', '1F95B', '1F35E', '1F950', '1F355',
-    '1F36A', '1F370', '1F9C1', '1F36B', '1F36D', '1F366', '1F369', '1F36F', '2615', '1F375',
-    '1F9C3', '1F9CA', '1F374', '1F431', '1F436', '1F430', '1F41D', '1F338', '1F308', '1F496',
-  ],
+  stickers: STICKER_GROUPS.flatMap(({ stickers }) => stickers),
+  sticker_groups: STICKER_GROUPS,
   stamps: ['heart', 'star', 'smile', 'sparkles', 'sun', 'coffee', 'music', 'gift'],
   limits: { text_max: 280, strokes_max: 64, points_max: 2000, stickers_max: 12, rotation_max: 12 },
 }

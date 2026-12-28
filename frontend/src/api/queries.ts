@@ -1,5 +1,6 @@
 import { QueryClient, useQuery } from '@tanstack/react-query'
 
+import { browserTimeZone } from '../features/travel/dates'
 import { useTimeTravel } from '../store/timeTravel'
 import { ApiError, getCalendar, getCatalog, getFridge, getNotes, getVisitors } from './client'
 
@@ -38,8 +39,20 @@ export function useNotes() {
   })
 }
 
-export const useCalendar = (month: string) =>
-  useQuery({ queryKey: ['calendar', FRIDGE_SLUG, month], queryFn: () => getCalendar(FRIDGE_SLUG, month), staleTime: 30_000 })
+export function useCalendar(month: string) {
+  const tz = browserTimeZone()
+  return useQuery({
+    queryKey: ['calendar', FRIDGE_SLUG, month, tz],
+    queryFn: () => getCalendar(FRIDGE_SLUG, month, tz),
+    staleTime: 30_000,
+  })
+}
 
-export const useVisitors = (at: string | null) =>
-  useQuery({ queryKey: ['visitors', FRIDGE_SLUG, at], queryFn: () => getVisitors(FRIDGE_SLUG, at ?? undefined) })
+export function useVisitors(at: string | null, enabled = true) {
+  const tz = browserTimeZone()
+  return useQuery({
+    queryKey: ['visitors', FRIDGE_SLUG, at, tz],
+    queryFn: () => getVisitors(FRIDGE_SLUG, at ?? undefined, tz),
+    enabled,
+  })
+}

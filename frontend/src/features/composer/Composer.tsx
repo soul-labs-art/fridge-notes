@@ -53,7 +53,7 @@ export function Composer() {
 }
 
 /** Controls that keep the draft open, including both ways of interacting with the date window. */
-const KEEP_COMPOSER_OPEN = '.cmp, .tip, dialog[open], .dtp, #clock-button'
+const KEEP_COMPOSER_OPEN = '.cmp, .tip, dialog[open], .dtp, #clock-button, .credits a'
 
 /**
  * While the panel is open (not while the note is being placed): a press outside it puts it away to its tab, a click on
@@ -86,10 +86,10 @@ function ComposerWindow({ closing }: { closing: boolean }) {
 
   return (
     <Cutout className={closing ? 'cmp cmp--closing' : 'cmp'}>
-      <aside id="composer" className="window cmp__window" aria-labelledby="composer-title" tabIndex={-1}
+      <aside id="composer" className="window collage-window cmp__window" aria-labelledby="composer-title" tabIndex={-1}
         inert={closing} aria-hidden={closing || undefined}>
         <div className="title-bar">
-          <FridgeIcon className="cmp__title-icon" />
+          <FridgeIcon className="collage-window__icon" />
           <div className="title-bar-text">
             <h2 id="composer-title">{t('composer.title')}</h2>
           </div>

@@ -36,9 +36,9 @@ describe('the presence indicator fits a phone', () => {
 
     act(() => lastSocket().receive({ type: 'presence', count: 3 }))
 
-    const presence = screen.getByText('3 people in the kitchen').closest('.presence') as HTMLElement
-    expect(presence.getAttribute('role')).toBe('status')
-    expect(presence.getAttribute('data-tip')).toBe('Visitors connected right now')
+    const presence = screen.getByRole('button', { name: '3 people in the kitchen' })
+    expect(presence.getAttribute('data-tip')).toBe('Show visitors’ cursors')
+    expect(presence.getAttribute('aria-pressed')).toBe('false')
     const number = within(presence).getByText('3')
     expect(number.getAttribute('aria-hidden')).toBe('true')
   })

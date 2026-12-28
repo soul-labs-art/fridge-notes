@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Note } from '../../api/types'
 import i18n from '../../i18n'
 import { rememberOwnNote, useOwnNotes } from '../../store/ownNotes'
-import { DAYS, HOURS, NOW, makeNote } from '../../test/fixtures'
+import { DAYS, HOURS, NOW, SAVED_STICKERS, makeNote } from '../../test/fixtures'
 import { AGED_MAPS, CRUMPLE_MAPS, wearOf } from './ageing'
 import { NoteView } from './NoteView'
 import { buildPalette } from './palette'
@@ -28,6 +28,37 @@ function show(note: Note, props: { staticNote?: boolean; readOnly?: boolean; lea
   )
   return { ...view, article: within(view.container).getByRole('article'), time: () => view.container.querySelector('time') }
 }
+
+describe('retired and unknown sticker ids (S13)', () => {
+  it.each([
+    ['a live note', {}],
+    ['a memory', { readOnly: true }],
+    ['a share card', { staticNote: true }],
+  ])('draws only supported artwork on %s without changing either placement', (_name, props) => {
+    const note = makeNote('saved', HOURS, { x: 0.4, y: 0.6, rotation: -10, stickers: SAVED_STICKERS })
+    const saved = structuredClone(note)
+    const { article } = show(note, props)
+
+    expect(article.getAttribute('aria-label')).toBe('body saved')
+    expect(article.textContent).toContain('body saved')
+    expect(article.style.left).toBe('40%')
+    expect(article.style.top).toBe('60%')
+    expect(article.style.getPropertyValue('--r')).toBe('-10deg')
+    const stickers = Array.from(article.querySelectorAll<HTMLElement>('.note__sticker'))
+    expect(stickers.map((el) => el.dataset.sticker)).toEqual(['d2-apple'])
+    expect(Array.from(article.querySelectorAll('img'), (img) => img.getAttribute('src'))).toEqual(['/stickers/d2/apple.svg'])
+    expect(stickers[0].style.left).toBe('20%')
+    expect(stickers[0].style.top).toBe('30%')
+    expect(stickers[0].style.transform).toBe('translate(-50%, -50%) rotate(15deg) scale(1.5)')
+    expect(note).toStrictEqual(saved)
+  })
+
+  it('keeps the paper mounted when its only content was a retired sticker', () => {
+    const { article } = show(makeNote('sticker-only', HOURS, { text: null, stickers: [SAVED_STICKERS[0]] }))
+    expect(article.querySelector('.note__paper')).not.toBeNull()
+    expect(article.querySelector('.note__sticker, img')).toBeNull()
+  })
+})
 
 describe('the age label shows only when the note is revealed (S3)', () => {
   const note = makeNote('label', 5 * HOURS)

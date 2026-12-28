@@ -89,13 +89,20 @@ export const getFridge = (slug: string) => get<Fridge>(`/api/fridges/${encodeURI
 export const getNotes = (slug: string, at?: string) =>
   get<NotesResponse>(`/api/fridges/${encodeURIComponent(slug)}/notes${at ? `?at=${encodeURIComponent(at)}` : ''}`)
 
-/** The days of a month (YYYY-MM) up to today, with their note and visitor counts. */
-export const getCalendar = (slug: string, month: string) =>
-  get<Calendar>(`/api/fridges/${encodeURIComponent(slug)}/calendar?month=${encodeURIComponent(month)}`)
+/** The days of a month (YYYY-MM) up to today, in the given IANA zone (UTC if omitted). */
+export const getCalendar = (slug: string, month: string, tz?: string) => {
+  const query = new URLSearchParams({ month })
+  if (tz) query.set('tz', tz)
+  return get<Calendar>(`/api/fridges/${encodeURIComponent(slug)}/calendar?${query}`)
+}
 
-/** The lifetime visit count, optionally through an exact UTC instant. */
-export const getVisitors = (slug: string, at?: string) =>
-  get<Visitors>(`/api/fridges/${encodeURIComponent(slug)}/visitors${at ? `?at=${encodeURIComponent(at)}` : ''}`)
+/** The lifetime visit count, optionally through an exact instant. The response date uses `tz` or UTC. */
+export const getVisitors = (slug: string, at?: string, tz?: string) => {
+  const query = new URLSearchParams()
+  if (at) query.set('at', at)
+  if (tz) query.set('tz', tz)
+  return get<Visitors>(`/api/fridges/${encodeURIComponent(slug)}/visitors${query.size ? `?${query}` : ''}`)
+}
 
 export const getCatalog = () => get<Catalog>('/api/catalog')
 

@@ -283,6 +283,12 @@
   left: 0;
   width: max-content;
   max-width: 132px;
+  display: grid;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.note__stamp-message > span {
   padding: 4px;
   background: var(--paper);
 }
@@ -290,6 +296,10 @@
 .note__stamp-message--picker {
   bottom: auto;
   top: 100%;
+}
+
+.note__stamp-hint[data-under-pointer] {
+  opacity: 0.55;
 }
 
 /* ---- the report confirm ---- */

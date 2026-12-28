@@ -61,6 +61,7 @@
   }
 
   .stage .capp {
+    width: min(calc(46 * var(--vw)), 228px);
     transform: rotate(2deg) translateY(4px);
   }
 
@@ -80,8 +81,7 @@
   }
 
   .stage .capacity {
-    padding: 0;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 
   .stage__main,

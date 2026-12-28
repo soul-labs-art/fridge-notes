@@ -62,12 +62,15 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   })
   const image = images[formats.indexOf(format)]
   const preparing = images.some((item) => item.fetchStatus !== 'idle')
-  // Keep all three results while the dialog is open. Generate one at a time, starting with the selected format.
-  const next = preparing || image.isError
-    ? undefined
-    : (image.isPending ? image : images.find((item) => item.isPending))?.refetch
+  // Keep completed formats while the dialog is open. Render only when the visitor selects a format.
+  const next = !preparing && image.isPending ? image.refetch : undefined
   useEffect(() => {
-    void next?.({ cancelRefetch: false })
+    if (!next) return
+    let active = true
+    queueMicrotask(() => {
+      if (active) void next({ cancelRefetch: false })
+    })
+    return () => { active = false }
   }, [next])
   const file = image.data
   const storyImage = nativeShare && format === 'story' && file ? { files: [file] } : null
