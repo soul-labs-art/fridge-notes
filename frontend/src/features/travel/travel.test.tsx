@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -647,5 +648,21 @@ describe('the memory banner (S27)', () => {
 
     expect(screen.queryByRole('region', { name: 'Read-only memory' })).toBeNull()
     expect(await screen.findByRole('article', { name: 'body now' })).toBeTruthy()
+  })
+})
+
+describe('the group boxes of the date and time window', () => {
+  const css = readFileSync('src/styles/travel.css', 'utf8')
+  const rule = (selector: string) =>
+    new RegExp(`^${selector.replace(/\./g, '\\.')} \\{([^}]*)\\}`, 'm').exec(css)?.[1] ?? ''
+
+  it('draw their line as a real border, so it stops on both sides of the legend over any paper texture', async () => {
+    await boot()
+    openClock()
+    expect(dialog().querySelectorAll('fieldset.gb > legend')).toHaveLength(3)
+    expect(rule('.gb')).toMatch(/border: 2px groove /)
+    expect(rule('.gb')).not.toMatch(/box-shadow/)
+    expect(rule('.gb legend')).toMatch(/padding: 0 4px/)
+    expect(rule('.gb legend')).toMatch(/background: transparent/)
   })
 })
