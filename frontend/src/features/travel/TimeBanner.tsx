@@ -1,30 +1,18 @@
 import { useTranslation } from 'react-i18next'
 
-import { bannerSpot } from '../fridge/view'
-import { useFridgeView } from '../../store/fridgeView'
 import { dateOfAt, useTimeTravel } from '../../store/timeTravel'
 import { longDate, viewLabel } from './format'
 
-/**
- * The printed paper taped at the top of the fridge door while you look at a memory (S27, L24): it says the view is
- * read-only, which day it is, and the way back is one button. Like in the approved canvas it hangs on the door, not
- * over the middle of the screen, so the date and time window stays free.
- */
+/** A read-only memory notice above the clipped fridge viewport. */
 export function TimeBanner() {
   const { t, i18n } = useTranslation()
   const at = useTimeTravel((s) => s.at)
   const kind = useTimeTravel((s) => s.kind)
-  const zoom = useFridgeView((s) => s.zoom)
-  const tx = useFridgeView((s) => s.tx)
-  const ty = useFridgeView((s) => s.ty)
-  const viewport = useFridgeView((s) => s.viewport)
   if (!at) return null
-  const spot = bannerSpot({ zoom, tx, ty }, viewport)
   return (
     <section
       className="membar"
       aria-label={t('travel.region')}
-      style={{ left: Math.round(spot.left * 100) / 100, top: Math.round(spot.top * 100) / 100, width: spot.width }}
     >
       <span className="membar__stamp">{t('travel.stamp')}</span>
       <strong>{viewLabel(t, i18n.language, at, kind)}</strong>

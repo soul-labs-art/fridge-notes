@@ -40,7 +40,7 @@ export function FridgePage() {
     useWithdraw.getState().cancel()
   }, [memory])
   return (
-    <div className={`stage stage--${phase}${phase === 'open' ? ' stage--editor' : ''}${calendar ? ' stage--calendar' : ''}`}>
+    <div className={`stage stage--${phase}${phase === 'open' ? ' stage--editor' : ''}${calendar ? ' stage--calendar' : ''}${memory ? ' stage--memory' : ''}`}>
       <a className="skip" href="#fridge">
         {t('skip')}
       </a>
