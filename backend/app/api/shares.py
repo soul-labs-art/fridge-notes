@@ -24,6 +24,7 @@ FORMAT_SIZE = {"story": (1080, 1920), "square": (1080, 1080), "wide": (1200, 630
 # An instant this recent is the live one the share button asked for, not a chosen past moment.
 LIVE_WINDOW = timedelta(minutes=2)
 Format = Literal["story", "square", "wide"]
+ImageType = Literal["png", "jpeg"]
 SHARE_TEXT = {
     "es": (
         "Una nota en la heladera · fridge-notes",
@@ -146,6 +147,7 @@ async def get_image(
     identity: dependencies.Identity,
     client_ip: Annotated[str, Depends(dependencies.visitor_ip)],
     format: Format = "wide",
+    image_type: Annotated[ImageType, Query(alias="type")] = "png",
     at: Annotated[str | None, Query()] = None,
     note: Annotated[UUID | None, Query()] = None,
     lang: Annotated[str | None, Query()] = None,
@@ -161,7 +163,9 @@ async def get_image(
 
     query = {"note": str(note_id)} if note_id else {"at": instant.isoformat() if instant else ""}
     language = share_language(lang, request.headers.get("accept-language", ""))
-    path = urlencode({"slug": slug, "format": format, "lang": language, **query})
+    path = urlencode(
+        {"slug": slug, "format": format, "type": image_type, "lang": language, **query}
+    )
     # Every click takes a new live instant, so the cache is keyed on its minute: clicks within a
     # minute reuse the image while the content check still redraws it if anything changed.
     key = path
@@ -170,6 +174,7 @@ async def get_image(
             {
                 "slug": slug,
                 "format": format,
+                "type": image_type,
                 "lang": language,
                 "at": instant.replace(second=0, microsecond=0).isoformat(),
             }
@@ -177,9 +182,9 @@ async def get_image(
     # The age shown on a single note can change even with the same content and stamps.
     max_age = 60 if note_id is not None else float("inf")
     try:
-        png = await request.app.state.share_images.image(
+        image = await request.app.state.share_images.image(
             path, identity.hash(client_ip), contents, max_age=max_age, key=key
         )
     except RendererUnavailable:
         raise ApiError(503, "share_unavailable") from None
-    return Response(png, media_type="image/png", headers={"Cache-Control": "no-store"})
+    return Response(image, media_type=f"image/{image_type}", headers={"Cache-Control": "no-store"})

@@ -213,3 +213,14 @@ async def test_hiding_a_note_drops_the_image_cached_under_a_shared_key() -> None
     images.invalidate(NOTE)
     await images.image("1000-b", b"v", constant(), key="minute")
     assert images.renders == ["1000-a", "1000-b"]
+
+
+async def test_the_same_card_as_png_and_jpeg_is_cached_under_two_keys() -> None:
+    images = CountingImages()
+    visitor = b"v"
+    png = await images.image("1000-type=png", visitor, constant(), key="png")
+    jpeg = await images.image("900-type=jpeg", visitor, constant(), key="jpeg")
+    assert (len(png), len(jpeg)) == (1000, 900)
+    assert await images.image("1000-type=png", visitor, constant(), key="png") == png
+    assert await images.image("900-type=jpeg", visitor, constant(), key="jpeg") == jpeg
+    assert images.renders == ["1000-type=png", "900-type=jpeg"]

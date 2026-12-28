@@ -145,6 +145,8 @@ export async function shareMetadata(html: string, requestUrl: string, api: strin
     const image = new URL(String(meta.image))
     const canonical = new URL(String(meta.url))
     image.searchParams.set('lang', locale)
+    // Chat apps drop a big og:image (WhatsApp, over ~300 KB), so the preview is the compact JPEG.
+    image.searchParams.set('type', 'jpeg')
     if (lang) canonical.searchParams.set('lang', locale)
     // A new card revision gives social crawlers a distinct URL for the corrected artwork.
     if (url.searchParams.get('card') === '2') {
@@ -157,6 +159,7 @@ export async function shareMetadata(html: string, requestUrl: string, api: strin
       'og:description': meta.description,
       'og:url': canonical.href,
       'og:image': image.href,
+      'og:image:type': 'image/jpeg',
       'og:image:width': meta.width,
       'og:image:height': meta.height,
       'twitter:card': 'summary_large_image',
