@@ -187,54 +187,6 @@ const holder = createBrowserHolder({
   kill: browser => servers.get(browser).kill(),
 })
 
-/**
- * One context per browser and language, opened on first use and shared by the renders that follow. A context has
- * its own HTTP cache, so only the first render pays for the app's scripts, fonts and pictures; a context of its own
- * per render started every card from an empty cache. A context that failed to open is not kept, and a context that
- * stopped working can be forgotten so the next render opens a new one. They go away with their browser.
- */
-export function createContextPool(open) {
-  const pools = new WeakMap()
-  const contextOf = (browser, key) => {
-    let contexts = pools.get(browser)
-    if (!contexts) pools.set(browser, contexts = new Map())
-    let entry = contexts.get(key)
-    if (!entry) {
-      entry = { opened: open(browser, key) }
-      contexts.set(key, entry)
-      const kept = entry
-      kept.opened.then(
-        (context) => { kept.context = context },
-        () => { if (contexts.get(key) === kept) contexts.delete(key) },
-      )
-    }
-    return entry.opened
-  }
-  contextOf.forget = (browser, key, context) => {
-    const contexts = pools.get(browser)
-    if (contexts?.get(key)?.context === context) contexts.delete(key)
-  }
-  return contextOf
-}
-
-const contextOf = createContextPool(async (browser, lang) => {
-  const context = await browser.newContext({
-    viewport: formats.wide,
-    deviceScaleFactor: 1,
-    locale: lang === 'en' ? 'en-US' : 'es',
-    serviceWorkers: 'block',
-    reducedMotion: 'reduce',
-  })
-  // A rendered card only needs the app's own scripts, assets and read-only data.
-  await context.route('**/*', route => {
-    const resource = new URL(route.request().url())
-    return resource.origin === origin && route.request().method() === 'GET'
-      ? route.continue()
-      : route.abort()
-  })
-  return context
-})
-
 /** Keep the attribution with the PNG, outside the artwork itself. */
 function withAttribution(png, notices) {
   if (!notices.length) return png
@@ -293,20 +245,26 @@ const server = createServer(async (request, response) => {
   const remaining = () => Math.max(1, deadline - performance.now())
   let lease
   let context
-  let page
   let png
   try {
     lease = await holder.acquire()
-    context = await contextOf(lease.browser, lang)
+    context = await lease.browser.newContext({
+      viewport: formats[format],
+      deviceScaleFactor: 1,
+      locale: lang === 'en' ? 'en-US' : 'es',
+      serviceWorkers: 'block',
+      reducedMotion: 'reduce',
+    })
     const target = new URL('/_render/share', origin)
     target.search = new URLSearchParams({ slug, format, lang, ...(at ? { at } : { note }) })
-    try {
-      page = await context.newPage()
-    } catch (error) {
-      contextOf.forget(lease.browser, lang, context)
-      throw error
-    }
-    await page.setViewportSize(formats[format])
+    // A rendered card only needs the app's own scripts, assets and read-only data.
+    await context.route('**/*', route => {
+      const resource = new URL(route.request().url())
+      return resource.origin === origin && route.request().method() === 'GET'
+        ? route.continue()
+        : route.abort()
+    })
+    const page = await context.newPage()
     await page.routeWebSocket('**/*', socket => socket.close())
     await page.goto(target.href, { waitUntil: 'commit', timeout: Math.min(8000, remaining()) })
     // The card reports its own readiness after layout, fonts and image decoding.
@@ -326,8 +284,8 @@ const server = createServer(async (request, response) => {
   } catch (error) {
     console.error('Share render failed:', error.message)
   } finally {
-    // The page is closed, and its slot free, before the reply: a visitor's next request must not find it taken.
-    await page?.close().catch(() => {})
+    // The context is closed, and its slot free, before the reply: a visitor's next request must not find it taken.
+    await context?.close().catch(() => {})
     lease?.release()
     active -= 1
   }
