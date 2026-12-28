@@ -6,6 +6,7 @@ const noteArticle = (page: Page, name: string) => page.getByRole('article', { na
 
 test('wide desktop windows keep the tall collage as browser zoom changes', async ({ page }) => {
   await page.goto('/')
+  await expect(page.locator('.boot')).toHaveCount(0)
   // The same desktop window in CSS pixels at 90%, 100%, and 110% browser zoom.
   for (const zoom of [0.9, 1, 1.1]) {
     const width = Math.round(1278 / zoom)
@@ -29,10 +30,11 @@ test('wide desktop windows keep the tall collage as browser zoom changes', async
 test('the base photo stays covered around the blue tape when zoomed out', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 1000 })
   await page.goto('/')
+  await expect(page.locator('.boot')).toHaveCount(0)
   await page.addStyleTag({ content: 'html[data-ui-scale] { zoom: 0.33 } .note { visibility: hidden }' })
   await page.evaluate(async () => {
     const photo = new Image()
-    photo.src = '/collage/fridge.jpg'
+    photo.src = '/collage/fridge.webp'
     await photo.decode()
   })
   const seam = page.locator('.fridge__seam')
@@ -73,6 +75,7 @@ test.describe('touch layout', () => {
 
   test('places a draft by drag or tap with a reachable confirm and keeps the draft when going back', async ({ page }) => {
     await page.goto('/')
+    await expect(page.locator('.boot')).toHaveCount(0)
     await page.getByRole('button', { name: 'New note' }).tap()
     const editor = page.locator('.cmp__cols')
     await expect.poll(() => editor.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])).toEqual([0, 0])
@@ -107,6 +110,7 @@ test.describe('touch layout', () => {
   test('selects text on one tap, edits on two, and changes width without scaling its letters', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
+    await expect(page.locator('.boot')).toHaveCount(0)
     await page.getByRole('button', { name: 'New note' }).tap()
     const field = page.getByRole('textbox', { name: 'Note text' })
     await field.fill('One text box with more than a few words')
@@ -142,6 +146,7 @@ test.describe('touch layout', () => {
   test('resizes and rotates a sticker with separate touch handles on the canvas', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
+    await expect(page.locator('.boot')).toHaveCount(0)
     await expect(page.locator('.zc')).toBeHidden()
     await page.getByRole('button', { name: 'New note' }).tap()
     await page.getByRole('button', { name: 'Stickers', exact: true }).tap()
@@ -191,6 +196,7 @@ async function prepare(page: Page, text: string) {
 test('the calendar opens above the editor and preserves its draft', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
+  await expect(page.locator('.boot')).toHaveCount(0)
   const clock = page.locator('#clock-button')
   const calendar = page.getByRole('dialog', { name: 'Memories · Date/Time Properties' })
   const editor = page.getByRole('complementary', { name: 'New note' })
@@ -240,6 +246,7 @@ test('two browsers pin concurrently, stamp a neighbour’s note, and revisit the
     const seed = Date.now().toString(36)
     const names = [`A note from the first browser ${seed}`, `A note from the second browser ${seed}`]
     await first.goto(baseURL!)
+    await expect(first.locator('.boot')).toHaveCount(0)
     await first.getByRole('button', { name: '1 person in the kitchen' }).click()
     const kitchen = first.getByRole('region', { name: 'Kitchen visitors' })
     await expect(kitchen.getByRole('listitem')).toHaveCount(1)
@@ -334,6 +341,7 @@ test('a pointer stamp lands at the midpoint of turned paper under 90% CSS zoom',
   const { name, endpoint } = await pinForStamps(request, '192.0.2.51')
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/?lang=es')
+  await expect(page.locator('.boot')).toHaveCount(0)
   await expect(page.locator('html')).toHaveCSS('zoom', '0.9')
   const note = noteArticle(page, name)
   await note.focus()
@@ -375,6 +383,7 @@ test('same visitor tabs reconcile a displaced stamp, its replacement and removal
   await stamp('star', visitor)
   await mockVisitor(context, visitor)
   await first.goto('/')
+  await expect(first.locator('.boot')).toHaveCount(0)
   const second = await context.newPage()
   const frames: unknown[] = []
   second.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
@@ -452,13 +461,19 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
     if (new URL(request.url()).pathname.endsWith('/share/image')) imageRequests.push(request.url())
   })
   await page.goto(link)
+  await expect(page.locator('.boot')).toHaveCount(0)
   await page.getByRole('button', { name: 'Share this moment' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   const dialog = page.getByRole('dialog')
   await expect(dialog.locator('.cut__paper')).toBeVisible()
   await expect(dialog.locator('.cut__tape')).toHaveCount(1)
   await expect(dialog.locator('.collage-window')).toHaveCSS('background-color', 'rgb(245, 241, 232)')
-  expect(await dialog.locator('.share-dialog__paper').evaluate((paper) => getComputedStyle(paper, '::after').content)).toBe('none')
+  // The printed grid covers the dialog (S19) but sits under the kraft preview, which stacks one level above it.
+  expect(await dialog.locator('.share-dialog__paper').evaluate((paper) => {
+    const grid = getComputedStyle(paper, '::after')
+    const preview = getComputedStyle(paper.querySelector('.share-dialog__preview')!)
+    return { grid: grid.content, gridLevel: grid.zIndex, previewLevel: preview.zIndex, previewPosition: preview.position }
+  })).toEqual({ grid: '""', gridLevel: '50', previewLevel: '51', previewPosition: 'relative' })
   const exportedPreview = dialog.locator('.share-dialog__preview img[src^="blob:"]:visible')
   await expect(dialog.getByText('Preparing the image…')).toBeVisible()
   await expect(exportedPreview).toHaveCount(0)
@@ -506,6 +521,7 @@ test('shares a personalized link with the native picker on a touch device', asyn
       } })
     })
     await page.goto(`/?at=${encodeURIComponent(at)}`)
+    await expect(page.locator('.boot')).toHaveCount(0)
     await page.getByRole('button', { name: 'Share this moment' }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByText('Square 1:1').click()
@@ -529,6 +545,7 @@ test('desktop offers download and copy without opening a native picker', async (
     Object.defineProperty(navigator, 'canShare', { value: () => true })
   })
   await page.goto(`/?at=${encodeURIComponent(at)}`)
+  await expect(page.locator('.boot')).toHaveCount(0)
   const trigger = page.getByRole('button', { name: 'Share this moment' })
   await trigger.click()
   const dialog = page.getByRole('dialog')
@@ -544,6 +561,7 @@ test('desktop offers download and copy without opening a native picker', async (
 test('pins Icons D2 artwork and includes its license in the download', async ({ page, context, request }) => {
   await mockVisitor(context, '192.0.2.41')
   await page.goto('/')
+  await expect(page.locator('.boot')).toHaveCount(0)
   await page.getByRole('button', { name: 'New note' }).click()
   const name = `D2 artwork ${Date.now()}`
   await page.getByRole('combobox', { name: /Paper shape/ }).click()
@@ -623,6 +641,7 @@ test('a note permalink and its rendered image disappear when the note is hidden'
 test('a narrow screen can open the calendar and the credits by keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 760 })
   await page.goto('/')
+  await expect(page.locator('.boot')).toHaveCount(0)
   const clock = page.getByRole('button', { name: /Memories · travel to another day/i })
   await clock.focus()
   await page.keyboard.press('Enter')
@@ -658,6 +677,7 @@ test('a narrow screen can open the calendar and the credits by keyboard', async 
   await expect(page.getByRole('link', { name: 'About this fridge' })).toBeFocused()
 
   await page.goto('/about?lang=en')
+  await expect(page.locator('.boot')).toHaveCount(0)
   await expect(about).toBeVisible()
   await about.locator('.title-bar').getByRole('button', { name: 'View the fridge' }).click()
   await expect(about).toHaveCount(0)
@@ -668,6 +688,7 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
   test(`the people in the kitchen indicator is visible on a ${viewport.width}x${viewport.height} screen`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto('/')
+    await expect(page.locator('.boot')).toHaveCount(0)
     const presence = page.getByRole('button', { name: /^\d+ (person|people) in the kitchen$/ })
     await expect(presence).toBeVisible({ timeout: 15000 })
     const bounds = await presence.boundingBox()
