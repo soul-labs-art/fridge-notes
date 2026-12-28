@@ -318,8 +318,10 @@
 .presence-wrap { position: relative; }
 
 .kitchen-visitors {
-  right: 0;
-  min-width: 156px;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  translate: -50% 0;
+  min-width: max(100%, 156px);
   max-width: min(230px, calc(100 * var(--vw) - 120px));
   max-height: min(240px, calc(45 * var(--dvh)));
   overflow-y: auto;

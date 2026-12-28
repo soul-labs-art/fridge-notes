@@ -1,4 +1,6 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 
 const noteArticle = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
 
@@ -456,6 +458,7 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   await expect(dialog.locator('.cut__paper')).toBeVisible()
   await expect(dialog.locator('.cut__tape')).toHaveCount(1)
   await expect(dialog.locator('.collage-window')).toHaveCSS('background-color', 'rgb(245, 241, 232)')
+  expect(await dialog.locator('.share-dialog__paper').evaluate((paper) => getComputedStyle(paper, '::after').content)).toBe('none')
   const exportedPreview = dialog.locator('.share-dialog__preview img[src^="blob:"]:visible')
   await expect(dialog.getByText('Preparing the image…')).toBeVisible()
   await expect(exportedPreview).toHaveCount(0)
@@ -469,7 +472,14 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible()
   const downloaded = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download', exact: true }).click()
-  expect((await downloaded).suggestedFilename()).toBe('fridge-notes-story.png')
+  const file = await downloaded
+  expect(file.suggestedFilename()).toBe('fridge-notes-story.png')
+  const previewHash = await exportedPreview.evaluate(async (image: HTMLImageElement) => {
+    const response = await fetch(image.src)
+    const hash = await crypto.subtle.digest('SHA-256', await response.arrayBuffer())
+    return Array.from(new Uint8Array(hash))
+  })
+  expect(createHash('sha256').update(await readFile(await file.path())).digest()).toEqual(Buffer.from(previewHash))
   await expect.poll(() => exportedPreview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1080)
   await expect(dialog.locator('.share-dialog__preview img[src^="blob:"]')).toHaveCount(3, { timeout: 25_000 })
   expect(imageRequests.map((url) => new URL(url).searchParams.get('format'))).toEqual(['story', 'square', 'wide'])
@@ -654,7 +664,7 @@ test('a narrow screen can open the calendar and the credits by keyboard', async 
   await expect(page).toHaveURL(/\/\?lang=en$/)
 })
 
-for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }, { width: 768, height: 1024 }]) {
+for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1278, height: 718 }]) {
   test(`the people in the kitchen indicator is visible on a ${viewport.width}x${viewport.height} screen`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto('/')
@@ -676,5 +686,14 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
       const box = panel.getBoundingClientRect()
       return panel.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
     })).toBe(true)
+    const panel = (await kitchen.boundingBox())!
+    expect(panel.x).toBeGreaterThanOrEqual(0)
+    expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width)
+    expect(Math.abs(panel.x + panel.width / 2 - (bounds!.x + bounds!.width / 2))).toBeLessThan(2)
+    await kitchen.getByText('(you)').click()
+    await expect(kitchen).toBeVisible()
+    await page.locator('.brand h1').click()
+    await expect(kitchen).toBeHidden()
+    await expect(presence).toHaveAttribute('aria-expanded', 'false')
   })
 }

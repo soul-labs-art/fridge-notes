@@ -39,6 +39,11 @@ export function fitZoom(viewport: Viewport): number {
   return Math.max(0.01, Math.min(viewport.w / WORLD.w, viewport.h / WORLD.h))
 }
 
+/** Two zoom steps below the whole-fridge view. */
+export function minZoom(viewport: Viewport): number {
+  return fitZoom(viewport) / ZOOM_STEP ** 2
+}
+
 /** Keeps the world covering the viewport, or centred when it is smaller than it. */
 export function clampView(view: View, viewport: Viewport): View {
   const worldW = WORLD.w * view.zoom
@@ -58,9 +63,9 @@ export function isFit(view: View, viewport: Viewport): boolean {
   return Math.abs(view.zoom - fitZoom(viewport)) < 0.001
 }
 
-/** Carries the world point under (cx, cy) with the gesture's centre. Never below the fit zoom. */
+/** Carries the world point under (cx, cy) with the gesture's centre. */
 export function zoomAt(view: View, viewport: Viewport, nextZoom: number, cx: number, cy: number, offset = { x: 0, y: 0 }): View {
-  const zoom = clamp(nextZoom, fitZoom(viewport), MAX_ZOOM)
+  const zoom = clamp(nextZoom, minZoom(viewport), MAX_ZOOM)
   const wx = (cx - view.tx) / view.zoom
   const wy = (cy - view.ty) / view.zoom
   return clampView({ zoom, tx: cx + offset.x - wx * zoom, ty: cy + offset.y - wy * zoom }, viewport)

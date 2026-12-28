@@ -416,7 +416,7 @@ describe('zoom and pan', () => {
 
     // 1000x800 viewport over a 1090x1580 fridge world: height is the limit.
     expect(zoomValue()).toBe('51 %')
-    expect(screen.getByRole('button', { name: 'Zoom out' }).getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Zoom out' }).getAttribute('aria-disabled')).toBe('false')
   })
 
   it('zooms with the buttons and restores the fit view', async () => {
@@ -434,11 +434,19 @@ describe('zoom and pan', () => {
     expect(zoomValue()).toBe('51 %')
   })
 
-  it('does not zoom out past the fit view', async () => {
+  it('zooms out two steps past fit and stops there', async () => {
     await renderFridge()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+    const zoomOut = screen.getByRole('button', { name: 'Zoom out' })
+    fireEvent.click(zoomOut)
+    expect(zoomValue()).toBe('41 %')
+    fireEvent.click(zoomOut)
+    expect(zoomValue()).toBe('32 %')
+    expect(zoomOut.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(zoomOut)
+    expect(zoomValue()).toBe('32 %')
 
+    fireEvent.click(screen.getByRole('button', { name: 'Fit the whole fridge' }))
     expect(zoomValue()).toBe('51 %')
   })
 

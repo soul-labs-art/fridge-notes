@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
 import { Share } from 'pixelarticons/react/Share.js'
-import { type CSSProperties, useRef } from 'react'
+import { type CSSProperties, useEffect, useRef } from 'react'
 
 import { getShareInstant } from '../api/client'
 import { useShare } from '../features/share/share'
@@ -30,6 +30,7 @@ export function Taskbar() {
   const past = useTimeTravel((s) => s.at !== null)
   const kitchenOpen = showCursors && !past
   const kitchenButton = useRef<HTMLButtonElement>(null)
+  const kitchenWrap = useRef<HTMLDivElement>(null)
   const members = kitchenOpen && kitchen ? [...new Set([kitchen.you, ...kitchen.members])] : []
   const others = (presence ?? 0) - members.length
   const sharingFridge = useShare((s) => !!s.target && 'at' in s.target)
@@ -40,6 +41,17 @@ export function Taskbar() {
     },
   })
   const time = new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(now)
+
+  useEffect(() => {
+    if (!kitchenOpen) return
+    const dismissOutside = (event: PointerEvent) => {
+      if (!(event.target instanceof Node) || kitchenWrap.current?.contains(event.target)) return
+      const realtime = useRealtime.getState()
+      if (realtime.showCursors) realtime.toggleCursors()
+    }
+    document.addEventListener('pointerdown', dismissOutside, true)
+    return () => document.removeEventListener('pointerdown', dismissOutside, true)
+  }, [kitchenOpen])
 
   return (
     <footer onKeyDown={(event) => {
@@ -83,7 +95,7 @@ export function Taskbar() {
               </button>
             ))}
           </div>
-          <div className="presence-wrap">
+          <div className="presence-wrap" ref={kitchenWrap}>
             <button
               ref={kitchenButton}
               type="button"

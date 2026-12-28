@@ -40,7 +40,9 @@ export const useFridgeView = create<FridgeViewState>((set, get) => ({
       return
     }
     const centreX = (previous.w / 2 - tx) / zoom
-    const nextZoom = Math.max(zoom, fitZoom(viewport))
+    const previousFit = fitZoom(previous)
+    const nextFit = fitZoom(viewport)
+    const nextZoom = zoom < previousFit ? nextFit * (zoom / previousFit) : Math.max(zoom, nextFit)
     set({ viewport, ...clampView({ zoom: nextZoom, tx: viewport.w / 2 - centreX * nextZoom, ty }, viewport) })
   },
   zoomBy: (factor, cx, cy, offset) => {
