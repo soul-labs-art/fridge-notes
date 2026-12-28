@@ -76,19 +76,25 @@
   pointer-events: none;
 }
 
-.ghost {
-  position: absolute;
+.cursor-icon {
+  position: relative;
+  display: inline-block;
+  flex: none;
   width: 16px;
   height: 19px;
   --pointer-color: hsl(var(--hue) 52% 83%);
   --pointer-edge: hsl(var(--hue) 22% 43%);
+}
+
+.ghost {
+  position: absolute;
   transform: scale(var(--inv, 1));
   transform-origin: 0 0;
   filter: drop-shadow(0 1px 1px rgb(43 34 22 / 18%));
 }
 
-.ghost::before,
-.ghost::after {
+.cursor-icon::before,
+.cursor-icon::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -96,7 +102,7 @@
   clip-path: polygon(0 0, 0 100%, 28% 76%, 48% 100%, 62% 92%, 42% 68%, 82% 68%);
 }
 
-.ghost::after {
+.cursor-icon::after {
   inset: 1px 0 2px 1px;
   background: var(--pointer-color);
 }

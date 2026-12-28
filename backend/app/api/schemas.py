@@ -348,6 +348,13 @@ class PresenceMessage(BaseModel):
     count: int
 
 
+class KitchenPresenceMessage(PresenceMessage):
+    """The live kitchen list uses the same ephemeral IDs as the cursors."""
+
+    members: list[str]
+    you: str
+
+
 class VisitorsMessage(BaseModel):
     type: Literal["visitors"] = "visitors"
     date: date

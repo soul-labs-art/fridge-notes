@@ -126,7 +126,7 @@ describe('the share card looks like the canvas artboard (S22)', () => {
   it('is one fixed-size picture: the layout is in the card\'s own units and each format has its own', () => {
     expect(css).toMatch(/\.share-card {[^}]*container-type: size/)
     for (const format of ['story', 'square', 'wide']) expect(css).toContain(`.share-card--${format}`)
-    expect(css).toMatch(/\.sc-tp {[^}]*clip-path/)
+    expect(css).toMatch(/\.sc-tp {[^}]*background: var\(--tape-photo\)/)
     expect(css).toMatch(/\.sc-head {[^}]*radial-gradient/)
     expect(css).toMatch(/\.sc-hero \.world,[^{]*{[^}]*drop-shadow/)
   })
@@ -201,7 +201,8 @@ describe('the exported door has the same magnets as the live one (S11)', () => {
     const layer = door.querySelector('.door-magnets')!
     expect(layer.getAttribute('aria-hidden')).toBe('true')
     expect(layer.querySelectorAll('img[src^="/collage/magnets/"]')).toHaveLength(3)
-    expect(door.querySelectorAll('.scrap, .washi')).toHaveLength(0)
+    expect(door.querySelectorAll('.scrap')).toHaveLength(0)
+    expect(layer.querySelectorAll('.washi')).toHaveLength(1)
     // The magnets come before every note in the door, so they are painted under them.
     for (const note of door.querySelectorAll('.note')) {
       expect(layer.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

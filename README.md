@@ -283,7 +283,7 @@ stamper identity after `RETENTION_DAYS` from the last change.
 
 The share window creates a fridge link to `/?at=<ISO>` or a note link to `/n/<id>`. Both link
 types can be copied, and both offer PNGs in story (1080×1920), square (1080×1080) and wide
-(1200×630) formats. Browsers with file sharing can open their native share sheet. Vite adds
+(1200×630) formats. The window prepares all three one at a time, prioritizing the selected format. Browsers with file sharing can open their native share sheet. Vite adds
 Open Graph metadata to the local links using `PUBLIC_ORIGIN`. A social site needs to be able to
 reach that origin to fetch the preview.
 
@@ -345,7 +345,7 @@ so the count of a crashed worker disappears by itself. A worker that starts asks
 their counts instead of waiting for the next heartbeat. Counts are eventually consistent: a socket
 can see a count that is a moment behind. The page shows it as "N people in the kitchen" on the taskbar at every
 screen size; on narrow ones only the dot and the number are drawn and the sentence stays as the accessible name.
-Click or tap this button to toggle the other visitors' cursors and their anonymous nicknames on the live door.
+Click or tap the button to see the kitchen's anonymous names and cursor colors, including your own. The other visitors' cursors appear on the live door while the list is open.
 
 The top plate shows one cell per place on the fridge, with occupied cells colored in and the room left
 printed across the grid. The "About this fridge" footer link opens the project story and credits in a dialog.

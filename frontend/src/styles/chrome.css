@@ -304,7 +304,6 @@
 
 .taskbar__notice {
   position: absolute;
-  right: 0;
   bottom: calc(100% + 6px);
   width: max-content;
   max-width: 100%;
@@ -313,6 +312,45 @@
   background: var(--w98-face);
   box-shadow: var(--bevel-raised);
   line-height: 1.35;
+}
+
+.taskbar__notice--share { left: 0; }
+.presence-wrap { position: relative; }
+
+.kitchen-visitors {
+  right: 0;
+  min-width: 156px;
+  max-width: min(230px, calc(100 * var(--vw) - 120px));
+  max-height: min(240px, calc(45 * var(--dvh)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--c-paper);
+}
+
+.kitchen-visitors ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kitchen-visitors li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kitchen-visitors p {
+  margin: 0;
+}
+
+.kitchen-visitors ul + p {
+  margin-top: 5px;
+}
+
+.kitchen-visitors__you {
+  font-weight: bold;
 }
 
 .visitors__retry { min-width: 0; min-height: 28px; padding-inline: 5px; }
@@ -334,6 +372,10 @@
   transform: rotate(-0.6deg);
   color: #000;
   font: 12px/1 var(--font-w98);
+}
+
+.taskbar:has(.kitchen-visitors) {
+  z-index: calc(var(--z-tab) + 1);
 }
 
 .start {
@@ -399,7 +441,7 @@
   white-space: nowrap;
 }
 
-.taskbar .presence[aria-pressed='true'] {
+.taskbar .presence[aria-expanded='true'] {
   box-shadow: inset 1px 1px #776951, inset -1px -1px #fff6e7;
 }
 
@@ -440,7 +482,7 @@
   background: #ffddc5;
 }
 
-@media (min-width: calc(1240px * 0.9)) and (min-height: calc(800px * 0.9)) {
+@media (min-width: calc(1240px * 0.9)) and (min-height: calc(720px * 0.9)) {
   .stage .brandp {
     left: calc(24 * var(--collage-unit) + var(--collage-side));
     top: calc(20 * var(--collage-unit));

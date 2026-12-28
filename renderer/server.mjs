@@ -10,6 +10,8 @@ const formats = {
 }
 const UUID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 const SLUG = /^[a-z0-9-]{1,64}$/
+const tapeNotice = 'Masking tape: Neitram, "Malerkrepp", https://commons.wikimedia.org/wiki/File:Malerkrepp.jpg. Cropped, straightened and tinted. CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/.'
+const magnetNotice = 'Note magnet: MichaelFrey, "Round Refrigerator magnets", https://commons.wikimedia.org/wiki/File:Round_Refrigerator_magnets.jpg. Cropped, cut out and recolored. CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/.'
 let browser
 let active = 0
 let d2Notice
@@ -100,12 +102,18 @@ createServer(async (request, response) => {
     await page.goto(target.href, { waitUntil: 'commit', timeout: Math.min(8000, remaining()) })
     // The card reports its own readiness after layout, fonts and image decoding.
     await page.locator('[data-share-ready]').waitFor({ timeout: remaining() })
-    const usesD2 = await page.locator('.sc-hero :is(img[src^="/stickers/d2/"], path[data-shape^="d2-"], [data-paper-shape])').count()
+    const [usesD2, usesMagnet] = await Promise.all([
+      page.locator('.sc-hero :is(img[src^="/stickers/d2/"], path[data-shape^="d2-"], [data-paper-shape])').count(),
+      page.locator('.sc-hero .note__magnet').count(),
+    ])
     const [screenshot, notice] = await Promise.all([
       page.screenshot({ type: 'png', animations: 'disabled', timeout: remaining() }),
       usesD2 ? d2License() : undefined,
     ])
-    const png = withAttribution(screenshot, notice ? [notice] : [])
+    const notices = [tapeNotice]
+    if (usesMagnet) notices.push(magnetNotice)
+    if (notice) notices.push(notice)
+    const png = withAttribution(screenshot, notices)
     response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }).end(png)
   } catch (error) {
     console.error('Share render failed:', error.message)

@@ -2,6 +2,59 @@ import { expect, test, type APIRequestContext, type BrowserContext, type Page } 
 
 const noteArticle = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
 
+test('wide desktop windows keep the tall collage as browser zoom changes', async ({ page }) => {
+  await page.goto('/')
+  // The same desktop window in CSS pixels at 90%, 100%, and 110% browser zoom.
+  for (const zoom of [0.9, 1, 1.1]) {
+    const width = Math.round(1278 / zoom)
+    const height = Math.round(718 / zoom)
+    await page.setViewportSize({ width, height })
+    await expect(page.locator('.under .title-bar')).toBeVisible()
+    await expect.poll(async () => (await page.locator('.fridge').boundingBox())!.height / height).toBeGreaterThan(0.94)
+    const visitors = (await page.locator('.under-wrap').boundingBox())!
+    const newNote = (await page.getByRole('button', { name: 'New note' }).boundingBox())!
+    expect(visitors.y).toBeLessThan(height / 4)
+    expect(newNote.y).toBeLessThan(height / 4)
+    expect(newNote.x).toBeGreaterThan(width / 2)
+  }
+
+  await page.getByRole('button', { name: 'New note' }).click()
+  await expect(page.getByRole('textbox', { name: 'Note text' })).toBeInViewport()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.under .title-bar')).toBeHidden()
+})
+
+test('the base photo stays covered around the blue tape when zoomed out', async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 1000 })
+  await page.goto('/')
+  await page.addStyleTag({ content: 'html[data-ui-scale] { zoom: 0.33 } .note { visibility: hidden }' })
+  await page.evaluate(async () => {
+    const photo = new Image()
+    photo.src = '/collage/fridge.jpg'
+    await photo.decode()
+  })
+  const seam = page.locator('.fridge__seam')
+  await expect(seam).toBeInViewport()
+  const { x, y, width, height } = (await seam.boundingBox())!
+  const screenshot = await page.screenshot({
+    animations: 'disabled',
+    clip: { x: x + width * 0.08, y: y - height * 1.2, width: width * 0.85, height: height * 2.75 },
+  })
+  const hasOrange = await page.evaluate(async (src) => {
+    const image = new Image()
+    image.src = src
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')!
+    context.drawImage(image, 0, 0)
+    const { data } = context.getImageData(0, 0, image.width, image.height)
+    return data.some((red, i) => i % 4 === 0 && red - data[i + 1] > 35 && red - data[i + 2] > 45)
+  }, `data:image/png;base64,${screenshot.toString('base64')}`)
+  expect(hasOrange).toBe(false)
+})
+
 async function touchDrag(page: Page, from: [number, number], to: [number, number]) {
   const input = await page.context().newCDPSession(page)
   try {
@@ -184,14 +237,22 @@ test('two browsers pin concurrently, stamp a neighbour’s note, and revisit the
     const [first, second] = await Promise.all([a.newPage(), b.newPage()])
     const seed = Date.now().toString(36)
     const names = [`A note from the first browser ${seed}`, `A note from the second browser ${seed}`]
-    await Promise.all([first.goto(baseURL!), second.goto(baseURL!)])
+    await first.goto(baseURL!)
+    await first.getByRole('button', { name: '1 person in the kitchen' }).click()
+    const kitchen = first.getByRole('region', { name: 'Kitchen visitors' })
+    await expect(kitchen.getByRole('listitem')).toHaveCount(1)
+    await expect(kitchen.getByText('(you)')).toBeVisible()
+    await second.goto(baseURL!)
     const presence = first.getByRole('button', { name: '2 people in the kitchen' })
     await expect(presence).toBeVisible({ timeout: 15000 })
-    await presence.click()
+    await expect(kitchen.getByRole('listitem')).toHaveCount(2)
+    const otherVisitor = kitchen.getByRole('listitem').filter({ hasNotText: '(you)' })
     const otherDoor = (await second.locator('.door').boundingBox())!
     await second.mouse.move(otherDoor.x + otherDoor.width * 0.45, otherDoor.y + otherDoor.height * 0.45)
     const cursor = first.locator('.ghost span')
-    await expect(cursor).toHaveText(/\S+ \S+/)
+    await expect(cursor).toHaveText((await otherVisitor.textContent())!.trim())
+    const hue = await otherVisitor.locator('.cursor-icon').evaluate((icon) => icon.style.getPropertyValue('--hue'))
+    await expect(first.locator('.ghost')).toHaveCSS('--hue', hue)
     await presence.click()
     await expect(cursor).toHaveCount(0)
     await Promise.all([prepare(first, names[0]), prepare(second, names[1])])
@@ -392,12 +453,15 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   await page.getByRole('button', { name: 'Share this moment' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('.cut__paper')).toBeVisible()
+  await expect(dialog.locator('.cut__tape')).toHaveCount(1)
+  await expect(dialog.locator('.collage-window')).toHaveCSS('background-color', 'rgb(245, 241, 232)')
   const exportedPreview = dialog.locator('.share-dialog__preview img[src^="blob:"]:visible')
   await expect(dialog.getByText('Preparing the image…')).toBeVisible()
   await expect(exportedPreview).toHaveCount(0)
   releaseImage()
   await expect(exportedPreview).toBeVisible({ timeout: 25_000 })
-  expect(await page.getByRole('dialog').evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(1)
+  expect(await dialog.locator('.share-dialog__body').evaluate((body) => body.scrollWidth - body.clientWidth)).toBeLessThanOrEqual(1)
   const preview = (await exportedPreview.boundingBox())!
   const controls = (await page.locator('.share-dialog__controls').boundingBox())!
   expect(preview.y + preview.height).toBeLessThan(controls.y)
@@ -407,7 +471,8 @@ test('a historical fridge renders an actual Open Graph preview and three PNG siz
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   expect((await downloaded).suggestedFilename()).toBe('fridge-notes-story.png')
   await expect.poll(() => exportedPreview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1080)
-  expect(imageRequests.map((url) => new URL(url).searchParams.get('format'))).toEqual(['story'])
+  await expect(dialog.locator('.share-dialog__preview img[src^="blob:"]')).toHaveCount(3, { timeout: 25_000 })
+  expect(imageRequests.map((url) => new URL(url).searchParams.get('format'))).toEqual(['story', 'square', 'wide'])
   await dialog.getByText('Square 1:1').click()
   await expect.poll(() => exportedPreview.evaluate((img: HTMLImageElement) => img.naturalHeight)).toBe(1080)
   await dialog.getByText('Wide 1.91:1').click()
@@ -498,6 +563,8 @@ test('pins Icons D2 artwork and includes its license in the download', async ({ 
   const png = (await image.body()).toString('utf8')
   expect(png).toContain('with icons contributors')
   expect(png).toContain('Praveen Juge')
+  expect(png).toContain('Neitram')
+  expect(png).toContain('MichaelFrey')
   expect(png).not.toContain('OpenMoji')
 })
 
@@ -602,5 +669,12 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
     // Where the taskbar is tight the number stands in for the sentence; the sentence stays its accessible name.
     if (viewport.width < 600) await expect(presence.locator('.presence__n')).toHaveText(/^\d+$/)
     await expect(presence).toHaveAccessibleName(/^\d+ (person|people) in the kitchen$/)
+    await presence.click()
+    const kitchen = page.getByRole('region', { name: 'Kitchen visitors' })
+    await expect(kitchen.getByText('(you)')).toBeVisible()
+    expect(await kitchen.evaluate((panel) => {
+      const box = panel.getBoundingClientRect()
+      return panel.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+    })).toBe(true)
   })
 }

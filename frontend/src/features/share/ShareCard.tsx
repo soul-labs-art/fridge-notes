@@ -53,12 +53,15 @@ function useReady(root: React.RefObject<HTMLElement | null>, enabled: boolean, n
       const fonts = typeof document !== 'undefined' ? document.fonts : undefined
       const used = new Set((notes ?? []).flatMap((note) => note.texts.map((text) => text.font)))
       // Decode the CSS backgrounds this card actually paints, once per image.
-      const backgrounds = new Set(['/collage/kitchen.jpg'])
+      const backgrounds = new Set(['/collage/kitchen.jpg', '/collage/fasteners/tape.webp'])
       if (card.querySelector('.fridge')) backgrounds.add('/collage/fridge.jpg')
       if (card.querySelector('.note--shaped .note__foot')) backgrounds.add('/collage/kraft.jpg')
       if (card.querySelector('.note__flap')) backgrounds.add('/collage/paper/aged-clean.webp')
       for (const texture of card.querySelectorAll<HTMLElement>('.note__tex[data-map]')) {
         backgrounds.add(`/collage/paper/${texture.dataset.map}.webp`)
+      }
+      for (const magnet of card.querySelectorAll<HTMLElement>('.note__magnet[data-magnet]')) {
+        backgrounds.add(`/collage/fasteners/magnet-${magnet.dataset.magnet}.webp`)
       }
       const css = [...backgrounds].map((url) => {
         const image = new Image()

@@ -24,7 +24,7 @@ import { Flag } from 'pixelarticons/react/Flag.js'
 import { Share } from 'pixelarticons/react/Share.js'
 import { useShare } from '../share/share'
 
-const MAGNETS = ['#e0453a', '#2f6fd0', '#f4c95d', '#3a9d5d']
+const MAGNET_COLORS = ['red', 'blue', 'gold', 'green'] as const
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 
@@ -204,9 +204,11 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
           ? t('note.stickers')
           : t('note.blank'))
 
-  const magnet = shape !== undefined || hash(note.id) % 2 === 0
+  const noteHash = hash(note.id)
+  const hasMagnet = shape !== undefined || noteHash % 2 === 0
+  const magnetColor = MAGNET_COLORS[(noteHash >>> 1) % MAGNET_COLORS.length]
   const [mx, my] = shape?.magnet ?? [50, 0]
-  const wear = wearOf(note.id, life, { shaped: shape !== undefined, taped: !magnet })
+  const wear = wearOf(note.id, life, { shaped: shape !== undefined, taped: !hasMagnet })
 
   const style: Vars = {
     left: pct(note.x),
@@ -224,7 +226,6 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
     '--note-layout-zoom': `calc(${UI_SCALE} / var(--ui-scale, 1))`,
     '--mx': `${mx}%`,
     '--my': `${my}%`,
-    '--magnet': MAGNETS[hash(note.id) % MAGNETS.length],
   }
 
   const revealOnFocus = () => {
@@ -267,8 +268,8 @@ export const NoteView = memo(function NoteView({ note, rank, now, palette, leavi
         </div>
       </div>
       {wear.fold && <i className="note__flap" aria-hidden="true" />}
-      {magnet ? (
-        <i className="note__magnet" aria-hidden="true" />
+      {hasMagnet ? (
+        <i className="note__magnet" data-magnet={magnetColor} aria-hidden="true" />
       ) : (
         <>
           <i className="note__tape note__tape--a" aria-hidden="true" />

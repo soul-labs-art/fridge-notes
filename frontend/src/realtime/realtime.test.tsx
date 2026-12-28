@@ -354,7 +354,7 @@ describe('ghost cursors', () => {
     expect(ghosts()).toHaveLength(0)
     const presence = screen.getByRole('button', { name: /people in the kitchen/ })
     fireEvent.click(presence)
-    expect(presence.getAttribute('aria-pressed')).toBe('true')
+    expect(presence.getAttribute('aria-expanded')).toBe('true')
     expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['aaaa', 'bbbb'])
     expect(ghosts()[0].style.left).toBe('25%')
     expect(ghosts()[0].style.top).toBe('50%')

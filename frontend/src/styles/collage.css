@@ -20,7 +20,7 @@
   display: none;
 }
 
-@media (min-width: calc(1240px * 0.9)) and (min-height: calc(800px * 0.9)) {
+@media (min-width: calc(1240px * 0.9)) and (min-height: calc(720px * 0.9)) {
   .stage {
     /* A desktop view uses the coordinates of the original 1440 × 900 collage. */
     --collage-unit: min(calc(100 * var(--vw) / 1440), calc(100 * var(--vh) / 900));
@@ -99,9 +99,8 @@
   width: 92px;
   height: 26px;
   pointer-events: none;
-  background: var(--c-tape);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  clip-path: var(--tape-cut);
+  background: var(--tape-photo);
+  filter: var(--tape-shadow);
 }
 
 .cut__tape--a {
@@ -234,8 +233,18 @@
   background: #e9e4d8 url(/collage/fridge.jpg) -93px -74.2px / 1166.7px 1014.5px no-repeat;
 }
 
-/* Reuse the plain enamel below the magnets. Leave the original rim and handle visible. */
+/* Stretch the enamel as a background to keep it flush with the door at fractional zoom. */
+.fridge__top > i,
+.fridge__bottom {
+  background-image: url(/collage/fridge.jpg);
+  background-position: -93px calc(-980px * var(--enamel-stretch));
+  background-size: 1166.7px calc(1014.5px * var(--enamel-stretch));
+  background-repeat: no-repeat;
+}
+
+/* Cover the original magnets and leave the rim and handle visible. */
 .fridge__top > i {
+  --enamel-stretch: 35;
   position: absolute;
   inset: 0;
   clip-path: polygon(110px 110px, 900px 110px, 900px 100%, 110px 100%);
@@ -245,36 +254,15 @@
     radial-gradient(ellipse 66px 22px at 680px 124px, black 55%, transparent);
 }
 
-.fridge__top > i::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  height: 25px;
-  background: url(/collage/fridge.jpg) -93px -980px / 1166.7px 1014.5px no-repeat;
-  transform-origin: 0 0;
-  transform: scaleY(35);
-}
-
-/* The photo ends at the fridge's freezer line: its last pixel row is stretched to make the tall door. */
+/* Extend the door below the freezer line with the same stretch of plain enamel. */
 .fridge__bottom {
+  --enamel-stretch: 22.4;
   position: absolute;
   left: 0;
   top: 870px;
   width: 990px;
   height: 560px;
-  overflow: hidden;
-  background: #ece6d8;
-}
-
-.fridge__bottom > i {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 990px;
-  height: 25px;
-  background: url(/collage/fridge.jpg) -93px -980px / 1166.7px 1014.5px no-repeat;
-  transform-origin: 0 0;
-  transform: scaleY(22.4);
+  background-color: #ece6d8;
 }
 
 .fridge__handle {
@@ -333,6 +321,19 @@
   transform: rotate(var(--mr));
   /* A hard contact edge and a soft spread, like a magnet standing off the enamel. */
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)) drop-shadow(2px 4px 3px rgba(0, 0, 0, 0.25));
+}
+
+.washi {
+  position: absolute;
+  z-index: 1;
+  left: 391px;
+  top: 279px;
+  width: 276px;
+  height: 46px;
+  transform: rotate(-2deg);
+  background: repeating-linear-gradient(-45deg, #e85d75 0 12px, #fbe7c6 12px 24px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+  clip-path: polygon(0 0, 1.5% 20%, 0 40%, 1.5% 60%, 0 80%, 1% 100%, 100% 100%, 98.5% 80%, 100% 60%, 98.5% 40%, 100% 20%, 99% 0);
 }
 
 /* ---- notes ---- */
@@ -634,33 +635,32 @@
   top: -5px;
   width: 28px;
   height: 10px;
-  background: rgba(250, 236, 170, 0.88);
-  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+  background: var(--tape-photo);
+  filter: var(--tape-shadow);
   transform: rotate(-24deg);
-  clip-path: polygon(0 0, 4% 22%, 0 44%, 4% 66%, 0 88%, 3% 100%, 100% 100%, 96% 78%, 100% 56%, 96% 34%, 100% 12%, 97% 0);
 }
 
 .note__magnet {
   position: absolute;
   top: -11px;
   left: 50%;
-  margin-left: -12px;
   width: 24px;
   height: 24px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(0, 0, 0, 0.6);
-  background:
-    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.85) 0 11%, transparent 13%),
-    var(--magnet);
-  box-shadow:
-    0 3px 4px rgba(0, 0, 0, 0.4),
-    inset 0 -4px 5px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  transform: translateX(-50%);
+  background: var(--magnet-photo) center / contain no-repeat;
   /* The magnet dulls with the note's age. */
-  filter: saturate(calc(1 - var(--age) * 0.5)) brightness(calc(1 - var(--age) * 0.15));
+  filter: saturate(calc(1 - var(--age) * 0.5)) brightness(calc(1 - var(--age) * 0.15))
+    drop-shadow(1px 2px 1px rgb(42 28 14 / 42%));
 }
 
+.note__magnet[data-magnet='red'] { --magnet-photo: url('/collage/fasteners/magnet-red.webp'); }
+.note__magnet[data-magnet='blue'] { --magnet-photo: url('/collage/fasteners/magnet-blue.webp'); }
+.note__magnet[data-magnet='gold'] { --magnet-photo: url('/collage/fasteners/magnet-gold.webp'); }
+.note__magnet[data-magnet='green'] { --magnet-photo: url('/collage/fasteners/magnet-green.webp'); }
+
 .note--shaped .note__magnet {
-  top: calc(var(--my) - 12px);
+  top: calc(var(--my) - 11px);
   left: var(--mx);
 }
 
@@ -668,10 +668,9 @@
   position: absolute;
   width: 52px;
   height: 17px;
-  background: rgba(255, 248, 196, 0.66);
-  border-left: 2px dotted rgba(0, 0, 0, 0.12);
-  border-right: 2px dotted rgba(0, 0, 0, 0.12);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  background: var(--tape-photo);
+  filter: var(--tape-shadow);
+  pointer-events: none;
 }
 
 .note__tape--a {
@@ -717,8 +716,8 @@
   width: 74px;
   height: 20px;
   margin-left: -37px;
-  background: var(--c-tape);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  background: var(--tape-photo);
+  filter: var(--tape-shadow);
 }
 
 .fv__slip--error {

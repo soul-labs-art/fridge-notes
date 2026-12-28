@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Close } from 'pixelarticons/react/Close.js'
 
+import { Cutout } from '../../components/Cutout'
+import { FridgeIcon } from '../../components/pixelIcons'
 import { shareImagePath, shareUrl, type ShareFormat, type ShareTarget, useShare } from './share'
 
 const formats: ShareFormat[] = ['story', 'square', 'wide']
@@ -62,8 +64,9 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   })
   const image = images[formats.indexOf(format)]
   const preparing = images.some((item) => item.fetchStatus !== 'idle')
-  // Keep completed formats while the dialog is open. Render only when the visitor selects a format.
-  const next = !preparing && image.isPending ? image.refetch : undefined
+  // Render one format at a time, with the selected format first whenever it still needs an image.
+  const queued = image.isPending ? image : images.find((item) => item.isPending)
+  const next = preparing ? undefined : queued?.refetch
   useEffect(() => {
     if (!next) return
     let active = true
@@ -137,68 +140,70 @@ function ShareOptions({ target }: { target: ShareTarget }) {
   }
 
   return (
-    <dialog ref={frame} className="window share-dialog" aria-labelledby="share-title"
+    <dialog ref={frame} className="share-dialog" aria-labelledby="share-title"
       onClick={(event) => { if (event.target === event.currentTarget) close() }}
       onCancel={(event) => { event.preventDefault(); close() }}>
-      <div className="share-dialog__tapes" aria-hidden="true">
-        <i className="share-dialog__tape share-dialog__tape--left" />
-      </div>
-      <div className="title-bar">
-        <h2 id="share-title" className="title-bar-text">{t('share.trigger')}</h2>
-        <button type="button" className="tbb" aria-label={t('share.close')} data-tip={t('share.close')} onClick={close}>
-          <Close width={16} height={16} aria-hidden="true" focusable={false} />
-        </button>
-      </div>
-      <div className="window-body share-dialog__body">
-        <div className={`share-dialog__preview share-dialog__preview--${format}`}>
-          <div className="share-frame share-frame--preview">
-            {images.map((item, index) => item.data && (
-              <ExportPreview key={formats[index]} file={item.data} label={t('share.preview')} hidden={format !== formats[index]} />
-            ))}
-            {!file && (
-              <div className="share-dialog__placeholder">
-                <p role="status">{t(image.isError && !image.isFetching ? 'share.unavailable' : 'share.preparing')}</p>
-                {image.isError && !image.isFetching && (
-                  <button type="button" disabled={preparing} onClick={() => void image.refetch()}>{t('fridge.retry')}</button>
+      <Cutout className="share-dialog__paper" tapes={1}>
+        <div className="window collage-window share-dialog__window">
+          <div className="title-bar">
+            <FridgeIcon className="collage-window__icon" />
+            <div className="title-bar-text"><h2 id="share-title">{t('share.trigger')}</h2></div>
+            <button type="button" className="tbb share-dialog__close" aria-label={t('share.close')} data-tip={t('share.close')} onClick={close}>
+              <Close width={16} height={16} aria-hidden="true" focusable={false} />
+            </button>
+          </div>
+          <div className="window-body share-dialog__body">
+            <div className={`share-dialog__preview share-dialog__preview--${format}`}>
+              <div className="share-frame share-frame--preview">
+                {images.map((item, index) => item.data && (
+                  <ExportPreview key={formats[index]} file={item.data} label={t('share.preview')} hidden={format !== formats[index]} />
+                ))}
+                {!file && (
+                  <div className="share-dialog__placeholder">
+                    <p role="status">{t(image.isError && !image.isFetching ? 'share.unavailable' : 'share.preparing')}</p>
+                    {image.isError && !image.isFetching && (
+                      <button type="button" disabled={preparing} onClick={() => void image.refetch()}>{t('fridge.retry')}</button>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
+            </div>
+            <div className="share-dialog__controls">
+              <fieldset className="share-dialog__formats" disabled={sharing}>
+                <legend>{t('share.format')}</legend>
+                {formats.map((item) => (
+                  <label className="share-dialog__format" key={item}>
+                    <input type="radio" name="share-format" checked={format === item} onChange={() => {
+                      setFormat(item)
+                      setNotice('')
+                      setStoryNeedsTap(false)
+                    }} />
+                    <i className={`share-format share-format--${item}`} aria-hidden="true" />
+                    <span><b>{t(`share.${item}`)}</b><small>{dimensions[item]}</small></span>
+                  </label>
+                ))}
+              </fieldset>
+              <div className="share-dialog__row share-dialog__link">
+                <input id="share-link" aria-label={t('share.link')} ref={linkField} value={url} readOnly />
+                <button type="button" disabled={sharing} onClick={() => void copy()}>{t('share.copy')}</button>
+              </div>
+              <div className="share-dialog__row">
+                {nativeShare && (
+                  <button type="button" className="chunk" disabled={sharing}
+                    onClick={() => void share({ text: message, url })}>{t('share.send')}</button>
+                )}
+                {storyImage && navigator.canShare?.(storyImage) && (
+                  <button type="button" disabled={sharing} onClick={() => void share(storyImage, true)}>
+                    {t(storyNeedsTap ? 'share.sendImage' : 'share.copyAndSendImage')}
+                  </button>
+                )}
+                <button type="button" disabled={!file || sharing} onClick={download}>{t('share.download')}</button>
+              </div>
+              <p role="status" className={notice ? 'share-dialog__status' : 'vh'}>{notice}</p>
+            </div>
           </div>
         </div>
-        <div className="share-dialog__controls">
-          <fieldset className="share-dialog__formats" disabled={sharing}>
-            <legend>{t('share.format')}</legend>
-            {formats.map((item) => (
-              <label className="share-dialog__format" key={item}>
-                <input type="radio" name="share-format" checked={format === item} onChange={() => {
-                  setFormat(item)
-                  setNotice('')
-                  setStoryNeedsTap(false)
-                }} />
-                <i className={`share-format share-format--${item}`} aria-hidden="true" />
-                <span><b>{t(`share.${item}`)}</b><small>{dimensions[item]}</small></span>
-              </label>
-            ))}
-          </fieldset>
-          <div className="share-dialog__row share-dialog__link">
-            <input id="share-link" aria-label={t('share.link')} ref={linkField} value={url} readOnly />
-            <button type="button" disabled={sharing} onClick={() => void copy()}>{t('share.copy')}</button>
-          </div>
-          <div className="share-dialog__row">
-            {nativeShare && (
-              <button type="button" className="chunk" disabled={sharing}
-                onClick={() => void share({ text: message, url })}>{t('share.send')}</button>
-            )}
-            {storyImage && navigator.canShare?.(storyImage) && (
-              <button type="button" disabled={sharing} onClick={() => void share(storyImage, true)}>
-                {t(storyNeedsTap ? 'share.sendImage' : 'share.copyAndSendImage')}
-              </button>
-            )}
-            <button type="button" disabled={!file || sharing} onClick={download}>{t('share.download')}</button>
-          </div>
-          <p role="status" className={notice ? 'share-dialog__status' : 'vh'}>{notice}</p>
-        </div>
-      </div>
+      </Cutout>
     </dialog>
   )
 }

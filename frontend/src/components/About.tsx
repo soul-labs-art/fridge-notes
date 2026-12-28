@@ -57,6 +57,14 @@ export function About({ onClose }: { onClose: () => void }) {
               <li>{t('credits.kitchen')} · Alexander F Ungerer · <a href="https://www.pexels.com/license/">Pexels</a></li>
               <li>{t('credits.kraft')} · Heather Green · <a href="https://www.pexels.com/license/">Pexels</a></li>
               <li>
+                {t('credits.tapePhoto')} · <a href="https://commons.wikimedia.org/wiki/File:Malerkrepp.jpg">Neitram</a>
+                {' · '}<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>
+              </li>
+              <li>
+                {t('credits.noteMagnetPhoto')} · <a href="https://commons.wikimedia.org/wiki/File:Round_Refrigerator_magnets.jpg">MichaelFrey</a>
+                {' · '}<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+              </li>
+              <li>
                 {t('credits.magnetsSouvenir')} · <a href="https://commons.wikimedia.org/wiki/File:Refrigerator_magnets_1.JPG">Rumensz</a>
                 {' · '}<a href="https://commons.wikimedia.org/wiki/Template:PD-self">{t('credits.publicDomain')}</a>
               </li>

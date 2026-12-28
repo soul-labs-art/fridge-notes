@@ -1,11 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { useMutation } from '@tanstack/react-query'
 import { Share } from 'pixelarticons/react/Share.js'
+import { type CSSProperties, useRef } from 'react'
 
 import { getShareInstant } from '../api/client'
 import { useShare } from '../features/share/share'
 import { useNow } from '../hooks/useNow'
 import { CLOCK_BUTTON_ID } from '../features/travel/DateTimeWindow'
+import { cursorIdentity } from '../realtime/cursorIdentity'
 import { useRealtime } from '../store/realtime'
 import { useTimeTravel } from '../store/timeTravel'
 import type { Language } from '../i18n'
@@ -22,9 +24,14 @@ export function Taskbar() {
   const { t, i18n } = useTranslation()
   const now = useNow()
   const presence = useRealtime((s) => s.presence)
+  const kitchen = useRealtime((s) => s.kitchen)
   const showCursors = useRealtime((s) => s.showCursors)
   const open = useTimeTravel((s) => s.open)
   const past = useTimeTravel((s) => s.at !== null)
+  const kitchenOpen = showCursors && !past
+  const kitchenButton = useRef<HTMLButtonElement>(null)
+  const members = kitchenOpen && kitchen ? [...new Set([kitchen.you, ...kitchen.members])] : []
+  const others = (presence ?? 0) - members.length
   const sharingFridge = useShare((s) => !!s.target && 'at' in s.target)
   const share = useMutation({
     mutationFn: async (trigger: HTMLButtonElement) => {
@@ -35,7 +42,12 @@ export function Taskbar() {
   const time = new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(now)
 
   return (
-    <footer>
+    <footer onKeyDown={(event) => {
+      if (event.key !== 'Escape' || !kitchenOpen) return
+      event.preventDefault()
+      useRealtime.getState().toggleCursors()
+      kitchenButton.current?.focus()
+    }}>
       <Cutout className="taskbar" tapes={1}>
         <div className="start">
           <FridgeIcon className="start__icon" />
@@ -54,7 +66,7 @@ export function Taskbar() {
           <Share width={16} height={14} aria-hidden="true" focusable={false} />
           <span>{t('share.trigger')}</span>
         </button>
-        {share.isError && <p className="taskbar__notice" role="status">{t('share.linkUnavailable')}</p>}
+        {share.isError && <p className="taskbar__notice taskbar__notice--share" role="status">{t('share.linkUnavailable')}</p>}
         <div className="taskbar__tray">
           <div className="lang" role="group" aria-label={t('language')}>
             {LANGUAGES.map(({ code, label }) => (
@@ -71,18 +83,42 @@ export function Taskbar() {
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            className="presence"
-            data-tip={t(showCursors && !past ? 'presence.hideCursors' : 'presence.showCursors')}
-            aria-pressed={showCursors && !past}
-            disabled={past}
-            onClick={() => useRealtime.getState().toggleCursors()}
-          >
-            <i aria-hidden="true" data-online={presence !== null} />
-            <b className="presence__n" aria-hidden="true">{presence ?? '—'}</b>
-            <span className="presence__text" aria-live="polite">{presence === null ? t('presence.none') : t('presence.count', { count: presence })}</span>
-          </button>
+          <div className="presence-wrap">
+            <button
+              ref={kitchenButton}
+              type="button"
+              className="presence"
+              data-tip={t(kitchenOpen ? 'presence.hideCursors' : 'presence.showCursors')}
+              aria-expanded={kitchenOpen}
+              aria-controls={kitchenOpen ? 'kitchen-visitors' : undefined}
+              disabled={past}
+              onClick={() => useRealtime.getState().toggleCursors()}
+            >
+              <i aria-hidden="true" data-online={presence !== null} />
+              <b className="presence__n" aria-hidden="true">{presence ?? '—'}</b>
+              <span className="presence__text" aria-live="polite">{presence === null ? t('presence.none') : t('presence.count', { count: presence })}</span>
+            </button>
+            {kitchenOpen && (
+              <section id="kitchen-visitors" className="taskbar__notice kitchen-visitors"
+                aria-label={t('presence.kitchen')} tabIndex={0}>
+                {members.length > 0 ? (
+                  <ul>
+                    {members.map((id) => {
+                      const { name, hue } = cursorIdentity(id, i18n.language)
+                      return (
+                        <li key={id}>
+                          <span className="cursor-icon" aria-hidden="true" style={{ '--hue': hue } as CSSProperties} />
+                          {name}
+                          {id === kitchen?.you && <span className="kitchen-visitors__you">{t('presence.you')}</span>}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : <p role="status">{t('presence.waiting')}</p>}
+                {members.length > 0 && others > 0 && <p>{t('presence.more', { count: others })}</p>}
+              </section>
+            )}
+          </div>
           <button
             type="button"
             id={CLOCK_BUTTON_ID}

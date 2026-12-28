@@ -78,7 +78,7 @@ describe('the secondary panels carry less tape (S10)', () => {
     const css = readFileSync('src/styles/travel.css', 'utf8')
     const banner = /\.membar::before,\s*\.membar::after {([^}]*)}/.exec(css)?.[1] ?? ''
 
-    expect(banner).toMatch(/background: var\(--c-tape\)/)
+    expect(banner).toMatch(/background: var\(--tape-photo\)/)
     expect(css).toMatch(/\.membar::before {[^}]*rotate\(-28deg\)/)
     expect(css).toMatch(/\.membar::after {[^}]*rotate\(28deg\)/)
   })
@@ -108,6 +108,6 @@ describe('the secondary panels carry less tape (S10)', () => {
 
     act(() => useShare.getState().open({ at: NOW.toISOString() }, null))
 
-    expect(container.querySelectorAll('.share-dialog__tape')).toHaveLength(1)
+    expect(strips(container.querySelector('.share-dialog__paper'))).toHaveLength(1)
   })
 })

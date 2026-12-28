@@ -1,5 +1,5 @@
-.about {
-  width: min(32rem, calc(100 * var(--vw) - 52px));
+.about,
+.share-dialog {
   margin: auto;
   padding: 0;
   border: 0;
@@ -7,23 +7,30 @@
   overflow: visible;
 }
 
-.about__paper {
+.about { width: min(32rem, calc(100 * var(--vw) - 52px)); }
+.share-dialog { width: min(940px, calc(100 * var(--vw) - 52px)); }
+
+.about__paper,
+.share-dialog__paper {
   position: relative;
 }
 
-.about__window {
+.about__window,
+.share-dialog__window {
   display: flex;
   flex-direction: column;
   max-height: calc(100 * var(--dvh) - 60px);
 }
 
-.about__window > .title-bar {
+.about__window > .title-bar,
+.share-dialog__window > .title-bar {
   flex: none;
   height: auto;
   min-height: 26px;
 }
 
-.about__close {
+.about__close,
+.share-dialog__close {
   margin-left: auto;
   flex: none;
 }
@@ -69,35 +76,9 @@
   line-height: 0;
 }
 
-.share-dialog {
-  width: min(940px, calc(100 * var(--vw) - 24px));
-  max-height: calc(100 * var(--dvh) - 24px);
-  margin: auto;
-  padding: 3px;
-  background: var(--w98-face);
-  border: 0;
-  outline: 4px solid var(--c-paper);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  color: var(--c-ink);
-}
-
 .share-dialog::backdrop,
 .about::backdrop {
   background: rgb(8 28 32 / 50%);
-}
-
-.share-dialog h2 {
-  margin: 0;
-}
-
-.share-dialog .title-bar {
-  min-height: 30px;
-  align-items: center;
-  position: sticky;
-  top: 0;
-  z-index: 3;
 }
 
 .share-dialog__body {
@@ -107,27 +88,10 @@
   gap: 16px;
   margin: 0;
   padding: 10px 12px 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-
-.share-dialog__tapes {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 64px;
-  z-index: 2;
-  overflow: clip;
-  pointer-events: none;
-}
-
-.share-dialog__tape {
-  position: absolute;
-  top: 20px;
-  width: 76px;
-  height: 24px;
-  background: var(--c-tape);
-  clip-path: var(--tape-cut);
-}
-
-.share-dialog__tape--left { left: -20px; transform: rotate(-34deg); }
 
 .share-dialog__preview {
   --preview-height: clamp(190px, 77dvh, 760px);
@@ -186,7 +150,7 @@
 
 @media (max-width: calc(712px * 0.9)) {
   .share-dialog__body { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 8px; }
-  .share-dialog__preview { --preview-height: clamp(190px, 64dvh, 530px); }
+  .share-dialog__preview { --preview-height: clamp(145px, 48dvh, 425px); }
 }
 
 @media (pointer: coarse) {
@@ -333,9 +297,8 @@
   position: absolute;
   width: 7cqw;
   height: 2.2cqw;
-  background: var(--c-tape);
-  box-shadow: 0 1px 2px rgba(0,0,0,.35);
-  clip-path: var(--tape-cut);
+  background: var(--tape-photo);
+  filter: var(--tape-shadow);
 }
 
 .sc-tp.a {

@@ -183,7 +183,7 @@ describe('tooltips', () => {
       [screen.getByRole('button', { name: 'English' }), 'English'],
       [screen.getByRole('button', { name: 'Share this moment' }), 'Share this moment'],
       [screen.getByRole('button', { name: /Memories · travel to another day/ }), 'Memories · travel to another day'],
-      [screen.getByText('— people in the kitchen'), 'Show visitors’ cursors'],
+      [screen.getByText('— people in the kitchen'), 'See who’s in the kitchen'],
       [within(dialog).getByRole('button', { name: 'Close' }), 'Close'],
       [within(dialog).getByRole('button', { name: 'Previous month' }), 'Previous month'],
       [within(dialog).getByRole('button', { name: 'Next year' }), 'Next year'],

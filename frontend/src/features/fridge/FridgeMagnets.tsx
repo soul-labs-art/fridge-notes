@@ -5,13 +5,12 @@ import { MAGNETS } from './magnets'
 type Vars = CSSProperties & Record<`--${string}`, string | number>
 
 /**
- * Three decorative magnets on the door. They are painted before the notes, ignore the pointer and say nothing to
- * assistive tech, so they can never cover a note, take a click or be mistaken for one. The live door and the share
- * card draw the same ones.
+ * The magnets and striped tape sit below the notes on both the live door and the share card.
  */
 export function FridgeMagnets() {
   return (
     <div className="door-magnets" aria-hidden="true">
+      <i className="washi" />
       {MAGNETS.map((magnet) => (
         <img
           key={magnet.src}

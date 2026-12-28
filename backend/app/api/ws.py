@@ -86,7 +86,9 @@ async def fridge_socket(
     except ValueError:
         pass
     visitors = await count_visit.execute(CountVisitCommand(summary.fridge.id, visitor))
-    connection = await hub.join(summary.fridge.id, websocket, visitors)
+    connection = await hub.join(
+        summary.fridge.id, websocket, visitors, kitchen=websocket.query_params.get("kitchen") == "1"
+    )
     try:
         await _serve(websocket, connection, hub)
     finally:

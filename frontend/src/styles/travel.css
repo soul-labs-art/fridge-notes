@@ -349,7 +349,7 @@
   background: radial-gradient(#000 0 3px, #fff 3.5px);
 }
 
-@media (min-width: calc(1240px * 0.9)) and (min-height: calc(800px * 0.9)) {
+@media (min-width: calc(1240px * 0.9)) and (min-height: calc(720px * 0.9)) {
   .stage .dtp {
     top: calc(288 * var(--collage-unit));
     right: calc(27 * var(--collage-unit) + var(--collage-side));
@@ -397,8 +397,8 @@
   top: -12px;
   width: 74px;
   height: 22px;
-  background: var(--c-tape);
-  clip-path: var(--tape-cut);
+  background: var(--tape-photo);
+  filter: var(--tape-shadow);
   pointer-events: none;
 }
 

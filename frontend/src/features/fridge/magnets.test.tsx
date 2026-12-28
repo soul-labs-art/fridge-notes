@@ -70,17 +70,18 @@ describe('three photographic magnets decorate the door (S11)', () => {
     }
   })
 
-  it('has them on the live door below the notes, and no kraft scraps or washi tape any more', async () => {
+  it('keeps the magnets and red striped tape below the notes on the live door', async () => {
     mockApi({ notes: { body: notesBody([makeNote('a', HOURS), makeNote('b', 2 * HOURS)]) } })
     const { container } = render(<App />)
 
     await waitFor(() => expect(container.querySelectorAll('.door .note')).toHaveLength(2))
     const door = container.querySelector('.door')!
     expect(door.querySelectorAll('.door-magnets img')).toHaveLength(3)
-    expect(door.querySelectorAll('.scrap, .scrap__paper, .scrap__tape, .washi')).toHaveLength(0)
+    expect(door.querySelectorAll('.scrap, .scrap__paper, .scrap__tape')).toHaveLength(0)
 
     // Painted before the notes: they can never cover a note.
     const layer = door.querySelector('.door-magnets')!
+    expect(layer.querySelectorAll('.washi')).toHaveLength(1)
     const notes = door.querySelector('.door__notes')!
     expect(layer.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Nothing for the keyboard or a screen reader to land on, and the notes stay reachable.
@@ -99,6 +100,8 @@ describe('three photographic magnets decorate the door (S11)', () => {
     expect(magnet).toMatch(/filter: drop-shadow\(\d+(?:px)? \d+px \d+(\.\d+)?px rgba\(0, 0, 0, 0?\.\d+\)\)/)
     // Notes sit at z-index rank + 2, so the lowest is 2: the magnets stay beneath it.
     expect(Number(/z-index: (\d+)/.exec(layer)?.[1])).toBeLessThan(2)
-    expect(css).not.toMatch(/\.scrap\b|\.washi\b/)
+    expect(css).not.toMatch(/\.scrap\b/)
+    expect(rule('.washi')).toContain('repeating-linear-gradient(-45deg, #e85d75 0 12px, #fbe7c6 12px 24px)')
+    expect(rule('.fridge__seam')).toContain('repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.62) 0 20px, rgba(110, 184, 184, 0.6) 20px 40px)')
   })
 })

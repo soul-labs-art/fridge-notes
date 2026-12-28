@@ -6,9 +6,14 @@ export interface GhostCursor {
   y: number
 }
 
+export interface KitchenVisitors {
+  members: string[]
+  you: string
+}
+
 /** What the server sends over `/ws/fridges/{slug}` (README, Realtime). */
 export type ServerMessage =
-  | { type: 'presence'; count: number }
+  | { type: 'presence'; count: number; kitchen?: KitchenVisitors }
   | { type: 'note.pinned'; note: Note }
   | { type: 'note.fallen'; id: string }
   | { type: 'note.hidden'; id: string }
@@ -57,10 +62,15 @@ export function parseMessage(data: unknown): ServerMessage | null {
   }
   if (!isRecord(value)) return null
   switch (value.type) {
-    case 'presence':
-      return typeof value.count === 'number' && Number.isFinite(value.count) && value.count >= 0
-        ? { type: 'presence', count: Math.floor(value.count) }
-        : null
+    case 'presence': {
+      if (typeof value.count !== 'number' || !Number.isFinite(value.count) || value.count < 0) return null
+      const count = Math.floor(value.count)
+      const { members, you } = value
+      if (Array.isArray(members) && members.every((id): id is string => typeof id === 'string') && typeof you === 'string') {
+        return { type: 'presence', count, kitchen: { members, you } }
+      }
+      return { type: 'presence', count }
+    }
     case 'visitors':
       return typeof value.date === 'string' && typeof value.count === 'number' && Number.isInteger(value.count) && value.count >= 0
         ? { type: 'visitors', date: value.date, count: value.count }

@@ -37,8 +37,8 @@ describe('the presence indicator fits a phone', () => {
     act(() => lastSocket().receive({ type: 'presence', count: 3 }))
 
     const presence = screen.getByRole('button', { name: '3 people in the kitchen' })
-    expect(presence.getAttribute('data-tip')).toBe('Show visitors’ cursors')
-    expect(presence.getAttribute('aria-pressed')).toBe('false')
+    expect(presence.getAttribute('data-tip')).toBe('See who’s in the kitchen')
+    expect(presence.getAttribute('aria-expanded')).toBe('false')
     const number = within(presence).getByText('3')
     expect(number.getAttribute('aria-hidden')).toBe('true')
   })
@@ -49,5 +49,31 @@ describe('the presence indicator fits a phone', () => {
 
     const presence = screen.getByText('— people in the kitchen').closest('.presence') as HTMLElement
     expect(within(presence).getByText('—').getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('expands to show the current visitor, then the other visitors, with their cursor colors', () => {
+    mockApi({})
+    render(<App />)
+    act(() => {
+      lastSocket().open()
+      lastSocket().receive({ type: 'presence', count: 1, you: 'you', members: ['you'] })
+    })
+
+    const presence = screen.getByRole('button', { name: '1 person in the kitchen' })
+    fireEvent.click(presence)
+    const panel = screen.getByRole('region', { name: 'Kitchen visitors' })
+    expect(presence.getAttribute('aria-expanded')).toBe('true')
+    expect(within(panel).getByText('(you)')).toBeTruthy()
+    expect(within(panel).getAllByRole('listitem')).toHaveLength(1)
+
+    act(() => lastSocket().receive({ type: 'presence', count: 2, you: 'you', members: ['peer', 'you'] }))
+    const people = within(panel).getAllByRole('listitem')
+    expect(people).toHaveLength(2)
+    expect(people.map((person) => person.querySelector('.cursor-icon')?.getAttribute('style')))
+      .toEqual([expect.stringContaining('--hue:'), expect.stringContaining('--hue:')])
+
+    fireEvent.keyDown(presence, { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: 'Kitchen visitors' })).toBeNull()
+    expect(document.activeElement).toBe(presence)
   })
 })

@@ -5,7 +5,7 @@
   display: contents;
 }
 
-@media (width < calc(1240px * 0.9)) or (height < calc(800px * 0.9)) {
+@media (width < calc(1240px * 0.9)) or (height < calc(720px * 0.9)) {
   .stage {
     --compact-target: 49px; /* 44 screen pixels under the app's 90% scale */
     display: grid;

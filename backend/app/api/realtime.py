@@ -13,6 +13,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
+from itertools import chain, islice
 from typing import Annotated, Literal, Protocol
 from uuid import UUID
 
@@ -21,6 +22,7 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from app.api.schemas import (
     CursorOut,
     CursorsMessage,
+    KitchenPresenceMessage,
     NoteFallenMessage,
     NoteHiddenMessage,
     NoteOut,
@@ -58,6 +60,8 @@ MAX_FRAME_BYTES = 1024
 OUTBOX_SIZE = 256  # messages waiting for one slow socket before it is dropped
 CURSOR_DECIMALS = 4
 CURSORS_PER_NOTIFY = 100  # <= 62 bytes each once rounded: far below the 8000-byte NOTIFY limit
+PRESENCE_MEMBERS_LIMIT = 400  # 19 bytes per ID, leaving room for the rest of a NOTIFY
+ConnectionId = Annotated[str, Field(pattern=r"^[0-9a-f]{16}$")]
 
 
 @dataclass(frozen=True)
@@ -98,10 +102,13 @@ class Connection:
         fridge_id: UUID,
         throttle: CursorThrottle,
         max_queue: int = OUTBOX_SIZE,
+        *,
+        kitchen: bool = False,
     ) -> None:
         self.id = secrets.token_hex(8)  # random per connection: never derived from the visitor
         self.fridge_id = fridge_id
         self.throttle = throttle
+        self.kitchen = kitchen
         self._websocket = websocket
         self._outbox: asyncio.Queue[str | int] = asyncio.Queue(max_queue)  # int: close code
         self._writer: asyncio.Task[None] | None = None
@@ -171,6 +178,7 @@ class _PresenceSignal(BaseModel):
     worker: str
     fridge_id: UUID
     count: int = Field(ge=0)
+    members: list[ConnectionId] = Field(default_factory=list, max_length=PRESENCE_MEMBERS_LIMIT)
 
 
 class _SyncSignal(BaseModel):
@@ -189,6 +197,13 @@ _Signal = TypeAdapter(
 )
 
 
+@dataclass(frozen=True)
+class _RemotePresence:
+    count: int
+    members: list[str]
+    heard: float
+
+
 class FridgeHub:
     def __init__(
         self,
@@ -201,11 +216,11 @@ class FridgeHub:
         self._clock = clock
         self._worker_id = secrets.token_hex(8)
         self._connections: dict[UUID, dict[str, Connection]] = {}
-        # What the other workers last told us: fridge -> worker -> (sockets, when we heard it).
-        self._remote: dict[UUID, dict[str, tuple[int, float]]] = {}
+        # What the other workers last told us: fridge -> worker -> open sockets.
+        self._remote: dict[UUID, dict[str, _RemotePresence]] = {}
         # The largest lifetime visit count this worker heard of for each fridge.
         self._visitors: dict[UUID, tuple[date, int]] = {}
-        self._pushed: dict[UUID, int] = {}  # the presence count each fridge's sockets last got
+        self._pushed: dict[UUID, tuple[int, tuple[str, ...]]] = {}  # last presence sent
         self._pending: dict[UUID, dict[str, tuple[float, float]]] = {}  # cursors not yet sent
         self._batch: asyncio.Task[None] | None = None
         self._heartbeat: asyncio.Task[None] | None = None
@@ -224,10 +239,15 @@ class FridgeHub:
     # -- sockets ------------------------------------------------------------------------------
 
     async def join(
-        self, fridge_id: UUID, websocket: SocketLike, visitors: DayVisitors | None = None
+        self,
+        fridge_id: UUID,
+        websocket: SocketLike,
+        visitors: DayVisitors | None = None,
+        *,
+        kitchen: bool = False,
     ) -> Connection:
         connection = Connection(
-            websocket, fridge_id, CursorThrottle(self._timings.cursor_min_interval)
+            websocket, fridge_id, CursorThrottle(self._timings.cursor_min_interval), kitchen=kitchen
         )
         self._connections.setdefault(fridge_id, {})[connection.id] = connection
         connection.start()
@@ -322,7 +342,7 @@ class FridgeHub:
             return
         match signal:
             case _PresenceSignal() if signal.worker != self._worker_id:
-                self._remember(signal.fridge_id, signal.worker, signal.count)
+                self._remember(signal)
             case _SyncSignal() if signal.worker != self._worker_id:
                 for fridge_id in list(self._connections):
                     await self._announce(fridge_id)
@@ -342,37 +362,57 @@ class FridgeHub:
 
     # -- presence -----------------------------------------------------------------------------
 
-    def _remember(self, fridge_id: UUID, worker: str, count: int) -> None:
-        if count > 0:
-            self._remote.setdefault(fridge_id, {})[worker] = (count, self._clock())
+    def _remember(self, signal: _PresenceSignal) -> None:
+        if signal.count > 0:
+            self._remote.setdefault(signal.fridge_id, {})[signal.worker] = _RemotePresence(
+                signal.count, signal.members, self._clock()
+            )
         else:
-            self._remote.get(fridge_id, {}).pop(worker, None)
-        self._refresh_presence(fridge_id)
-
-    def _total(self, fridge_id: UUID) -> int:
-        now = self._clock()
-        remote = sum(
-            count
-            for count, heard in self._remote.get(fridge_id, {}).values()
-            if now - heard <= self._timings.presence_ttl
-        )
-        return len(self._connections.get(fridge_id, {})) + remote
+            self._remote.get(signal.fridge_id, {}).pop(signal.worker, None)
+        self._refresh_presence(signal.fridge_id)
 
     def _refresh_presence(self, fridge_id: UUID, *, force: bool = False) -> None:
-        if fridge_id not in self._connections:
+        sockets = self._connections.get(fridge_id)
+        if not sockets:
             return
-        total = self._total(fridge_id)
-        if force or self._pushed.get(fridge_id) != total:
-            self._pushed[fridge_id] = total
-            self._fan_out(fridge_id, PresenceMessage(count=total).model_dump_json())
+        now = self._clock()
+        remote = [
+            presence
+            for presence in self._remote.get(fridge_id, {}).values()
+            if now - presence.heard <= self._timings.presence_ttl
+        ]
+        count = len(sockets) + sum(presence.count for presence in remote)
+        ids = chain(sockets, chain.from_iterable(presence.members for presence in remote))
+        snapshot = (count, tuple(islice(ids, PRESENCE_MEMBERS_LIMIT)))
+        previous = self._pushed.get(fridge_id)
+        if not force and snapshot == previous:
+            return
+        self._pushed[fridge_id] = snapshot
+        count_message = (
+            PresenceMessage(count=count).model_dump_json()
+            if force or previous is None or count != previous[0]
+            else None
+        )
+        members = list(snapshot[1])
+        for connection in sockets.values():
+            if connection.kitchen:
+                connection.push(
+                    KitchenPresenceMessage(
+                        count=count, members=members, you=connection.id
+                    ).model_dump_json()
+                )
+            elif count_message is not None:
+                connection.push(count_message)
 
     async def _announce(self, fridge_id: UUID) -> None:
+        sockets = self._connections.get(fridge_id, {})
         await self._send(
             {
                 "type": "presence",
                 "worker": self._worker_id,
                 "fridge_id": str(fridge_id),
-                "count": len(self._connections.get(fridge_id, {})),
+                "count": len(sockets),
+                "members": list(islice(sockets, PRESENCE_MEMBERS_LIMIT)),
             }
         )
 
@@ -389,8 +429,8 @@ class FridgeHub:
     def _expire_remote(self) -> None:
         now = self._clock()
         for fridge_id, workers in list(self._remote.items()):
-            for worker, (_, heard) in list(workers.items()):
-                if now - heard > self._timings.presence_ttl:
+            for worker, presence in list(workers.items()):
+                if now - presence.heard > self._timings.presence_ttl:
                     del workers[worker]  # that worker stopped talking: it crashed or is gone
             if not workers:
                 del self._remote[fridge_id]
