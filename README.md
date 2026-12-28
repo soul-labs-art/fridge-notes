@@ -1,5 +1,7 @@
 # fridge-notes
 
+**Live: [fridge-notes.soul-labs.art](https://fridge-notes.soul-labs.art)** · [About this fridge](https://fridge-notes.soul-labs.art/about)
+
 A communal fridge of anonymous notes: anyone can walk in and pin a note, no account needed.
 Backend: FastAPI + SQLAlchemy (async) + PostgreSQL. Frontend: React + TypeScript (Vite).
 
