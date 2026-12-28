@@ -738,3 +738,84 @@
 .fv__slip--error p {
   margin: 0;
 }
+
+/* ---- fallback screens: the kitchen and the fridge, with one paper window centred over them (ErrorPanel, public/404.html) ---- */
+
+.errscreen {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  /* The whole fridge fits the window, as the door does at its fit zoom. */
+  --fit: min(tan(atan2(calc(100 * var(--vw)), 1090px)), tan(atan2(calc(100 * var(--vh)), 1580px)));
+}
+
+/* The fridge and its floor, in the 1090 × 1580 world of the door, blurred like the kitchen so the panel is the sharp thing. */
+.errscreen__world {
+  position: absolute;
+  left: calc(50% - 545px);
+  top: calc(50% - 790px);
+  z-index: 1;
+  width: 1090px;
+  height: 1580px;
+  transform: scale(var(--fit));
+  filter: blur(2px) saturate(0.9) brightness(0.9);
+}
+
+.errscreen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgb(30 20 10 / 0%) 35%, rgb(30 20 10 / 45%) 100%);
+}
+
+.errscreen__main {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.errpanel {
+  position: relative;
+  width: min(29rem, calc(100 * var(--vw) - 56px));
+}
+
+.errpanel__window {
+  max-height: calc(100 * var(--dvh) - 60px);
+}
+
+.errpanel .title-bar-text h1 {
+  font: 700 13px/1 var(--font-w98);
+}
+
+.errpanel__body {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 16px 14px 14px;
+  overflow-wrap: anywhere;
+}
+
+.errpanel .errpanel__message {
+  padding: 10px 12px;
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.errpanel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.errpanel__actions :is(.chunk, a.chunk) {
+  min-height: 44px;
+  padding-inline: 20px;
+}

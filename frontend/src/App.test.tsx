@@ -599,6 +599,18 @@ describe('the first load', () => {
     expect(backdrop()).toBeNull()
   })
 
+  it('lifts the backdrop as soon as the error screen is up, without waiting for a fridge that will not come', async () => {
+    document.body.innerHTML = STATIC_PAGE
+    stubBrowser()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.doMock('./App', () => ({ default: () => { throw new Error('the app crashed') } }))
+
+    await import('./main')
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    await waitFor(() => expect(backdrop()!.classList.contains('boot--leaving')).toBe(true))
+  })
+
   it('waits for the photos too, not only the data', async () => {
     document.body.innerHTML = STATIC_PAGE
     document.head.insertAdjacentHTML('beforeend', PHOTOS)

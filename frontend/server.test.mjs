@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
@@ -204,6 +205,44 @@ describe('unknown paths', () => {
       expect(text).not.toContain('Cannot GET')
     },
   )
+
+  // S26: the same screen as the app's error panel, from the same pictures and shapes, without a script.
+  describe('the 404 page', () => {
+    let page
+    beforeAll(async () => { page = (await get('/nope')).text })
+
+    it('is the collage: the kitchen, the fridge and a taped paper window with a Win98 title bar, never flat brown', () => {
+      expect(page).toContain('/collage/kitchen.webp')
+      expect(page).toContain('/collage/kitchen-mobile.webp')
+      expect(page).toContain('/collage/fridge.webp')
+      expect(page).toContain('/collage/fasteners/tape.webp')
+      expect(page).toMatch(/class="cut__paper"/)
+      expect(page.match(/class="cut__tape /g)).toHaveLength(2)
+      expect(page).toMatch(/\.cut::after\s*{[^}]*repeating-linear-gradient\(90deg/)
+      expect(page).toMatch(/class="title-bar"/)
+      expect(page).not.toMatch(/background:\s*#5b4630/i)
+    })
+
+    it('centres the window on both axes and has no script', () => {
+      expect(page).toMatch(/main\s*{[^}]*display:\s*grid[^}]*place-items:\s*center/)
+      expect(page).not.toMatch(/<script/i)
+    })
+
+    it('keeps its copy and the way back to the fridge as a button', () => {
+      expect(page).toContain('<h1>Esta nota no está en la heladera</h1>')
+      expect(page).toContain('No encontramos esa página. Quizá el enlace está mal escrito.')
+      expect(page).toMatch(/<a class="chunk" href="\/">Volver a la heladera<\/a>/)
+    })
+
+    it('draws the paper and the fridge with the shapes of collage-shapes.css', () => {
+      const shapes = readFileSync(here('./src/styles/collage-shapes.css'), 'utf8')
+      for (const name of ['torn-edge', 'fridge-cutout', 'floor-edge']) {
+        const polygon = new RegExp(`--${name}:\\s*(polygon\\([^;]*\\));`).exec(shapes)?.[1]
+        expect(polygon, name).toBeTruthy()
+        expect(page, name).toContain(`--${name}:${polygon}`)
+      }
+    })
+  })
 
   it('answers other methods the same way', async () => {
     const { status, response } = await get('/nope', { method: 'POST' })

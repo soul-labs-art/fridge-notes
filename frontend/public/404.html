@@ -6,18 +6,99 @@
     <meta name="robots" content="noindex">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <title>Página no encontrada · fridge-notes</title>
+    <!--
+      The same screen as ErrorPanel in the app (frontend/src/components/ErrorPanel.tsx), drawn with plain CSS and no
+      script: the blurred kitchen, the fridge in its place and one taped paper window centred over them, from the same
+      pictures (/collage/*.webp) and the same shapes as collage.css and collage-shapes.css. server.test.mjs checks the
+      three polygons below against collage-shapes.css.
+    -->
     <style>
-      body { box-sizing: border-box; min-height: 100vh; margin: 0; padding: 24px; display: flex; flex-direction: column;
-        align-items: center; justify-content: center; gap: 12px; text-align: center; background: #5b4630; color: #f5f1e8;
-        font: 16px/1.4 'Courier New', Courier, monospace; }
-      h1 { margin: 0; font-size: 28px; }
-      p { margin: 0; }
-      a { color: #f4c95d; }
+      :root{--torn-edge:polygon(calc(0% + 0px) 1.5px,calc(7.1% + 2.2px) 2.6px,calc(14.3% + 1.2px) 0.9px,calc(21.4% + 1.1px) 2.2px,calc(28.6% + 2.6px) 0.6px,calc(35.7% + 1.9px) 2.6px,calc(42.9% + 1.7px) 0.1px,calc(50% + 1.5px) 0.7px,calc(57.1% + 2.3px) 0.7px,calc(64.3% + 2.4px) 1.8px,calc(71.4% + 0px) 0.9px,calc(78.6% + 2.9px) 1.4px,calc(85.7% + 2.7px) 0.6px,calc(92.9% + 2px) 0.7px,calc(100% + 3px) 0.7px,calc(100% - 0.4px) calc(10% + -1px),calc(100% - 2.9px) calc(20% + -1.4px),calc(100% - 0.3px) calc(30% + 0.1px),calc(100% - 1.7px) calc(40% + 0.1px),calc(100% - 2.2px) calc(50% + -1px),calc(100% - 1px) calc(60% + 1.3px),calc(100% - 0.5px) calc(70% + 0.2px),calc(100% - 0.3px) calc(80% + 0.2px),calc(100% - 1.7px) calc(90% + -0.9px),calc(100% + 1.1px) calc(100% - 0.1px),calc(92.9% + -0.9px) calc(100% - 2.7px),calc(85.7% + -0.8px) calc(100% - 0.6px),calc(78.6% + -0.7px) calc(100% - 1.6px),calc(71.4% + 0.5px) calc(100% - 0.6px),calc(64.3% + -0.8px) calc(100% - 0.1px),calc(57.1% + 0.3px) calc(100% - 3px),calc(50% + -1.1px) calc(100% - 2.9px),calc(42.9% + 0.9px) calc(100% - 1.9px),calc(35.7% + 0.8px) calc(100% - 0.6px),calc(28.6% + 0.3px) calc(100% - 0.1px),calc(21.4% + 0.6px) calc(100% - 0px),calc(14.3% + 1.2px) calc(100% - 2.5px),calc(7.1% + -0.5px) calc(100% - 1.5px),calc(0% + -0.5px) calc(100% - 2.2px),1.8px calc(90% + 0.2px),2.7px calc(80% + 1.3px),1.1px calc(70% + -1.3px),1.8px calc(60% + -0.1px),1.5px calc(50% + -1.1px),2.2px calc(40% + -0.3px),2.7px calc(30% + 1.2px),2.9px calc(20% + -0.2px),2.9px calc(10% + -0.8px));--fridge-cutout:polygon(39px 217.4px,40.3px 186.9px,44.4px 156px,47px 130.7px,51.1px 103.1px,66.8px 82px,78.2px 62.6px,119.3px 33.4px,148px 23px,174.7px 16.6px,213px 10.9px,249.9px 6.1px,282.6px 6.2px,313.5px 8.2px,347.8px 6.2px,382.6px 3.7px,417.8px 6.1px,448.6px 2.8px,483.1px 3.9px,517.1px 3.8px,549.9px 6.7px,583.2px 3.2px,616.2px 4px,649.5px 6px,682.9px 5.2px,721.5px 6.3px,760.2px 5.1px,800.8px 7.8px,838.4px 11.7px,877.2px 17.6px,904.7px 22.5px,930.3px 31.9px,948.6px 52.2px,968.6px 70.5px,976px 95.1px,980.8px 118.9px,987.5px 151.8px,990.9px 189.7px,991.3px 239.3px,991.2px 297.2px,990.9px 357.6px,988.1px 414.4px,990.3px 471.2px,990.2px 529px,989.9px 586.6px,991.4px 646.8px,990.3px 706px,991.5px 760px,988.7px 820.4px,990.8px 876.7px,989px 937.7px,990.6px 991.8px,989.8px 1050.2px,988.6px 1108.3px,988.6px 1166.6px,989.1px 1227.4px,988.4px 1285.6px,990.8px 1343.5px,987px 1412px,977px 1430px,929.5px 1433px,870.1px 1433px,811.4px 1430.9px,748.9px 1432.9px,691.9px 1429.2px,629.4px 1430.3px,571.8px 1430.7px,509.6px 1432.4px,451px 1431.2px,391.4px 1429.1px,327.8px 1432.9px,271.7px 1432.8px,211.4px 1432.7px,151.2px 1432.6px,89.4px 1430.8px,55px 1430px,43px 1412px,41.4px 1368.5px,39.6px 1312.3px,40.1px 1255.7px,38px 1196px,38.3px 1139px,39.6px 1080.7px,40.6px 1020.6px,39.1px 964.7px,39.2px 907.7px,38.3px 848.2px,40.9px 787.9px,38.4px 730.5px,40.1px 675.9px,39.8px 614.6px,5px 596px,2px 522px,40px 514px,39.9px 478.9px,41.2px 430px,39.9px 377.8px,40.5px 322.4px,38.2px 270.7px);--floor-edge:polygon(2.1px 3.1px,24.9px 1.9px,41.8px -1.5px,65px 0.6px,86.1px 1.3px,100.7px 3.7px,121.1px 0.1px,140.5px 1px,162.7px 0.4px,189.2px -3.6px,206px 1.6px,225.3px -0.3px,243px 2.4px,261px 3.7px,281.7px 5px,301.5px -1.7px,319.8px 1.8px,344.4px -1px,367px 4.2px,386.7px -1.2px,404.7px 5.3px,425.1px 5.7px,445.2px 0.3px,462.8px 0.1px,485.7px 0.2px,508.5px 0.8px,522.1px 1.1px,543.3px 4.6px,566px 5.1px,592.8px -2px,601.8px 5.4px,623.5px 2.6px,646.6px 2.4px,663.8px 4.8px,682.1px 5.8px,708.9px 4.4px,727.8px -0.7px,744.3px 5.7px,763.7px -1.3px,786.2px 4.6px,806.3px 4.8px,824.3px -0.9px,848.3px 5.7px,869.2px 3.1px,889.9px 2.9px,900.1px 8.1px,930.4px 5.6px,948.9px -0.4px,965.4px 5.4px,983.6px 1.4px,998.9px 4.1px,1024.8px 3.8px,1050.6px 2.6px,1069.5px 3px,1089.5px -6.6px,1086.1px 18.2px,1084.8px 36.6px,1086px 56px,1070.7px 56px,1044.1px 57.3px,1029.4px 54.9px,1007.5px 59.9px,984.2px 59.2px,968.8px 58.6px,945.5px 57.3px,928.7px 56.8px,906.2px 61.8px,889.5px 60.7px,864.3px 61.1px,844px 59.2px,823.9px 54.8px,803.7px 56.2px,785.4px 55.1px,766.7px 58.6px,748.5px 56px,726px 57.5px,713.3px 55.7px,685.6px 55.1px,664.7px 57.2px,646.5px 57.1px,625.4px 54.3px,605.6px 58px,589.1px 61.2px,562.2px 60.5px,552.5px 50.3px,524.8px 59px,503.7px 59.9px,488.3px 61px,465.3px 56.3px,442.5px 58px,420.9px 65.1px,403.1px 59.1px,380.3px 54.3px,355.4px 56.7px,346.4px 55.1px,324.8px 55.2px,305.1px 49.2px,280.8px 61.9px,265.6px 61.6px,242.7px 54.5px,224.4px 58.8px,202.5px 61.2px,182.5px 58.3px,163.6px 60px,143.4px 57.5px,126px 55.9px,101.9px 58.9px,85.9px 60.2px,62.8px 57.2px,42.8px 54.9px,20.6px 61.8px,3px 52.2px,0.6px 38.2px,0.2px 16.9px);--tape:url(/collage/fasteners/tape.webp) center/100% 100% no-repeat;
+        --fit:min(tan(atan2(100vw,1090px)),tan(atan2(100vh,1580px)));--bevel:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf}
+      *,*::before,*::after{box-sizing:border-box}
+      html{background:#8d8579}
+      html,body{height:100%;margin:0}
+      body{position:fixed;inset:0;isolation:isolate;overflow:hidden;color:#000;font:12px/1.3 'Pixelated MS Sans Serif','MS Sans Serif','Microsoft Sans Serif',Tahoma,sans-serif}
+      h1{margin:0;font:inherit}
+      .kitchen{position:absolute;inset:0;z-index:0;background:url(/collage/kitchen.webp) right 38%/max(100vw,calc(224.93*1vh)) auto no-repeat;filter:blur(2px) saturate(.9) brightness(.88);transform:scale(1.05)}
+      .kitchen::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 40% 45%,rgba(60,40,20,0) 30%,rgba(30,20,10,.55) 100%)}
+      @media (max-aspect-ratio:1/1){.kitchen{background-image:url(/collage/kitchen-mobile.webp);background-size:max(50vw,calc(112.465*1vh)) auto}}
+      .world{position:absolute;left:calc(50% - 545px);top:calc(50% - 790px);z-index:1;width:1090px;height:1580px;transform:scale(var(--fit));filter:blur(2px) saturate(.9) brightness(.9)}
+      .floor{position:absolute;left:0;top:1508px;width:1090px;height:60px;filter:drop-shadow(0 -2px 3px rgba(0,0,0,.35))}
+      .floor::before{content:"";display:block;width:100%;height:100%;clip-path:var(--floor-edge);background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.45)),conic-gradient(#1c1b1a 25%,#f1eee6 0 50%,#1c1b1a 0 75%,#f1eee6 0) 0 0/64px 64px}
+      .fridge{position:absolute;left:50px;top:12px;width:990px;height:1530px;transform:translateZ(0)}
+      .fridge__body{position:absolute;inset:0;filter:drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 16px 22px rgba(0,0,0,.55))}
+      .fridge__cut{position:absolute;inset:0;clip-path:var(--fridge-cutout)}
+      .fridge__top{position:absolute;left:0;top:0;width:990px;height:870px;background:#e9e4d8 url(/collage/fridge.webp) -93px -74.2px/1166.7px 1014.5px no-repeat}
+      .fridge__top>i,.fridge__bottom{background-image:url(/collage/fridge.webp);background-position:-93px calc(-980px*var(--enamel-stretch));background-size:1166.7px calc(1014.5px*var(--enamel-stretch));background-repeat:no-repeat}
+      .fridge__top>i{--enamel-stretch:35;position:absolute;inset:0;clip-path:polygon(110px 110px,900px 110px,900px 100%,110px 100%);mask-image:linear-gradient(transparent 110px,black 132px),radial-gradient(ellipse 66px 22px at 680px 124px,black 55%,transparent)}
+      .fridge__bottom{--enamel-stretch:22.4;position:absolute;left:0;top:870px;width:990px;height:560px;background-color:#ece6d8}
+      .fridge__handle{position:absolute;left:77px;top:1396px;width:873px;height:22px;border-radius:0 0 16px 16px;background:linear-gradient(180deg,#d5d9df,#f4f6f9 40%,#7d838c);box-shadow:0 2px 3px rgba(0,0,0,.35)}
+      .fridge__kick{position:absolute;left:0;top:1426px;width:990px;height:120px;filter:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 8px 8px rgba(0,0,0,.55))}
+      .fridge__seam{position:absolute;left:41px;top:850px;width:908px;height:36px;z-index:1;transform:rotate(-.7deg);background:repeating-linear-gradient(90deg,rgba(255,255,255,.62) 0 20px,rgba(110,184,184,.6) 20px 40px);box-shadow:0 1px 3px rgba(0,0,0,.35);clip-path:polygon(0 0,.6% 22%,0 44%,.6% 66%,0 88%,.4% 100%,100% 100%,99.4% 78%,100% 56%,99.4% 34%,100% 12%,99.6% 0)}
+      body::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at center,rgba(30,20,10,0) 35%,rgba(30,20,10,.45) 100%)}
+      main{position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:24px}
+      .cut{position:relative;isolation:isolate;width:min(29rem,calc(100vw - 56px))}
+      .cut__paper{position:absolute;inset:-13px;z-index:-1;display:block;pointer-events:none;filter:drop-shadow(0 5px 6px rgba(0,0,0,.5))}
+      .cut__paper>i{display:block;width:100%;height:100%;background:#f5f1e8 radial-gradient(rgba(60,50,40,.22) .7px,transparent .9px) 0 0/3px 3px;clip-path:var(--torn-edge)}
+      .cut__tape{position:absolute;z-index:60;width:92px;height:26px;top:-14px;pointer-events:none;background:var(--tape);filter:drop-shadow(0 1px 1px rgba(52,37,19,.3))}
+      .cut__tape--a{left:-30px;transform:rotate(-34deg)}
+      .cut__tape--b{right:-30px;transform:rotate(34deg)}
+      .cut::after{content:"";position:absolute;inset:0;z-index:50;pointer-events:none;mix-blend-mode:multiply;background-size:3px 3px,16px 16px,auto,auto;
+        background-image:radial-gradient(rgb(20 20 20/10%) .7px,transparent .95px),repeating-conic-gradient(rgb(0 0 0/2.2%) 0 25%,transparent 0 50%),repeating-linear-gradient(90deg,rgb(0 0 0/3%) 0 1px,transparent 1px 8px),repeating-linear-gradient(0deg,rgb(0 0 0/3%) 0 1px,transparent 1px 8px)}
+      .window{position:relative;padding:3px;background:#f5f1e8}
+      .title-bar{display:flex;align-items:center;gap:4px;height:26px;padding:2px 4px;background:linear-gradient(90deg,#000080,#1084d0);color:#fff}
+      .title-bar svg{flex:none;width:13px;height:18px}
+      .title-bar-text{font:700 13px/1 'Pixelated MS Sans Serif','MS Sans Serif','Microsoft Sans Serif',Tahoma,sans-serif}
+      .window-body{display:grid;gap:14px;margin:0;padding:16px 14px 14px;text-align:center;overflow-wrap:anywhere}
+      .window-body h1{padding:10px 12px;background:#fff;border:2px solid #7a1f1f;color:#7a1f1f;font:700 16px/1.45 'Pixelated MS Sans Serif','MS Sans Serif','Microsoft Sans Serif',Tahoma,sans-serif}
+      .window-body p{margin:0;font-size:14px;line-height:1.45}
+      .chunk{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;background:#9ee6b8;box-shadow:var(--bevel);color:#000;font:700 12px/1 'Pixelated MS Sans Serif','MS Sans Serif','Microsoft Sans Serif',Tahoma,sans-serif;text-decoration:none}
+      .chunk:active{box-shadow:inset 1px 1px #0a0a0a,inset -1px -1px #fff,inset 2px 2px #808080}
+      .chunk:focus-visible{outline:3px solid #1a1aff;outline-offset:2px}
     </style>
   </head>
   <body>
-    <h1>Esta nota no está en la heladera</h1>
-    <p>No encontramos esa página. Quizá el enlace está mal escrito.</p>
-    <p><a href="/">Volver a la heladera</a></p>
+    <div class="kitchen" aria-hidden="true"></div>
+    <div class="world" aria-hidden="true">
+      <div class="floor"></div>
+      <div class="fridge">
+        <div class="fridge__body">
+          <div class="fridge__cut">
+            <div class="fridge__top"><i></i></div>
+            <div class="fridge__bottom"></div>
+            <i class="fridge__handle"></i>
+          </div>
+        </div>
+        <svg class="fridge__kick" viewBox="0 0 860 120" preserveAspectRatio="none">
+          <path d="M64 4L796 4L800 48L794 54L70 54L62 48z" fill="#2c3036" stroke="#101215" stroke-width="2" />
+          <path d="M66 5L794 5" stroke="#9aa1ab" stroke-width="3" />
+          <path d="M300 22h260M300 34h260" stroke="#4a5059" stroke-width="3" stroke-linecap="round" />
+        </svg>
+        <i class="fridge__seam"></i>
+      </div>
+    </div>
+    <main>
+      <div class="cut">
+        <i class="cut__paper" aria-hidden="true"><i></i></i>
+        <i class="cut__tape cut__tape--a" aria-hidden="true"></i>
+        <i class="cut__tape cut__tape--b" aria-hidden="true"></i>
+        <div class="window">
+          <div class="title-bar">
+            <svg viewBox="0 0 10 14" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
+              <path d="M0 0h10v1h-10zM0 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM9 3h1v1h-1zM0 4h1v1h-1zM9 4h1v1h-1zM0 5h10v1h-10zM0 6h1v1h-1zM9 6h1v1h-1zM0 7h1v1h-1zM9 7h1v1h-1zM0 8h1v1h-1zM9 8h1v1h-1zM0 9h1v1h-1zM9 9h1v1h-1zM0 10h1v1h-1zM9 10h1v1h-1zM0 11h1v1h-1zM9 11h1v1h-1zM0 12h10v1h-10zM1 13h1v1h-1zM8 13h1v1h-1z" fill="#1a1a1a" />
+              <path d="M1 1h8v1h-8zM1 2h1v1h-1zM3 2h6v1h-6zM1 3h1v1h-1zM3 3h6v1h-6zM1 4h8v1h-8zM1 6h8v1h-8zM1 7h1v1h-1zM3 7h6v1h-6zM1 8h1v1h-1zM3 8h6v1h-6zM1 9h1v1h-1zM3 9h6v1h-6zM1 10h8v1h-8zM1 11h8v1h-8z" fill="#ffffff" />
+              <path d="M2 2h1v1h-1zM2 3h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1z" fill="#7fd3c9" />
+            </svg>
+            <div class="title-bar-text">fridge-notes</div>
+          </div>
+          <div class="window-body">
+            <h1>Esta nota no está en la heladera</h1>
+            <p>No encontramos esa página. Quizá el enlace está mal escrito.</p>
+            <p><a class="chunk" href="/">Volver a la heladera</a></p>
+          </div>
+        </div>
+      </div>
+    </main>
   </body>
 </html>

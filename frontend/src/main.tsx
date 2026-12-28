@@ -29,8 +29,8 @@ import { AppErrorBoundary } from './components/AppErrorBoundary'
 const GIVE_UP_MS = 4000
 /** The length of the fade, as .boot's transition in index.html. */
 const FADE_MS = 400
-/** What the app marks when its first view is complete: the fridge once notes and catalog are in, or the share card. */
-const SCENE_READY = '#fridge[data-ready], .share-card[data-ready]'
+/** What the app marks when its first view is complete: the fridge once notes and catalog are in, the share card, or the error screen. */
+const SCENE_READY = '#fridge[data-ready], .share-card[data-ready], .errscreen'
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
