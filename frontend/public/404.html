@@ -8,7 +8,7 @@
     <title>Página no encontrada · fridge-notes</title>
     <!--
       The same screen as ErrorPanel in the app (frontend/src/components/ErrorPanel.tsx), drawn with plain CSS and no
-      script: the blurred kitchen, the fridge in its place and one taped paper window centred over them, from the same
+      script: the kitchen photo (already blurred), the fridge in its place and one taped paper window centred over them, from the same
       pictures (/collage/*.webp) and the same shapes as collage.css and collage-shapes.css. server.test.mjs checks the
       three polygons below against collage-shapes.css.
     -->
@@ -20,7 +20,7 @@
       html,body{height:100%;margin:0}
       body{position:fixed;inset:0;isolation:isolate;overflow:hidden;color:#000;font:12px/1.3 'Pixelated MS Sans Serif','MS Sans Serif','Microsoft Sans Serif',Tahoma,sans-serif}
       h1{margin:0;font:inherit}
-      .kitchen{position:absolute;inset:0;z-index:0;background:url(/collage/kitchen.webp) right 38%/max(100vw,calc(224.93*1vh)) auto no-repeat;filter:blur(2px) saturate(.9) brightness(.88);transform:scale(1.05)}
+      .kitchen{position:absolute;inset:0;z-index:0;background:url(/collage/kitchen.webp) right 38%/max(100vw,calc(224.93*1vh)) auto no-repeat;transform:scale(1.05)}
       .kitchen::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 40% 45%,rgba(60,40,20,0) 30%,rgba(30,20,10,.55) 100%)}
       @media (max-aspect-ratio:1/1){.kitchen{background-image:url(/collage/kitchen-mobile.webp);background-size:max(50vw,calc(112.465*1vh)) auto}}
       .world{position:absolute;left:calc(50% - 545px);top:calc(50% - 790px);z-index:1;width:1090px;height:1580px;transform:scale(var(--fit));filter:blur(2px) saturate(.9) brightness(.9)}

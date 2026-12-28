@@ -7,13 +7,13 @@
   isolation: isolate;
 }
 
+/* The photo files are already blurred (2px), a little desaturated and darker: a live filter on a full-screen layer is not needed. */
 .stage__bg {
   position: absolute;
   inset: 0;
   z-index: 0;
   /* No flat wood colour under the photo: if the page is shown before it arrives (index.html gives up waiting after 4 s), the page colour shows. */
   background: url(/collage/kitchen.webp) right 38% / max(calc(100 * var(--vw)), calc(224.93 * var(--vh))) auto no-repeat;
-  filter: blur(2px) saturate(0.9) brightness(0.88);
   transform: scale(1.05);
 }
 
@@ -219,12 +219,31 @@
   transform: translateZ(0);
 }
 
-/* White cut-out edge and drop shadow around the clipped photo. */
+/*
+ * White cut-out edge and drop shadow around the clipped photo. Both are painted images, not a CSS `filter`: a chain of
+ * drop-shadows on this door-sized layer is redone on every frame of a page pinch-zoom on a phone. The edge is the cut-out's own
+ * polygon (--fridge-cutout in collage-shapes.css) drawn four times, 3px left, right, up and down; the shadow is that
+ * shape blurred 22px and dropped 16px, at half size because it is that soft.
+ */
 .fridge__body {
   position: absolute;
   inset: 0;
-  filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff)
-    drop-shadow(0 16px 22px rgba(0, 0, 0, 0.55));
+}
+
+.fridge__body::before {
+  content: '';
+  position: absolute;
+  inset: -96px;
+  z-index: -2;
+  background: url(/collage/fridge-shadow.webp) 0 0 / 100% 100% no-repeat;
+}
+
+.fridge__body::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url(/collage/fridge-edge.svg) 0 0 / 100% 100% no-repeat;
 }
 
 .fridge__cut {

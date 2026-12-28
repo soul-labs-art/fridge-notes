@@ -510,6 +510,12 @@
   filter: none !important;
 }
 
+/* The door's white edge and shadow are images now, not filters: the PNG still goes without them. */
+.share-render .fridge__body::before,
+.share-render .fridge__body::after {
+  display: none;
+}
+
 .share-frame {
   position: fixed;
   inset: 0;
