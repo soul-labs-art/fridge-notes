@@ -281,19 +281,21 @@
   min-width: 0;
 }
 
+/* The title face of the page's fridge-notes plate (.brand h1). */
 .sc-head :is(h1,h3) {
   margin: 0;
-  font: 700 var(--ts)/1.15 "Courier New",Courier,monospace;
+  font: 900 var(--ts)/1.15 var(--font-brand);
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
 .sc-site {
   display: block;
   margin-bottom: .25em;
-  font: 700 calc(var(--ts)*.62)/1 "Courier New",Courier,monospace;
-  color: #1a1209;
-  text-shadow: .08em .08em 0 #f4c95d;
-  letter-spacing: .02em;
+  font: 900 calc(var(--ts)*.62)/1 var(--font-brand);
+  color: var(--c-ink-deep);
+  text-shadow: .08em .08em 0 var(--c-brand-accent);
+  letter-spacing: -0.02em;
 }
 
 .sc-tp {
@@ -335,31 +337,53 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* The bottom panels are the page's paper cut-outs (Cutout: torn paper, tape and the printed grid of `.cut::after`). */
+.sc-panels {
+  display: grid;
+  gap: 2.6cqw;
+  min-width: 0;
+}
+
+/* `.cut` is placed absolutely on the page; in the card it takes part in the layout. */
+.sc-panels .cut,
+.share-card__message .cut {
+  position: relative;
+}
+
 .sc-win {
-  background: #c0c0c0;
   font-size: var(--fs);
-  box-shadow: inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf;
-  padding: .2em;
   transform: rotate(.8deg);
 }
 
-.sc-tb {
-  background: linear-gradient(90deg,#000080,#1084d0);
-  color: #fff;
-  font-weight: 700;
-  padding: .3em .6em;
+.sc-phrase {
+  transform: rotate(-.6deg);
+}
+
+/* The page's collage window, in the card's own units. */
+:is(.sc-win, .sc-error) .collage-window {
+  padding: .1em;
+  font: var(--fs)/1.3 var(--font-w98);
+}
+
+:is(.sc-win, .sc-error) .collage-window > .title-bar {
+  height: auto;
+  min-height: 1.9em;
+  padding: .15em .3em;
+  gap: .4em;
   font-size: .85em;
+}
+
+:is(.sc-win, .sc-error) .collage-window__icon {
+  width: .9em;
+  height: 1.28em;
 }
 
 .sc-st {
   list-style: none;
-  margin: .2em 0 0;
+  margin: 0;
   padding: .5em .8em;
   display: grid;
   gap: .2em;
-  background: #fff;
-  box-shadow: inset 1px 1px #808080,inset -1px -1px #dfdfdf;
-  color: #000;
 }
 
 .sc-st b {
@@ -522,10 +546,11 @@
   align-items: center;
   justify-content: center;
   gap: .6em;
-  margin: .2em 0 0;
+  margin: 0;
   padding: .45em;
-  background: #f8d8e6;
-  border: 1px solid #ad6a83;
+  background: var(--c-pink);
+  border: 1px solid var(--c-pink-line);
+  color: var(--c-ink);
   font: 700 var(--bs)/1.2 var(--font-mono);
   text-align: center;
 }
@@ -539,8 +564,31 @@
 .share-card__message {
   display: grid;
   place-items: center;
-  color: #fff;
   font-size: var(--fs);
+}
+
+/* Same panel as the app's error screens: paper, tape and the grid, centred over the kitchen. */
+.sc-error {
+  width: min(86%, 20em);
+  transform: rotate(-.8deg);
+}
+
+.sc-error .window-body {
+  display: grid;
+  justify-items: center;
+  gap: .6em;
+  margin: 0;
+  padding: 1em;
+  text-align: center;
+}
+
+.sc-error p {
+  margin: 0;
+}
+
+.sc-error .chunk {
+  font-size: .8em;
+  min-height: 2.2em;
 }
 
 

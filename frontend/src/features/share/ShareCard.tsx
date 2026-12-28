@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiError, getShareView } from '../../api/client'
 import { useCatalog, useVisitors } from '../../api/queries'
 import type { Note, NotesResponse } from '../../api/types'
+import { Cutout } from '../../components/Cutout'
 import { BenchIcon, FridgeIcon } from '../../components/pixelIcons'
 import { FridgeBackdrop } from '../fridge/FridgeBackdrop'
 import { FridgeMagnets } from '../fridge/FridgeMagnets'
@@ -35,6 +36,12 @@ const fitWindow = (): ShareFormat => {
   const ratio = window.innerWidth / window.innerHeight
   return ratio < 0.8 ? 'story' : ratio < 1.25 ? 'square' : 'wide'
 }
+
+/**
+ * The fonts the card paints besides the notes' handwriting: the brand title (`--font-brand`) and the 98.css face of the
+ * panels (`--font-w98`, regular and bold). Asked for by name because `fonts.ready` only knows fonts already in use.
+ */
+const CARD_FONTS = ['900 24px "Courier New"', '400 12px "Pixelated MS Sans Serif"', '700 12px "Pixelated MS Sans Serif"']
 
 const nextFrame = () =>
   new Promise<void>((resolve) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => resolve()) : setTimeout(resolve, 16)))
@@ -74,6 +81,7 @@ function useReady(root: React.RefObject<HTMLElement | null>, enabled: boolean, n
         ...css,
         ...[...card.querySelectorAll('img')].map(decoded),
         ...[...used].map((slug) => fonts?.load(`24px ${fontFor(slug).fontFamily}`).catch(() => undefined)),
+        ...CARD_FONTS.map((font) => fonts?.load(font).catch(() => undefined)),
       ])
       // The layout also uses interface fonts and may load a different subset for a note.
       await nextFrame()
@@ -130,6 +138,8 @@ export function ShareCard({ target, format, slug = 'global', render }: Props) {
   const palette = buildPalette(catalog.data)
   const age = only && view ? ageLabel(only, Date.parse(view.at)) : undefined
   const showLink = !render
+  // An error leaves nothing to list: no empty stats window beside the phrase.
+  const hasStats = Boolean(view && !missing)
   const retry = () => {
     if (snapshot.error) void snapshot.refetch()
     if (catalog.error) void catalog.refetch()
@@ -153,37 +163,58 @@ export function ShareCard({ target, format, slug = 'global', render }: Props) {
           <ShareScene view={view} note={note} palette={palette} onLaidOut={() => setLaidOut(true)} />
         ) : (
           <div className="sc-hero share-card__message">
-            <p role={missing || loadError ? 'alert' : 'status'}>
-              {missing ? t('share.missing') : loadError ? t('share.loadFailed') : t('fridge.loading')}
-            </p>
-            {loadError && !missing && !render && (
-              <button type="button" className="chunk" disabled={snapshot.isFetching || catalog.isFetching} onClick={retry}>
-                {t('fridge.retry')}
-              </button>
-            )}
+            <Cutout className="sc-error" tapes={1}>
+              <div className="window collage-window">
+                <div className="title-bar">
+                  <FridgeIcon className="collage-window__icon" />
+                  <div className="title-bar-text">fridge-notes</div>
+                </div>
+                <div className="window-body">
+                  <p role={missing || loadError ? 'alert' : 'status'}>
+                    {missing ? t('share.missing') : loadError ? t('share.loadFailed') : t('fridge.loading')}
+                  </p>
+                  {loadError && !missing && !render && (
+                    <button type="button" className="chunk" disabled={snapshot.isFetching || catalog.isFetching} onClick={retry}>
+                      {t('fridge.retry')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </Cutout>
           </div>
         )}
         <div className={`sc-info${showLink ? ' sc-info--link' : ''}`}>
-          <div className="sc-win">
-            <div className="sc-tb">{note ? t('share.noteFile') : t('share.fridgeFile')}</div>
-            <ul className="sc-st">
-              {dateAt && date && (
-                <li>
-                  <time dateTime={dateAt}>{date} UTC</time>
-                </li>
-              )}
-              {view && !note && (
-                <li>
-                  <b>{t('share.cardNotes', { count: view.notes.length })}</b>
-                </li>
-              )}
-              {!note && visits.data && <li>{t('visitors.counter', { value: visits.data.count })}</li>}
-              {age && <li>{t(`age.${age.unit}`, { n: age.n })}</li>}
-            </ul>
-            <p className="share-card__phrase">
-              <span>{t('visitors.bench')}</span>
-              <BenchIcon className="share-card__bench" />
-            </p>
+          <div className="sc-panels">
+            {hasStats && (
+              <Cutout className="sc-win" tapes={1}>
+                <div className="window collage-window">
+                  <div className="title-bar">
+                    <FridgeIcon className="collage-window__icon" />
+                    <div className="title-bar-text sc-tb">{note ? t('share.noteFile') : t('share.fridgeFile')}</div>
+                  </div>
+                  <ul className="window-body sc-st">
+                    {dateAt && date && (
+                      <li>
+                        <time dateTime={dateAt}>{date} UTC</time>
+                      </li>
+                    )}
+                    {view && !note && (
+                      <li>
+                        <b>{t('share.cardNotes', { count: view.notes.length })}</b>
+                      </li>
+                    )}
+                    {!note && visits.data && <li>{t('visitors.counter', { value: visits.data.count })}</li>}
+                    {age && <li>{t(`age.${age.unit}`, { n: age.n })}</li>}
+                  </ul>
+                </div>
+              </Cutout>
+            )}
+            <Cutout className="sc-phrase" tapes={0}>
+              <p className="share-card__phrase">
+                <span>{t('visitors.bench')}</span>
+                <BenchIcon className="share-card__bench" />
+              </p>
+            </Cutout>
           </div>
           {(only || showLink) && (
             <div className="sc-foot">
