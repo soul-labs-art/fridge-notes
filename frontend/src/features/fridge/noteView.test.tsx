@@ -370,3 +370,17 @@ describe('the withdraw icon on a note this browser pinned (S7, L22)', () => {
     expect(article.querySelector('.note__act--withdraw')).toBeNull()
   })
 })
+
+describe('the fruit a note hangs from comes from its id (S21)', () => {
+  const keyOf = (id: string) => show(makeNote(id, HOURS)).container.querySelector<HTMLElement>('.note__magnet')?.dataset.magnet
+
+  it('uses only the four existing magnet keys, all of them across notes, the same one for the same id', () => {
+    const ids = Array.from({ length: 24 }, (_, i) => `fruit-${i}`)
+    const keys = ids.map(keyOf)
+
+    expect(new Set(keys.filter(Boolean))).toEqual(new Set(['red', 'blue', 'gold', 'green']))
+    expect(ids.map(keyOf)).toEqual(keys)
+    // About half of the square notes hang from tape instead and show no magnet.
+    expect(keys.filter((key) => key === undefined).length).toBeGreaterThan(0)
+  })
+})

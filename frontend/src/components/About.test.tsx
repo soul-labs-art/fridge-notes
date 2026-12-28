@@ -79,6 +79,27 @@ describe('the credits list the fridge magnets (S11)', () => {
       .toBe('https://creativecommons.org/licenses/by/2.0/')
   })
 
+  it.each([
+    ['en', ['Orange note magnet (cropped and cut out)', 'Kiwi note magnet (cropped and cut out)'], 'Public domain'],
+    ['es', ['Imán de naranja de las notas (recortado)', 'Imán de kiwi de las notas (recortado)'], 'Dominio público'],
+  ] as const)('credits the two fruit note magnets with author, file page and licence in %s (S21)', async (lang, labels, publicDomain) => {
+    history.replaceState(null, '', '/about')
+    await i18n.changeLanguage(lang)
+    render(<App />)
+
+    const expected = [
+      ['Paolo Neo', 'https://commons.wikimedia.org/wiki/File:Orange_sliced_on_white_background.jpg', publicDomain, 'https://commons.wikimedia.org/wiki/File:Orange_sliced_on_white_background.jpg'],
+      ['Tiia Monto', 'https://commons.wikimedia.org/wiki/File:Kiwifruit_halved.jpg', 'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/'],
+    ] as const
+    labels.forEach((label, i) => {
+      const [author, page, licence, licenceUrl] = expected[i]
+      const item = credit(label)
+      expect(within(item).getByRole('link', { name: author }).getAttribute('href')).toBe(page)
+      expect(within(item).getByRole('link', { name: licence }).getAttribute('href')).toBe(licenceUrl)
+    })
+    expect(screen.queryByText(/MichaelFrey|Ivar Leidus|Jiafei/)).toBeNull()
+  })
+
   it('keeps the kraft paper credit while the stage and the share card still print it', () => {
     history.replaceState(null, '', '/about')
     render(<App />)

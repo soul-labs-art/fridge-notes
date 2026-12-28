@@ -105,3 +105,65 @@ describe('three photographic magnets decorate the door (S11)', () => {
     expect(rule('.fridge__seam')).toContain('repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.62) 0 20px, rgba(110, 184, 184, 0.6) 20px 40px)')
   })
 })
+
+/** The four keys a note derives from its id (data-magnet) and the fruit each one shows (S21, L72, L74, L76; the strawberry and the lime were dropped, so the keys alternate orange and kiwi). */
+const FRUITS = { red: 'orange', blue: 'kiwi', gold: 'orange', green: 'kiwi' } as const
+const FILES = [...new Set(Object.values(FRUITS))]
+
+/** The photo each fruit was cut out of: the Commons file page, its author, its licence and the licence link. */
+const FRUIT_CREDITS = {
+  orange: ['https://commons.wikimedia.org/wiki/File:Orange_sliced_on_white_background.jpg', 'Paolo Neo', 'Public domain', 'https://commons.wikimedia.org/wiki/File:Orange_sliced_on_white_background.jpg'],
+  kiwi: ['https://commons.wikimedia.org/wiki/File:Kiwifruit_halved.jpg', 'Tiia Monto', 'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/'],
+} as const
+
+describe('a note\'s magnet is one of four real fruit magnets (S21)', () => {
+  it.each(Object.entries(FRUITS))('data-magnet="%s" shows the %s photo', (key, fruit) => {
+    const line = css.split('\n').find((l) => l.startsWith(`.note__magnet[data-magnet='${key}']`))
+    expect(line).toContain(`--magnet-photo: url('/collage/fasteners/fruit-${fruit}.webp')`)
+  })
+
+  it('keeps every fruit in its natural colour: no tint and no dulling with the age of the note', () => {
+    const magnet = rule('.note__magnet')
+    expect(/filter: ([^;]*);/.exec(magnet)?.[1]).toMatch(/^drop-shadow\(1px 2px 1px rgb\([^)]*\)\)$/)
+    expect(magnet).not.toMatch(/saturate|brightness|contrast|hue-rotate|sepia|grayscale|invert|opacity|mix-blend-mode|--age/)
+    // No other rule recolours a magnet either, and the old tinted round photos are no longer referenced.
+    expect(css.match(/[^{}]*__magnet[^{}]*{[^}]*filter:/g)).toHaveLength(1)
+    expect(css).not.toMatch(/magnet-(red|blue|gold|green)\.webp|fruit-(cherry|apple|strawberry|lime)\.webp/)
+  })
+
+  it('is drawn 30 px wide, centred on the same point of the note whether the paper is square or shaped', () => {
+    const magnet = rule('.note__magnet')
+    expect(magnet).toMatch(/width: 30px;/)
+    expect(magnet).toMatch(/height: 30px;/)
+    expect(magnet).toMatch(/top: -14px;/)
+    expect(rule('.note--shaped .note__magnet')).toContain('top: calc(var(--my) - 14px);')
+  })
+
+  it.each(FILES)('ships fruit-%s.webp as a transparent WebP at about the size of the photo magnets it replaces', (fruit) => {
+    const file = `public/collage/fasteners/fruit-${fruit}.webp`
+    const bytes = readFileSync(file)
+    expect(statSync(file).size).toBeLessThanOrEqual(60 * 1024)
+    expect(bytes.subarray(0, 4).toString('latin1')).toBe('RIFF')
+    expect(bytes.subarray(8, 12).toString('latin1')).toBe('WEBP')
+    expect(bytes.subarray(12, 16).toString('latin1')).toBe('VP8X')
+    expect(bytes[20] & 0x10).toBeTruthy()
+    // VP8X stores canvas width-1 and height-1 in 24 bits each: the longest side is 128 px, the aspect ratio is the fruit's own.
+    const width = bytes.readUIntLE(24, 3) + 1
+    const height = bytes.readUIntLE(27, 3) + 1
+    expect(Math.max(width, height)).toBe(128)
+    expect(Math.min(width, height)).toBeGreaterThanOrEqual(64)
+  })
+
+  it('credits each photographer with the file page, the licence and the modification, and no longer the discs', () => {
+    for (const [fruit, [page, author, licence, licenceUrl]] of Object.entries(FRUIT_CREDITS)) {
+      const row = credits.split('\n').find((line) => line.startsWith(`| \`fasteners/fruit-${fruit}.webp\``))
+      expect(row, fruit).toBeDefined()
+      expect(row).toContain(page)
+      expect(row).toContain(author)
+      expect(row).toContain(licence)
+      expect(row).toContain(licenceUrl)
+      expect(row).toMatch(/cropped and cut out/)
+    }
+    expect(credits).not.toMatch(/GlitterandFrills|4275020051|MichaelFrey|Round_Refrigerator_magnets|magnet-\*|fruit-(cherry|apple|strawberry|lime)|Ivar Leidus|Jiafei/)
+  })
+})

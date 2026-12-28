@@ -210,3 +210,36 @@ describe('the exported door has the same magnets as the live one (S11)', () => {
     expect(door.querySelectorAll('.note')).toHaveLength(2)
   })
 })
+
+describe('the exported card waits for the fruit magnets of its notes (S21)', () => {
+  const FRUITS: Record<string, string> = { red: 'orange', blue: 'kiwi', gold: 'orange', green: 'kiwi' }
+  const requested: string[] = []
+
+  beforeEach(() => {
+    requested.length = 0
+    const original = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!
+    vi.spyOn(HTMLImageElement.prototype, 'src', 'set').mockImplementation(function (this: HTMLImageElement, value: string) {
+      requested.push(value)
+      original.set!.call(this, value)
+    })
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve(), load: () => Promise.resolve([]) } })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    // @ts-expect-error jsdom has no document.fonts: put things back as they were.
+    delete document.fonts
+  })
+
+  it('preloads the fruit image of every magnet drawn and none of the old tinted ones', async () => {
+    const many = Array.from({ length: 24 }, (_, i) => makeNote(`fruit-${i}`, HOURS))
+    openCard(`/_render/share?at=${AT}&format=story`, { shareView: () => ({ body: { at: NOW.toISOString(), notes: many } }) })
+
+    await screen.findByText('24 notes')
+    await waitFor(() => expect(card().dataset.ready).toBe('true'))
+    const keys = new Set(Array.from(card().querySelectorAll<HTMLElement>('.note__magnet[data-magnet]'), (el) => el.dataset.magnet!))
+    expect(keys).toEqual(new Set(Object.keys(FRUITS)))
+    for (const key of keys) expect(requested).toContain(`/collage/fasteners/fruit-${FRUITS[key]}.webp`)
+    expect(requested.filter((url) => /fasteners\/magnet-/.test(url))).toEqual([])
+  })
+})

@@ -27,6 +27,8 @@ interface Props {
 
 /** A card older than this is a memory: the fridge is shown in sepia, as on the canvas. */
 const MEMORY_AFTER_MS = 10 * 60_000
+/** The fruit magnet each `data-magnet` key shows (the mapping `collage.css` draws). */
+const MAGNET_FRUIT: Record<string, string> = { red: 'orange', blue: 'kiwi', gold: 'orange', green: 'kiwi' }
 const NOTE_ID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 
 const fitWindow = (): ShareFormat => {
@@ -61,7 +63,7 @@ function useReady(root: React.RefObject<HTMLElement | null>, enabled: boolean, n
         backgrounds.add(`/collage/paper/${texture.dataset.map}.webp`)
       }
       for (const magnet of card.querySelectorAll<HTMLElement>('.note__magnet[data-magnet]')) {
-        backgrounds.add(`/collage/fasteners/magnet-${magnet.dataset.magnet}.webp`)
+        backgrounds.add(`/collage/fasteners/fruit-${MAGNET_FRUIT[magnet.dataset.magnet!]}.webp`)
       }
       const css = [...backgrounds].map((url) => {
         const image = new Image()

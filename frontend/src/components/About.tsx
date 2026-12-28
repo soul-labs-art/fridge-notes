@@ -61,8 +61,12 @@ export function About({ onClose }: { onClose: () => void }) {
                 {' · '}<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>
               </li>
               <li>
-                {t('credits.noteMagnetPhoto')} · <a href="https://commons.wikimedia.org/wiki/File:Round_Refrigerator_magnets.jpg">MichaelFrey</a>
-                {' · '}<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+                {t('credits.noteMagnetOrange')} · <a href="https://commons.wikimedia.org/wiki/File:Orange_sliced_on_white_background.jpg">Paolo Neo</a>
+                {' · '}<a href="https://commons.wikimedia.org/wiki/File:Orange_sliced_on_white_background.jpg">{t('credits.publicDomain')}</a>
+              </li>
+              <li>
+                {t('credits.noteMagnetKiwi')} · <a href="https://commons.wikimedia.org/wiki/File:Kiwifruit_halved.jpg">Tiia Monto</a>
+                {' · '}<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>
               </li>
               <li>
                 {t('credits.magnetsSouvenir')} · <a href="https://commons.wikimedia.org/wiki/File:Refrigerator_magnets_1.JPG">Rumensz</a>

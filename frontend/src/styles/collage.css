@@ -642,25 +642,24 @@
 
 .note__magnet {
   position: absolute;
-  top: -11px;
+  top: -14px;
   left: 50%;
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   pointer-events: none;
   transform: translateX(-50%);
   background: var(--magnet-photo) center / contain no-repeat;
-  /* The magnet dulls with the note's age. */
-  filter: saturate(calc(1 - var(--age) * 0.5)) brightness(calc(1 - var(--age) * 0.15))
-    drop-shadow(1px 2px 1px rgb(42 28 14 / 42%));
+  /* A real fruit photo: its colours never change, not even on an old note. Only the shadow it casts on the paper. */
+  filter: drop-shadow(1px 2px 1px rgb(42 28 14 / 42%));
 }
 
-.note__magnet[data-magnet='red'] { --magnet-photo: url('/collage/fasteners/magnet-red.webp'); }
-.note__magnet[data-magnet='blue'] { --magnet-photo: url('/collage/fasteners/magnet-blue.webp'); }
-.note__magnet[data-magnet='gold'] { --magnet-photo: url('/collage/fasteners/magnet-gold.webp'); }
-.note__magnet[data-magnet='green'] { --magnet-photo: url('/collage/fasteners/magnet-green.webp'); }
+.note__magnet[data-magnet='red'] { --magnet-photo: url('/collage/fasteners/fruit-orange.webp'); }
+.note__magnet[data-magnet='blue'] { --magnet-photo: url('/collage/fasteners/fruit-kiwi.webp'); }
+.note__magnet[data-magnet='gold'] { --magnet-photo: url('/collage/fasteners/fruit-orange.webp'); }
+.note__magnet[data-magnet='green'] { --magnet-photo: url('/collage/fasteners/fruit-kiwi.webp'); }
 
 .note--shaped .note__magnet {
-  top: calc(var(--my) - 11px);
+  top: calc(var(--my) - 14px);
   left: var(--mx);
 }
 
