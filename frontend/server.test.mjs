@@ -1,0 +1,206 @@
+// @vitest-environment node
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import http from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { createServer } from './server.mjs'
+
+const here = (path) => fileURLToPath(new URL(path, import.meta.url))
+const noteId = '0f8fad5b-d9cb-469f-a165-70867728950e'
+const origin = 'https://fridge.test'
+
+let scratch
+let apiServer
+let web
+let base
+/** What the fake API received, newest last. */
+const seen = []
+
+const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)))
+
+beforeAll(async () => {
+  scratch = await mkdtemp(join(tmpdir(), 'fridge-server-'))
+  const dist = join(scratch, 'dist')
+  await mkdir(join(dist, 'assets'), { recursive: true })
+  // The build copies public/ next to index.html; the test does the same with the real files.
+  await cp(here('./index.html'), join(dist, 'index.html'))
+  await cp(here('./public/404.html'), join(dist, '404.html'))
+  await cp(here('./public/robots.txt'), join(dist, 'robots.txt'))
+  await cp(here('./public/sitemap.xml'), join(dist, 'sitemap.xml'))
+  await writeFile(join(dist, 'assets', 'app-abc123.js'), 'console.log(1)')
+
+  apiServer = http.createServer((req, res) => {
+    seen.push({ url: req.url, headers: req.headers })
+    if (req.url.startsWith('/api/fridges/global/share/metadata')) {
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({
+        title: 'Una nota en la heladera · fridge-notes',
+        description: 'Hecho con amor desde un banco del internet',
+        url: `${origin}/n/${noteId}`,
+        image: `${origin}/api/fridges/global/share/image?note=${noteId}&format=wide`,
+        width: 1200,
+        height: 630,
+      }))
+    } else if (req.url === '/api/catalog') {
+      res.setHeader('content-type', 'application/json')
+      res.end('{"ok":true}')
+    } else {
+      res.statusCode = 404
+      res.setHeader('content-type', 'application/json')
+      res.end('{"detail":"api says no"}')
+    }
+  })
+  const apiPort = await listen(apiServer)
+  web = await createServer({ api: `http://127.0.0.1:${apiPort}`, origin, dist })
+  base = `http://127.0.0.1:${await listen(web)}`
+})
+
+afterAll(async () => {
+  web?.close()
+  apiServer?.close()
+  if (scratch) await rm(scratch, { recursive: true, force: true })
+})
+
+const get = async (path, init) => {
+  const response = await fetch(base + path, { redirect: 'manual', ...init })
+  return { response, status: response.status, text: await response.text() }
+}
+const title = (html) => /<title>([^<]*)<\/title>/.exec(html)?.[1]
+const canonical = (html) => /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1]
+const root = (html) => /<div id="root">([\s\S]*?)<\/div>\s*<script/.exec(html)?.[1] ?? ''
+
+describe('the app routes', () => {
+  it('serves the home page with metadata and crawlable text, indexable', async () => {
+    const { response, status, text } = await get('/')
+    expect(status).toBe(200)
+    expect(response.headers.get('content-type')).toMatch(/^text\/html; charset=utf-8/)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('x-robots-tag')).toBeNull()
+    expect(text).toContain('<html lang="es">')
+    expect(title(text)).toContain('fridge-notes')
+    expect(canonical(text)).toBe(`${origin}/`)
+    expect(root(text)).toMatch(/<h1[^>]*>fridge-notes<\/h1>/)
+  })
+
+  it('serves /about and the English variants indexable', async () => {
+    const about = await get('/about')
+    expect(about.status).toBe(200)
+    expect(about.response.headers.get('x-robots-tag')).toBeNull()
+    expect(canonical(about.text)).toBe(`${origin}/about`)
+    const english = await get('/?lang=en')
+    expect(english.status).toBe(200)
+    expect(english.text).toContain('<html lang="en">')
+    expect(canonical(english.text)).toBe(`${origin}/?lang=en`)
+    expect(english.response.headers.get('x-robots-tag')).toBeNull()
+  })
+
+  it('keeps notes out of search results but still gives social bots their tags', async () => {
+    const { response, status, text } = await get(`/n/${noteId}`)
+    expect(status).toBe(200)
+    expect(response.headers.get('x-robots-tag')).toBe('noindex')
+    expect(text).toContain('<meta property="og:title" content="Una nota en la heladera · fridge-notes">')
+    expect(text).toContain('og:image')
+    expect(text).not.toContain('rel="canonical"')
+    const unknown = await get('/n/test')
+    expect(unknown.status).toBe(200)
+    expect(unknown.response.headers.get('x-robots-tag')).toBe('noindex')
+  })
+
+  it('keeps memories out of search results', async () => {
+    const { response, status, text } = await get('/?at=2026-12-27T00:00:00Z')
+    expect(status).toBe(200)
+    expect(response.headers.get('x-robots-tag')).toBe('noindex')
+    expect(text).toContain('og:image')
+  })
+
+  it('keeps the renderer page out of search results', async () => {
+    const { response, status } = await get('/_render/share?slug=global')
+    expect(status).toBe(200)
+    expect(response.headers.get('x-robots-tag')).toBe('noindex')
+  })
+
+  it('forwards only the visitor language to the API', async () => {
+    seen.length = 0
+    await get(`/n/${noteId}`, { headers: { 'Accept-Language': 'en-GB,en;q=0.8', 'X-Forwarded-For': '203.0.113.9', Cookie: 'a=b' } })
+    const call = seen.find((item) => item.url.includes('/share/metadata'))
+    expect(call.headers['accept-language']).toBe('en-GB,en;q=0.8')
+    expect(call.headers['x-forwarded-for']).toBeUndefined()
+    expect(call.headers.cookie).toBeUndefined()
+  })
+})
+
+describe('files', () => {
+  it('serves robots.txt', async () => {
+    const { response, status, text } = await get('/robots.txt')
+    expect(status).toBe(200)
+    expect(response.headers.get('content-type')).toMatch(/^text\/plain/)
+    expect(text).toMatch(/^User-agent: \*$/m)
+    expect(text).toMatch(/^Allow: \/$/m)
+    expect(text).toMatch(/^Disallow: \/_render\/$/m)
+    expect(text).toMatch(/^Sitemap: https:\/\/fridge-notes\.soul-labs\.art\/sitemap\.xml$/m)
+  })
+
+  it('serves a sitemap with the two indexable pages', async () => {
+    const { response, status, text } = await get('/sitemap.xml')
+    expect(status).toBe(200)
+    expect(response.headers.get('content-type')).toMatch(/xml/)
+    expect([...text.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1])).toEqual([
+      'https://fridge-notes.soul-labs.art/',
+      'https://fridge-notes.soul-labs.art/about',
+    ])
+  })
+
+  it('serves hashed assets as immutable and answers 404 for a missing one', async () => {
+    const asset = await get('/assets/app-abc123.js')
+    expect(asset.status).toBe(200)
+    expect(asset.response.headers.get('cache-control')).toContain('immutable')
+    const missing = await get('/assets/missing.js')
+    expect(missing.status).toBe(404)
+  })
+})
+
+describe('unknown paths', () => {
+  it.each(['/nope', '/n', '/n/a/b', '/_render/other', '/assets/missing.css', '/404.html', '/index.html'])(
+    'answers %s with a friendly noindex 404',
+    async (path) => {
+      const { response, status, text } = await get(path)
+      expect(status).toBe(404)
+      expect(response.headers.get('x-robots-tag')).toBe('noindex')
+      expect(response.headers.get('content-type')).toMatch(/^text\/html; charset=utf-8/)
+      expect(text).toContain('<html lang="es">')
+      expect(text).toMatch(/<a [^>]*href="\/"/)
+      expect(text).not.toContain('Cannot GET')
+    },
+  )
+
+  it('answers other methods the same way', async () => {
+    const { status, response } = await get('/nope', { method: 'POST' })
+    expect(status).toBe(404)
+    expect(response.headers.get('x-robots-tag')).toBe('noindex')
+  })
+})
+
+describe('the API proxy', () => {
+  it('passes API answers through untouched, with no robots header', async () => {
+    const ok = await get('/api/catalog')
+    expect(ok.status).toBe(200)
+    expect(JSON.parse(ok.text)).toEqual({ ok: true })
+    expect(ok.response.headers.get('x-robots-tag')).toBeNull()
+    const refused = await get('/api/unknown')
+    expect(refused.status).toBe(404)
+    expect(JSON.parse(refused.text)).toEqual({ detail: 'api says no' })
+    expect(refused.response.headers.get('x-robots-tag')).toBeNull()
+  })
+})
+
+describe('health', () => {
+  it('answers ok', async () => {
+    const { status, text } = await get('/health')
+    expect(status).toBe(200)
+    expect(text).toBe('ok')
+  })
+})

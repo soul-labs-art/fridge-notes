@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /_render/
+
+Sitemap: https://fridge-notes.soul-labs.art/sitemap.xml

@@ -283,7 +283,7 @@ stamper identity after `RETENTION_DAYS` from the last change.
 
 The share window creates a fridge link to `/?at=<ISO>` or a note link to `/n/<id>`. Both link
 types can be copied, and both offer PNGs in story (1080×1920), square (1080×1080) and wide
-(1200×630) formats. The window prepares all three one at a time, prioritizing the selected format. Browsers with file sharing can open their native share sheet. Vite adds
+(1200×630) formats. The window prepares all three one at a time, prioritizing the selected format. Browsers with file sharing can open their native share sheet. The frontend server adds
 Open Graph metadata to the local links using `PUBLIC_ORIGIN`. A social site needs to be able to
 reach that origin to fetch the preview.
 
@@ -368,6 +368,19 @@ npm run lint       # ESLint
 npm test           # Vitest
 npm run build      # type check + production build
 ```
+
+### Search engines
+
+The frontend server (`server.mjs` in production, a Vite middleware in development) writes the
+page metadata into the HTML it serves, in Spanish by default and in English with `?lang=en`.
+`/` and `/about` get a `<title>`, description, canonical link, Open Graph and `twitter:card`
+tags, and a short heading and text inside `#root` that React replaces on mount. Their absolute
+addresses come from `PUBLIC_ORIGIN`: the web server reads the same variable as the API (the
+Dockerfile sets the production origin, and without it the dev server uses `http://localhost:5173`).
+`/n/<id>`, any `?at=` view and `/_render/*` answer `X-Robots-Tag: noindex` (link previews still
+read their Open Graph tags), and a path that is neither an app route nor a file is a real `404`
+page. `public/robots.txt` and `public/sitemap.xml` carry the production origin as written. The
+server passes the visitor's `Accept-Language` to the API when it asks for a card's text.
 
 ### Browser tests
 
