@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { createBrowserHolder } from './server.mjs'
+import { createBrowserHolder, createContextPool } from './server.mjs'
 
 /** A browser that behaves like Playwright's where it matters: closing it emits 'disconnected'. */
 function fakeBrowser(log, name, newContext) {
@@ -331,4 +331,47 @@ test('a hung close with nothing to kill is dropped after the timeout so renders 
   const second = await guard(holder.acquire(), 2000)
   assert.equal(second.browser.name, 'b2')
   second.release()
+})
+
+test('renders of one language share a context, so a browser fetches the card\'s assets once', async () => {
+  const opened = []
+  const contextOf = createContextPool(async (browser, lang) => {
+    opened.push(`${browser.name} ${lang}`)
+    return { browser, lang }
+  })
+  const b1 = { name: 'b1' }
+  const b2 = { name: 'b2' }
+  const first = await contextOf(b1, 'en')
+  assert.equal(await contextOf(b1, 'en'), first)
+  assert.notEqual(await contextOf(b1, 'es'), first)
+  assert.notEqual(await contextOf(b2, 'en'), first)
+  assert.deepEqual(opened, ['b1 en', 'b1 es', 'b2 en'])
+})
+
+test('concurrent renders open one context, and a context that fails to open is not kept', async () => {
+  let opened = 0
+  const contextOf = createContextPool(async () => {
+    opened += 1
+    await sleep(5)
+    if (opened === 1) throw new Error('target crashed')
+    return { opened }
+  })
+  const browser = {}
+  const failed = await Promise.allSettled([contextOf(browser, 'en'), contextOf(browser, 'en')])
+  assert.deepEqual(failed.map((result) => result.status), ['rejected', 'rejected'])
+  const [a, b] = await Promise.all([contextOf(browser, 'en'), contextOf(browser, 'en')])
+  assert.equal(a, b)
+  assert.equal(opened, 2)
+})
+
+test('a context that stopped working is forgotten, so the next render opens a new one', async () => {
+  let opened = 0
+  const contextOf = createContextPool(async () => ({ id: (opened += 1) }))
+  const browser = {}
+  const stale = await contextOf(browser, 'en')
+  contextOf.forget(browser, 'en', stale)
+  assert.equal((await contextOf(browser, 'en')).id, 2)
+  // Forgetting a context that was already replaced leaves the replacement alone.
+  contextOf.forget(browser, 'en', stale)
+  assert.equal((await contextOf(browser, 'en')).id, 2)
 })
