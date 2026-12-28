@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, deleteNote, getCalendar, getCatalog, getFridge, getNotes, getVisitors, postNote } from './client'
+import type { EarlyRead } from './earlyFetch'
 import type { NoteIn } from './types'
 
 function stubFetch(response: Response | Error) {
@@ -192,5 +193,76 @@ describe('api client', () => {
     await getFridge('a/b')
 
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toBe('/api/fridges/a%2Fb')
+  })
+})
+
+describe('reads started from index.html', () => {
+  const NOTES = '/api/fridges/global/notes'
+  const stash = (path: string, response: Response | Promise<Response>, signal = AbortSignal.timeout(15_000)) => {
+    const read: EarlyRead = { response: Promise.resolve(response), signal, done: Date.now() }
+    window.__early = { ...window.__early, [path]: read }
+  }
+
+  afterEach(() => {
+    delete window.__early
+  })
+
+  it('answers the notes and the catalog from the reads already on their way, without a second request', async () => {
+    const fetchMock = stubFetch(Response.json({ from: 'network' }))
+    stash(NOTES, Response.json({ from: 'early notes' }))
+    stash('/api/catalog', Response.json({ from: 'early catalog' }))
+
+    await expect(getNotes('global')).resolves.toEqual({ from: 'early notes' })
+    await expect(getCatalog()).resolves.toEqual({ from: 'early catalog' })
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('uses each early read once: the next read of the notes goes to the network and is current', async () => {
+    const fetchMock = stubFetch(Response.json({ from: 'network' }))
+    stash(NOTES, Response.json({ from: 'early notes' }))
+
+    await getNotes('global')
+    await expect(getNotes('global')).resolves.toEqual({ from: 'network' })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('never answers a past view, a pin or a withdrawal from the early read of the live notes', async () => {
+    const note: NoteIn = { paper: 'yellow', paper_shape: 'square', x: 0, y: 0, rotation: 0, texts: [], drawing: { strokes: [], shapes: [] }, stickers: [] }
+    const fetchMock = stubFetch(Response.json({ from: 'network', id: 'n1' }, { status: 201 }))
+    stash(NOTES, Response.json({ from: 'early notes' }))
+
+    await getNotes('global', '2026-12-20T23:59:59.999Z')
+    await postNote('global', note)
+    await deleteNote('global', 'n1', 'KEY-ONE').catch(() => undefined)
+
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    await expect(getNotes('global')).resolves.toEqual({ from: 'early notes' })
+  })
+
+  it('reads an early error answer like any other', async () => {
+    stubFetch(Response.json({ from: 'network' }))
+    stash(NOTES, Response.json({ error: { code: 'rate_limited', retry_after: 3 } }, { status: 429 }))
+
+    await expect(getNotes('global')).rejects.toMatchObject({ code: 'rate_limited', status: 429, retryAfter: 3 })
+  })
+
+  it('maps an early read that failed to the network code, and the retry reads the network', async () => {
+    const fetchMock = stubFetch(Response.json({ from: 'network' }))
+    stash(NOTES, Promise.reject(new TypeError('Failed to fetch')))
+
+    await expect(getNotes('global')).rejects.toMatchObject({ code: 'network', status: 0 })
+    await expect(getNotes('global')).resolves.toEqual({ from: 'network' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('maps an early read that ran out of time to the timeout code', async () => {
+    stubFetch(Response.json({ from: 'network' }))
+    const controller = new AbortController()
+    controller.abort()
+    stash(NOTES, Promise.reject(new DOMException('timed out', 'TimeoutError')), controller.signal)
+
+    await expect(getNotes('global')).rejects.toMatchObject({ code: 'timeout', status: 0 })
   })
 })

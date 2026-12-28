@@ -1,3 +1,4 @@
+import { takeEarly } from './earlyFetch'
 import type { Calendar, Catalog, Fridge, NoteIn, NoteStamps, NotesResponse, PinnedNote, Stamp, Visitors } from './types'
 
 /** A server error envelope or a failure detected by the client. */
@@ -51,10 +52,12 @@ interface Extra {
 }
 
 async function request<T>(path: string, method?: 'POST' | 'PUT' | 'DELETE', body?: unknown, extra: Extra = {}): Promise<T> {
-  const signal = AbortSignal.timeout(15_000)
+  // index.html starts the first reads of the page itself: a plain read of the same address takes that one instead.
+  const early = method === undefined && !extra.headers ? takeEarly(path) : undefined
+  const signal = early?.signal ?? AbortSignal.timeout(15_000)
   let response: Response
   try {
-    response = await fetch(path, {
+    response = await (early?.response ?? fetch(path, {
       method,
       signal,
       headers: {
@@ -63,7 +66,7 @@ async function request<T>(path: string, method?: 'POST' | 'PUT' | 'DELETE', body
         ...extra.headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-    })
+    }))
   } catch {
     throw new ApiError(signal.aborted ? 'timeout' : 'network', 0)
   }

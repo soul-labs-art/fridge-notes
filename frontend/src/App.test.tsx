@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import App from './App'
-import { DAYS, HOURS, makeNote, mockApi, notesBody } from './test/fixtures'
+import { CATALOG, DAYS, HOURS, makeNote, mockApi, notesBody } from './test/fixtures'
 
 function setLanguage(lang: 'es' | 'en') {
   const name = lang === 'es' ? 'Español' : 'English'
@@ -773,5 +773,45 @@ describe('the share card code stays off the first load', () => {
 
     expect(await screen.findByText('render share')).toBeTruthy()
     expect(loaded).toEqual({ card: 0, render: 1 })
+  })
+})
+
+describe('reads started from index.html', () => {
+  const asked = (fetchMock: ReturnType<typeof mockApi>) => fetchMock.mock.calls.map(([url]) => String(url))
+  const early = (path: string, body: unknown) => {
+    window.__early = {
+      ...window.__early,
+      [path]: { response: Promise.resolve(Response.json(body)), signal: AbortSignal.timeout(15_000), done: Date.now() },
+    }
+  }
+
+  afterEach(() => {
+    delete window.__early
+  })
+
+  it('shows the fridge from the notes and catalog the page already asked for, and does not ask for them again', async () => {
+    const fetchMock = mockApi({ notes: { body: notesBody([makeNote('late', HOURS, { text: { body: 'From the network', x: 0.1, y: 0.1, color: 'black', font: 'caveat' } })]) } })
+    early('/api/fridges/global/notes', notesBody([makeNote('early', HOURS, { text: { body: 'From the page', x: 0.1, y: 0.1, color: 'black', font: 'caveat' } })]))
+    early('/api/catalog', CATALOG)
+
+    render(<App />)
+
+    await screen.findByRole('article', { name: 'From the page' })
+    expect(screen.queryByRole('article', { name: 'From the network' })).toBeNull()
+    expect(asked(fetchMock)).not.toContain('/api/fridges/global/notes')
+    expect(asked(fetchMock)).not.toContain('/api/catalog')
+    expect(window.__early).toEqual({})
+  })
+
+  it('opens a past view from its own read, not from the live notes the page started', async () => {
+    history.replaceState(null, '', '/?at=2026-12-20T23:59:59.999Z')
+    const fetchMock = mockApi({ notesAt: (at) => ({ body: { at, notes: [makeNote('then', 2 * DAYS, { text: { body: 'From the past', x: 0.1, y: 0.1, color: 'black', font: 'caveat' } })] } }) })
+    early('/api/catalog', CATALOG)
+
+    render(<App />)
+
+    await screen.findByRole('article', { name: 'From the past' })
+    expect(asked(fetchMock).some((url) => url.startsWith('/api/fridges/global/notes?at='))).toBe(true)
+    expect(asked(fetchMock)).not.toContain('/api/catalog')
   })
 })

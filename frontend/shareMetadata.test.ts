@@ -239,6 +239,76 @@ describe('crawlable content inside #root', () => {
     expect(z(card)).toBeGreaterThan(z(/\.boot\s*{([^}]*)}/.exec(critical)?.[1] ?? ''))
   })
 
+  describe('the same paper cut-out as the error screens (ErrorPanel, 404.html)', () => {
+    const critical = /<style>([\s\S]*?)<\/style>/.exec(template)?.[1] ?? ''
+    const squash = (css: string) => css.replace(/\s+/g, '')
+    const rule = (selector: string) => squash(new RegExp(`${selector.replaceAll('.', '\\.')}\\s*{([^}]*)}`).exec(critical)?.[1] ?? '')
+    const shapes = readFileSync(new URL('./src/styles/collage-shapes.css', import.meta.url), 'utf8')
+    const collage = readFileSync(new URL('./src/styles/collage.css', import.meta.url), 'utf8')
+
+    it('is torn paper, two strips of tape, a title bar with the name and a window body with the text and the links', async () => {
+      const content = root(await render('/about'))
+      expect(content).toMatch(/<main class="boot__card">\s*<i class="boot__paper"[^>]*><i[^>]*><\/i><\/i>/)
+      expect(count(content, 'class="boot__tape boot__tape--')).toBe(2)
+      expect(content).toMatch(/<div class="boot__bar"[^>]*><h1>fridge-notes<\/h1><\/div>/)
+      expect(content).toMatch(/<div class="boot__body">[\s\S]*<h2>Sobre esta heladera<\/h2>[\s\S]*<nav>[\s\S]*<\/nav><\/div>/)
+      expect(content).toMatch(/<a class="boot__chunk" href="\/">Ver la heladera<\/a>/)
+      expect(content).toMatch(/<a class="boot__chunk" href="\/about">Sobre esta heladera<\/a>/)
+      expect(content).not.toMatch(/<script/i)
+    })
+
+    it('uses names of its own, so the app stylesheet that loads beside <noscript> cannot restyle it', async () => {
+      const classes = [...root(await render('/')).matchAll(/class="([^"]*)"/g)].flatMap((match) => match[1]!.split(' '))
+      expect(classes.length).toBeGreaterThan(5)
+      for (const name of classes) expect(name, name).toMatch(/^boot__/)
+    })
+
+    it('cuts the paper with the torn edge of collage-shapes.css and lifts it with the same shadow and margin', () => {
+      const polygon = /--torn-edge:\s*(polygon\([^;]*\));/.exec(shapes)?.[1]
+      expect(polygon).toBeTruthy()
+      expect(critical).toContain(`--torn-edge:${polygon}`)
+      expect(rule('.boot__paper')).toContain('inset:-13px')
+      expect(rule('.boot__paper')).toContain(squash('filter:drop-shadow(0 5px 6px rgba(0,0,0,0.5))'))
+      expect(rule('.boot__paper>i')).toContain('clip-path:var(--torn-edge)')
+      expect(rule('.boot__paper>i')).toContain('radial-gradient(rgba(60,50,40,0.22)0.7px,transparent0.9px)00/3px3px')
+    })
+
+    it('prints the same grid over the window as .cut::after', () => {
+      const layers = squash(/\.cut::after\s*{[^}]*background-image:([^;]*);/.exec(collage)?.[1] ?? '')
+      expect(layers).toContain('repeating-conic-gradient')
+      expect(squash(critical)).toContain(layers)
+      const grid = rule('.boot__card::after')
+      expect(grid).toContain('background-size:3px3px,16px16px,auto,auto')
+      expect(grid).toContain('mix-blend-mode:multiply')
+      expect(grid).toContain('pointer-events:none')
+    })
+
+    it('tapes the paper like the collage: the tape photo, 92 by 26, tilted 34 degrees to each side', () => {
+      expect(rule('.boot__tape')).toContain('url(/collage/fasteners/tape.webp)')
+      expect(rule('.boot__tape')).toContain('width:92px')
+      expect(rule('.boot__tape')).toContain('height:26px')
+      expect(rule('.boot__tape--a')).toContain('rotate(-34deg)')
+      expect(rule('.boot__tape--b')).toContain('rotate(34deg)')
+    })
+
+    it('has the Win98 title bar and the green button of the error screens', () => {
+      expect(rule('.boot__bar')).toContain('background:linear-gradient(90deg,#000080,#1084d0)')
+      expect(rule('.boot__bar')).toContain('height:26px')
+      expect(rule('.boot__bar')).toContain('color:#fff')
+      expect(rule('.boot__chunk')).toContain('background:#9ee6b8')
+      expect(rule('.boot__chunk')).toContain('min-height:44px')
+      expect(rule('.boot__card')).toContain('width:min(29rem,calc(100%-56px))')
+    })
+
+    it('stays centred in the window, even tall, and above the backdrop', () => {
+      const card = rule('.boot__card')
+      expect(card).toContain('position:fixed')
+      expect(card).toContain('isolation:isolate')
+      expect(card).toMatch(/left:50%;top:50%;.*transform:translate\(-50%,-50%\)/)
+      expect(rule('.boot__body')).toMatch(/max-height:calc\(100vh-\d+px\);overflow:auto/)
+    })
+  })
+
   it('follows the language in its links', async () => {
     const content = root(await render('/?lang=en'))
     expect(content).toContain('shared fridge')

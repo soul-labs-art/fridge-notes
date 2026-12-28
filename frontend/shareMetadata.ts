@@ -10,17 +10,24 @@ export interface MetadataOptions {
 
 const SITE = 'fridge-notes'
 
+/** The <title> of each page; the app sets the same ones when it opens and closes the About dialog. */
+export const PAGE_TITLES: Record<Locale, Record<Page, string>> = {
+  es: {
+    home: `${SITE} · una heladera compartida para notas anónimas`,
+    about: `Sobre esta heladera · ${SITE}`,
+  },
+  en: {
+    home: `${SITE} · a shared fridge for anonymous notes`,
+    about: `About this fridge · ${SITE}`,
+  },
+}
+
 const TEXT: Record<Locale, {
-  titles: Record<Page, string>
   descriptions: Record<Page, string>
   about: string
   body: Record<Page, string[]>
 }> = {
   es: {
-    titles: {
-      home: `${SITE} · una heladera compartida para notas anónimas`,
-      about: `Sobre esta heladera · ${SITE}`,
-    },
     descriptions: {
       home: 'Una heladera compartida para notas anónimas que caen a los siete días. Inspirada en el communal computing y en «The Internet Has No Benches» de Spencer Chang.',
       about: 'Qué es fridge-notes: una heladera compartida en internet, notas anónimas que duran siete días, recuerdos de solo lectura y las ideas de Spencer Chang sobre communal computing.',
@@ -38,10 +45,6 @@ const TEXT: Record<Locale, {
     },
   },
   en: {
-    titles: {
-      home: `${SITE} · a shared fridge for anonymous notes`,
-      about: `About this fridge · ${SITE}`,
-    },
     descriptions: {
       home: 'A shared fridge for anonymous notes that fall after seven days. Inspired by communal computing and Spencer Chang’s “The Internet Has No Benches”.',
       about: 'What fridge-notes is: a shared fridge on the internet, anonymous notes that last seven days, read-only memories and Spencer Chang’s ideas about communal computing.',
@@ -75,26 +78,31 @@ export function robotsTag(requestUrl: string): 'noindex' | undefined {
   return hidden ? 'noindex' : undefined
 }
 
-// The words crawlers and visitors without scripts read, as a small paper card of the collage (index.html styles
-// .boot__card). A <noscript> keeps it out of the picture while the app loads: people with scripts see only the blurred
-// kitchen, then the fridge. The paper and ink colours are inline so it reads well before any style arrives.
-const CARD_STYLE = 'background-color:#f5f1e8;color:#1a1209'
+// The words crawlers and visitors without scripts read, as the paper cut-out of the error screens (ErrorPanel,
+// public/404.html): torn paper, tape and a Win98 window, drawn by the .boot__* rules of index.html with names of
+// their own, so the app stylesheet that loads beside a <noscript> cannot restyle it. A <noscript> keeps it out of the
+// picture while the app loads: people with scripts see only the blurred kitchen, then the fridge. The paper colour is
+// inline so it reads well before any style arrives.
+const PAPER = 'background-color:#f5f1e8'
 
 function rootContent(page: Page, locale: Locale, suffix: string): string {
   const text = TEXT[locale]
   const heading = page === 'about' ? `<h2>${escape(text.about)}</h2>` : ''
   const paragraphs = text.body[page].map((line) => `<p>${escape(line)}</p>`).join('')
   const links = [['/', locale === 'es' ? 'Ver la heladera' : 'View the fridge'], ['/about', text.about]]
-    .map(([path, label]) => `<a href="${path}${suffix}">${escape(label)}</a>`)
-    .join(' · ')
-  return `<noscript><main class="boot__card" style="${CARD_STYLE}"><h1>${SITE}</h1>${heading}${paragraphs}<nav>${links}</nav></main></noscript>`
+    .map(([path, label]) => `<a class="boot__chunk" href="${path}${suffix}">${escape(label)}</a>`)
+    .join('')
+  return `<noscript><main class="boot__card"><i class="boot__paper" aria-hidden="true"><i style="${PAPER}"></i></i>`
+    + '<i class="boot__tape boot__tape--a" aria-hidden="true"></i><i class="boot__tape boot__tape--b" aria-hidden="true"></i>'
+    + `<div class="boot__window" style="${PAPER};color:#000"><div class="boot__bar"><h1>${SITE}</h1></div>`
+    + `<div class="boot__body">${heading}${paragraphs}<nav>${links}</nav></div></div></main></noscript>`
 }
 
 function describePage(html: string, page: Page, locale: Locale, origin: string): string {
   const text = TEXT[locale]
   const suffix = locale === 'en' ? '?lang=en' : ''
   const url = `${origin}${page === 'about' ? '/about' : '/'}${suffix}`
-  const title = text.titles[page]
+  const title = PAGE_TITLES[locale][page]
   const description = text.descriptions[page]
   const tags = [
     `<meta name="description" content="${escape(description)}">`,

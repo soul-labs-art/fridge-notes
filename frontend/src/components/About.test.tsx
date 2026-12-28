@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import App from '../App'
@@ -130,5 +130,61 @@ describe('the credits list the paper textures (S5, L18)', () => {
       .toBe('https://commons.wikimedia.org/wiki/File:Old_paper1.jpg')
     expect(within(oldPaper).getByRole('link', { name: publicDomain }).getAttribute('href'))
       .toBe('https://commons.wikimedia.org/wiki/Template:PD-author')
+  })
+})
+
+describe('the page title follows the About dialog', () => {
+  const TITLES = {
+    en: { home: 'fridge-notes · a shared fridge for anonymous notes', about: 'About this fridge · fridge-notes' },
+    es: { home: 'fridge-notes · una heladera compartida para notas anónimas', about: 'Sobre esta heladera · fridge-notes' },
+  } as const
+  const closeButton = (label: string) => {
+    const dialog = screen.getByRole('dialog', { name: label })
+    return within(dialog.querySelector('.title-bar') as HTMLElement).getAllByRole('button')[0]!
+  }
+
+  it.each(['en', 'es'] as const)('goes back to the home title after /about, opened directly, is closed (%s)', async (lang) => {
+    history.replaceState(null, '', '/about')
+    await i18n.changeLanguage(lang)
+    document.title = 'what the server sent'
+    render(<App />)
+    expect(document.title).toBe(TITLES[lang].about)
+
+    fireEvent.click(closeButton(lang === 'en' ? 'About this fridge' : 'Sobre esta heladera'))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.title).toBe(TITLES[lang].home)
+  })
+
+  it.each(['en', 'es'] as const)('sets the About title when the footer opens it and the home title when it closes (%s)', async (lang) => {
+    await i18n.changeLanguage(lang)
+    document.title = 'what the server sent'
+    render(<App />)
+    expect(document.title).toBe('what the server sent')
+
+    fireEvent.click(screen.getByRole('link', { name: lang === 'en' ? 'About this fridge' : 'Sobre esta heladera' }))
+    expect(document.title).toBe(TITLES[lang].about)
+
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+    expect(document.title).toBe(TITLES[lang].home)
+  })
+
+  it('follows the language while the dialog is open', async () => {
+    history.replaceState(null, '', '/about')
+    await i18n.changeLanguage('en')
+    render(<App />)
+    expect(document.title).toBe(TITLES.en.about)
+
+    await act(() => i18n.changeLanguage('es'))
+
+    expect(document.title).toBe(TITLES.es.about)
+  })
+
+  it('leaves the title alone while the dialog has not been opened', async () => {
+    document.title = 'what the server sent'
+    render(<App />)
+    await screen.findByText(/The fridge is empty/)
+
+    expect(document.title).toBe('what the server sent')
   })
 })
