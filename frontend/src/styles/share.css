@@ -104,7 +104,7 @@
   /* Above the panel's printed grid (.cut::after, z 50): the grid covers the dialog, not the kraft paper. */
   position: relative;
   z-index: 51;
-  background: #e4dfd2 url('/collage/kraft.jpg') center / cover;
+  background: #e4dfd2 url('/collage/kraft.webp') center / cover;
   box-shadow: var(--bevel-sunken);
 }
 
@@ -208,7 +208,7 @@
   color: #1a1209;
   font-family: var(--font-w98);
   isolation: isolate;
-  background: #2a6f73 url('/collage/kitchen.jpg') center/cover;
+  background: #2a6f73 url('/collage/kitchen.webp') center/cover;
   box-shadow: 0 0 0 1px #000,3px 5px 0 rgba(0,0,0,.35);
 }
 

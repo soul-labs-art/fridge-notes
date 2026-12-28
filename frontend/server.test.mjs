@@ -31,7 +31,9 @@ beforeAll(async () => {
   await cp(here('./public/404.html'), join(dist, '404.html'))
   await cp(here('./public/robots.txt'), join(dist, 'robots.txt'))
   await cp(here('./public/sitemap.xml'), join(dist, 'sitemap.xml'))
+  await mkdir(join(dist, 'collage'), { recursive: true })
   await writeFile(join(dist, 'assets', 'app-abc123.js'), 'console.log(1)')
+  await writeFile(join(dist, 'collage', 'kitchen.webp'), 'RIFF....WEBP')
 
   apiServer = http.createServer((req, res) => {
     seen.push({ url: req.url, headers: req.headers })
@@ -157,9 +159,35 @@ describe('files', () => {
   it('serves hashed assets as immutable and answers 404 for a missing one', async () => {
     const asset = await get('/assets/app-abc123.js')
     expect(asset.status).toBe(200)
-    expect(asset.response.headers.get('cache-control')).toContain('immutable')
+    expect(asset.response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
     const missing = await get('/assets/missing.js')
     expect(missing.status).toBe(404)
+  })
+})
+
+describe('the collage pictures', () => {
+  // Their names are not hashed, so a replaced picture must reach visitors: a day fresh, then revalidated in the background.
+  it('are cached for a day and revalidated, never immutable', async () => {
+    const picture = await get('/collage/kitchen.webp')
+    expect(picture.status).toBe(200)
+    const control = picture.response.headers.get('cache-control')
+    expect(control).toMatch(/\bmax-age=86400\b/)
+    expect(control).toMatch(/\bstale-while-revalidate=\d+/)
+    expect(control).not.toContain('immutable')
+    expect(picture.response.headers.get('etag')).toBeTruthy()
+    const again = await fetch(base + '/collage/kitchen.webp', { cache: 'no-cache', headers: { 'If-None-Match': picture.response.headers.get('etag') } })
+    expect(again.status).toBe(304)
+  })
+
+  it('answers a missing one with the noindex 404', async () => {
+    const { response, status } = await get('/collage/missing.webp')
+    expect(status).toBe(404)
+    expect(response.headers.get('x-robots-tag')).toBe('noindex')
+  })
+
+  it('leaves the other files of the site on the short cache', async () => {
+    const robots = await get('/robots.txt')
+    expect(robots.response.headers.get('cache-control')).toBe('public, max-age=3600')
   })
 })
 

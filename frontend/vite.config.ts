@@ -11,6 +11,19 @@ const visitor = new AsyncLocalStorage<string | undefined>()
 
 export default defineConfig({
   plugins: [react(), {
+    // index.html paints itself from an inline style: the app stylesheet must not hold back that first paint on a slow
+    // connection. It loads as a print sheet and turns on when it arrives; main.tsx waits for it before it renders.
+    name: 'fridge-async-stylesheet',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (html: string) => html.replace(
+        /<link rel="stylesheet"([^>]*)>/g,
+        (_link, attributes: string) => `<link rel="stylesheet"${attributes} media="print" onload="this.media='all'">`
+          + `<noscript><link rel="stylesheet"${attributes}></noscript>`,
+      ),
+    },
+  }, {
     name: 'fridge-share-metadata',
     apply: 'serve',
     configureServer: (server) => {

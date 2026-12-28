@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { robotsTag, shareMetadata } from './shareMetadata.ts'
+import config from './vite.config.ts'
 
 const template = readFileSync(new URL('./index.html', import.meta.url), 'utf8')
 const origin = 'https://fridge.test'
@@ -113,6 +114,89 @@ describe('home and about metadata', () => {
   })
 })
 
+describe('the first paint (index.html)', () => {
+  const head = template.slice(0, template.indexOf('</head>'))
+  const critical = /<style>([\s\S]*?)<\/style>/.exec(head)?.[1] ?? ''
+  const preloads = [...head.matchAll(/<link rel="preload"[^>]*>/g)].map((match) => match[0])
+  const lqips = [...critical.matchAll(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/g)].map((match) => Buffer.from(match[1]!, 'base64'))
+
+  it('paints the page from an inline style that arrives before the script and the stylesheet', () => {
+    expect(critical).not.toBe('')
+    expect(template.indexOf('<style>')).toBeLessThan(template.indexOf('<script'))
+    expect(critical).toMatch(/html\s*{[^}]*background/)
+    // The first frame is never solid wood brown (or white): the kitchen is already there.
+    expect(critical).not.toMatch(/#5b4630/i)
+    expect(critical.length).toBeLessThan(12_000)
+  })
+
+  it('carries a tiny blurred kitchen and fridge as inline WebP pictures', () => {
+    // The kitchen for a wide window, the kitchen for a tall one and the fridge.
+    expect(lqips.length).toBeGreaterThanOrEqual(3)
+    for (const picture of lqips) {
+      expect(picture.subarray(0, 4).toString()).toBe('RIFF')
+      expect(picture.subarray(8, 12).toString()).toBe('WEBP')
+      expect(picture.length).toBeLessThan(2048)
+    }
+    expect(critical).toMatch(/filter:\s*blur\(/)
+    expect(critical).toMatch(/max-aspect-ratio:\s*1\/1/)
+  })
+
+  it('lays the backdrop over the app, lets every pointer through and fades it out', () => {
+    const boot = /\.boot\s*{([^}]*)}/.exec(critical)?.[1] ?? ''
+    expect(boot).toMatch(/position:fixed/)
+    expect(Number(/z-index:(\d+)/.exec(boot)?.[1])).toBeGreaterThanOrEqual(100)
+    expect(boot).toContain('pointer-events:none')
+    expect(boot).toMatch(/transition:opacity \.4s/)
+    expect(critical).toMatch(/\.boot--leaving\s*{opacity:0}/)
+    expect(critical).toMatch(/prefers-reduced-motion:\s*reduce\)\s*{\s*\.boot\s*{transition:none}/)
+  })
+
+  it('puts the backdrop before #root, where React never clears it', () => {
+    const backdrop = template.indexOf('class="boot"')
+    expect(backdrop).toBeGreaterThan(template.indexOf('<body'))
+    expect(backdrop).toBeLessThan(template.indexOf('<div id="root">'))
+    expect(template).toMatch(/class="boot"[^>]*aria-hidden="true"/)
+  })
+
+  it('preloads the photos of this screen at high priority, ahead of the script', () => {
+    const wanted: Record<string, RegExp | null> = {
+      '/collage/kitchen.webp': /media="not all and \(max-aspect-ratio: 1\/1\)"/,
+      '/collage/kitchen-mobile.webp': /media="\(max-aspect-ratio: 1\/1\)"/,
+      '/collage/fridge.webp': null,
+    }
+    for (const [href, media] of Object.entries(wanted)) {
+      const link = preloads.find((item) => item.includes(`href="${href}"`))
+      expect(link, href).toBeDefined()
+      expect(link).toContain('as="image"')
+      expect(link).toContain('type="image/webp"')
+      expect(link).toContain('fetchpriority="high"')
+      if (media) expect(link).toMatch(media)
+      else expect(link).not.toContain('media=')
+      expect(template.indexOf(link!)).toBeLessThan(template.indexOf('<script'))
+    }
+  })
+})
+
+describe('the built page and its stylesheet', () => {
+  type Plugin = { name: string; apply?: string; transformIndexHtml?: { order: string; handler: (html: string) => string } }
+  const plugin = (config.plugins as Plugin[]).find((item) => item.name === 'fridge-async-stylesheet')
+  const built = '<head><link rel="stylesheet" crossorigin href="/assets/index-abc.css"></head>'
+
+  it('loads the app stylesheet without blocking the first paint, and normally when scripts are off', () => {
+    expect(plugin?.apply).toBe('build')
+    expect(plugin!.transformIndexHtml!.order).toBe('post')
+    const html = plugin!.transformIndexHtml!.handler(built)
+    expect(html).toContain(
+      '<link rel="stylesheet" crossorigin href="/assets/index-abc.css" media="print" onload="this.media=\'all\'">',
+    )
+    expect(html).toContain('<noscript><link rel="stylesheet" crossorigin href="/assets/index-abc.css"></noscript>')
+  })
+
+  it('leaves a page without a stylesheet link alone', () => {
+    expect(plugin!.transformIndexHtml!.handler('<head></head>')).toBe('<head></head>')
+  })
+})
+
 describe('crawlable content inside #root', () => {
   it('has a heading, a short Spanish description and real links', async () => {
     const content = root(await render('/'))
@@ -129,6 +213,30 @@ describe('crawlable content inside #root', () => {
     const content = root(await render('/'))
     expect(content).toContain('style="')
     expect(content).not.toMatch(/display:\s*none|visibility:\s*hidden|text-indent|left:\s*-|clip/i)
+  })
+
+  it('sits in a <noscript>, so people with scripts see only the blurred kitchen while the app loads', async () => {
+    const html = await render('/')
+    const content = root(html)
+    expect(content).toMatch(/^<noscript>[\s\S]*<\/noscript>$/)
+    expect(content.replace(/<noscript>[\s\S]*<\/noscript>/, '')).toBe('')
+    expect(html.replace(/<noscript>[\s\S]*?<\/noscript>/g, '')).not.toContain('<h1')
+    expect(html.replace(/<noscript>[\s\S]*?<\/noscript>/g, '')).not.toContain('<main class="boot__card"')
+  })
+
+  it('is a small paper card of the collage for them, not text on the wall brown', async () => {
+    const content = root(await render('/'))
+    expect(content).toMatch(/<main class="boot__card"/)
+    expect(content).toContain('#f5f1e8')
+    expect(content).not.toContain('#5b4630')
+  })
+
+  it('is covered by the page style: a fixed paper card above the backdrop', () => {
+    const critical = /<style>([\s\S]*?)<\/style>/.exec(template)?.[1] ?? ''
+    const card = /\.boot__card\s*{([^}]*)}/.exec(critical)?.[1] ?? ''
+    expect(card).toContain('position:fixed')
+    const z = (rule: string) => Number(/z-index:(\d+)/.exec(rule)?.[1])
+    expect(z(card)).toBeGreaterThan(z(/\.boot\s*{([^}]*)}/.exec(critical)?.[1] ?? ''))
   })
 
   it('follows the language in its links', async () => {

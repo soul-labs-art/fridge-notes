@@ -3,10 +3,49 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+    <!--
+      First paint: this style arrives with the HTML, before any stylesheet or script. It paints the page itself, so there
+      is no white frame and never a bare brown wall: a tiny blurred kitchen with the fridge in its place (WebP,
+      under 1 KB each, composed like .stage in collage.css and the door fitted like fitZoom in view.ts). .boot stays
+      over the app while it loads and main.tsx fades it out once, when the whole scene is ready, so the fridge appears
+      at once and not piece by piece. The crawlable text is in a noscript element inside #root (shareMetadata.ts): with
+      scripts off it shows as the paper card below.
+    -->
+    <style>
+      :root{--vw:1vw;--vh:1vh}
+      html{background:#8d8579}
+      html,body{height:100%;margin:0}
+      .boot{position:fixed;inset:0;z-index:1000;overflow:hidden;pointer-events:none;background:#8d8579;transition:opacity .4s ease}
+      .boot--leaving{opacity:0}
+      .boot__bg{position:absolute;inset:0;background:url(data:image/webp;base64,UklGRkQDAABXRUJQVlA4WAoAAAAgAAAALwAAHwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggVgEAANAHAJ0BKjAAIAA+0VijTqgkoqIquAwBABoJZACpJzx1yNYT329IalAYjWEyPz9MTmdqvnIYpytR8QyhPZ4Lr8SSISKhPP/AAP7Lt0pQ+R5rTd3T5ZZDsc58+xsbRR7CExWZAGD6v/zhTCKeNrVh5M++9rfyl/dvlEeYDaYWB4KcogqBNnBHBmpM0i7ifHDVQVcY+y1cXr730uxGzy6esWaEruZMhItBb+XqAy9dtDqi7rPKL0phgkn34eb6yiOVMnzXJ8KQMawxulWVHol8/D9Law08a1T/Bp0rbP60tvz5IxiCm1gUqnfuGt33jhDfa9V7pcZDSz9Du9N8Zkiy5OzrpYDXJRGQ3ZizpB7O9+PEnnvYV935WjhKiplTkOl6xHOq8yVi3kN/t1Zm4QiAwZyhK/RKVnpITRhg7sPhmY0yqI5ePWO+X/48W9cOjQLJvLEyKJ6AAA==) right 38%/max(calc(100*var(--vw)),calc(224.93*var(--vh))) auto no-repeat;filter:blur(14px) saturate(.9) brightness(.88);transform:scale(1.05)}
+      .boot__bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 40% 45%,rgba(60,40,20,0) 30%,rgba(30,20,10,.55) 100%)}
+      .boot{--s:min(calc(100*var(--vw)/1090),calc(100*var(--vh)/1580))}
+      .boot__fridge{position:absolute;width:calc(990*var(--s));height:calc(1530*var(--s));left:calc(50% - 495*var(--s));top:calc((100*var(--vh) - 1580*var(--s))/2 + 12*var(--s));background:url(data:image/webp;base64,UklGRlYDAABXRUJQVlA4WAoAAAAwAAAAFwAAJAAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZBTFBIqQAAAAmAYlvbsup9vw+P7jAGi84IiCwaDTrNG5VE1xEwE08u129yf+uzGEFETADZUpWoy/yvmJiERYh+Xg7Tvrk8KURs2qiVYlastNYWV6Le8VYdhDQVHUHC2p1WEFsUiDShfwQlhP4X1B/MolA1jUoq1EJQvT/UE6EZ9icoIbSRUULXLrA/QeE1X5sB9vsPExQx6vcf9Q17OglCntebwd0D8H5Qeuvnc8B8dwYAVlA4ILYAAADQBQCdASoYACUAPq1CnkmmI6MhNVgMAMAViWcAxgQX09zSNw3+IWp/ChutxN0amMoN/LGIv/7AAP7wqMDAVJJENEJWB58MSzyjuH6TrMTW8TDWQImkb/TgRCf4l/KnNbr0ZbYcDhK2eel/1h+JywuyMPdsu0xUiujw9upUi2q7Hgvccd9h5jEwFAktaIEm3xnjZwtUtXZ17dmdqyP/SR4LeSd4kvbOdrLrN7/Sxzwab9xYVwAAAA==) 0 0/100% 100% no-repeat;filter:blur(7px)}
+      @media (max-width:1115px),(max-height:647px){
+        .boot{--s:min(calc((100*var(--vw) - 16px)/1090),calc((100*var(--vh) - 236px)/1580))}
+        .boot__fridge{top:calc(58px + (100*var(--vh) - 236px - 1580*var(--s))/2 + 12*var(--s))}
+      }
+      @media (max-aspect-ratio:1/1){
+        .boot__bg{background-image:url(data:image/webp;base64,UklGRuYDAABXRUJQVlA4WAoAAAAgAAAAHwAAKgAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgg+AEAAPAIAJ0BKiAAKwA+0VSkTCgko6IqrAEAGglkAJ0vi0bKzdmNdqA9VcTKm0Tvox55L9yXSqWNumCZSILSArQPhCC5Ged7YBa9Drujw2jlyF7AAP7Zl3lW9K32SfXjnigACSfN3TRbb1Vpn6h8jeX+eqkPh1xBvkccI8RZnHyPVPZz7182dps/ParrX9v4ZV+m6w1bX1xcfleBcd9UR2I7L+y3cIcBTuWXvgqevRuSeQNQkx4X5JWB8uMdRmzDKZoRyUiHCE1Z7HLFIyYvlv9BDTYje/e10mZs/3Rs4d44pEYfEktMU90jfBgzvWpW8EB05vx+HWx/0oBNi4vpfsY34y/4My3dg0HU8BpmFivJB8XrKLyXYVeRlxBr9xi+QPJRV+yqa3PRDWsaKNzQWqgFqxxo3es4AgLzmeaJVAbqCKbHyh7MCwaufo4R9Pv+LZdvyJM39JRBSxxsXIBZcsInB7wLpKc1uUljjBU1Wfw4AxkGgQTrVEL0jSy8eiZZgJBZ/JU5SE28rb6rDSu5FA+6t1hKQhG38RhAgfDTZ/neVnXNC0ND0B9OlSWi9HLNIPhjUzMYP1AvOH4Kgb/5gDqZhLovBanPbGytC+lXqL8pxaVlB92o+WnMslN7E/jVivgRsWjmTush1fSK1IFBncicm0oD7BBW7gAAAA==);background-size:max(calc(50*var(--vw)),calc(112.465*var(--vh))) auto}
+      }
+      .boot__card{position:fixed;z-index:1001;left:50%;top:50%;box-sizing:border-box;width:min(27rem,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:22px 24px 18px;transform:translate(-50%,-50%) rotate(-1deg);border-radius:2px;background-image:radial-gradient(rgba(60,50,40,.22) .7px,transparent .9px);background-size:3px 3px;box-shadow:0 6px 14px rgba(0,0,0,.5);font:14px/1.45 'Pixelated MS Sans Serif','MS Sans Serif','Microsoft Sans Serif',Tahoma,sans-serif;text-align:center}
+      .boot__card::before{content:"";position:absolute;left:50%;top:-14px;width:92px;height:26px;margin-left:-46px;transform:rotate(-3deg);background:url(/collage/fasteners/tape.webp) center/100% 100% no-repeat;filter:drop-shadow(0 1px 1px rgba(52,37,19,.3))}
+      .boot__card h1{margin:0 0 10px;font:900 30px/1 'Courier New',Courier,monospace;letter-spacing:-.02em;text-shadow:2px 2px 0 #f4c95d}
+      .boot__card h2{margin:0 0 8px;font:700 16px/1.2 'Courier New',Courier,monospace}
+      .boot__card p{margin:0 0 10px}
+      .boot__card nav{margin-top:14px}
+      .boot__card a{display:inline-block;min-height:24px;padding:4px 2px;color:#1a1209;font-weight:700;text-decoration:underline}
+      .boot__card a:focus-visible{outline:2px solid #1a1aff;outline-offset:2px}
+      @media (prefers-reduced-motion:reduce){.boot{transition:none}}
+    </style>
+    <link rel="preload" as="image" href="/collage/kitchen.webp" type="image/webp" media="not all and (max-aspect-ratio: 1/1)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/collage/kitchen-mobile.webp" type="image/webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high" />
+    <link rel="preload" as="image" href="/collage/fridge.webp" type="image/webp" fetchpriority="high" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>fridge-notes</title>
   </head>
   <body>
+    <div class="boot" aria-hidden="true"><div class="boot__bg"></div><div class="boot__fridge"></div></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

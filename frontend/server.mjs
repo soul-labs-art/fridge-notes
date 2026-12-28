@@ -24,6 +24,12 @@ export async function createServer({ api, origin, dist }) {
   app.get(['/index.html', '/404.html'], notFound)
   // Vite includes the content hash in these filenames, so they can stay cached across releases.
   app.use('/assets', express.static(join(dist, 'assets'), { index: false, immutable: true, maxAge: '1y' }))
+  // The collage pictures keep their names when one is replaced, so no year and no immutable: a day fresh, then the cache
+  // answers at once and revalidates (ETag) in the background for a week.
+  app.use('/collage', express.static(join(dist, 'collage'), {
+    index: false,
+    setHeaders: (res) => res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800'),
+  }))
   app.use(express.static(dist, { index: false, maxAge: '1h' }))
   app.get(['/', '/about', '/n/:id', '/_render/share'], async (req, res) => {
     const robots = robotsTag(req.originalUrl)

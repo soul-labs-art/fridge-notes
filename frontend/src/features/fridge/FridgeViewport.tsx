@@ -310,6 +310,8 @@ export const FridgeViewport = memo(function FridgeViewport() {
       tabIndex={0}
       role="region"
       aria-label={t('fridge.region')}
+      // The first notes and the catalog are in (or failed): the page reveals the whole scene at once (main.tsx).
+      data-ready={loading ? undefined : 'true'}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

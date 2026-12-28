@@ -75,23 +75,19 @@ export function robotsTag(requestUrl: string): 'noindex' | undefined {
   return hidden ? 'noindex' : undefined
 }
 
-// Plain text on the page background, like the brand plate: the first paint and the crawlers see the same words until
-// React replaces it. Styled inline so it reads well before any stylesheet arrives.
-const ROOT_STYLE = 'box-sizing:border-box;min-height:100vh;margin:0;padding:24px;display:flex;flex-direction:column;'
-  + 'align-items:center;justify-content:center;gap:12px;text-align:center;background:#5b4630;color:#f5f1e8;'
-  + 'font:16px/1.4 \'Courier New\',Courier,monospace'
-const HEADING_STYLE = 'margin:0;font:700 32px/1.1 \'Courier New\',Courier,monospace;color:#f5f1e8'
-const TEXT_STYLE = 'margin:0;max-width:34em'
-const LINK_STYLE = 'color:#f4c95d'
+// The words crawlers and visitors without scripts read, as a small paper card of the collage (index.html styles
+// .boot__card). A <noscript> keeps it out of the picture while the app loads: people with scripts see only the blurred
+// kitchen, then the fridge. The paper and ink colours are inline so it reads well before any style arrives.
+const CARD_STYLE = 'background-color:#f5f1e8;color:#1a1209'
 
 function rootContent(page: Page, locale: Locale, suffix: string): string {
   const text = TEXT[locale]
-  const heading = page === 'about' ? `<h2 style="${TEXT_STYLE}">${escape(text.about)}</h2>` : ''
-  const paragraphs = text.body[page].map((line) => `<p style="${TEXT_STYLE}">${escape(line)}</p>`).join('')
+  const heading = page === 'about' ? `<h2>${escape(text.about)}</h2>` : ''
+  const paragraphs = text.body[page].map((line) => `<p>${escape(line)}</p>`).join('')
   const links = [['/', locale === 'es' ? 'Ver la heladera' : 'View the fridge'], ['/about', text.about]]
-    .map(([path, label]) => `<a href="${path}${suffix}" style="${LINK_STYLE}">${escape(label)}</a>`)
+    .map(([path, label]) => `<a href="${path}${suffix}">${escape(label)}</a>`)
     .join(' · ')
-  return `<main style="${ROOT_STYLE}"><h1 style="${HEADING_STYLE}">${SITE}</h1>${heading}${paragraphs}<nav>${links}</nav></main>`
+  return `<noscript><main class="boot__card" style="${CARD_STYLE}"><h1>${SITE}</h1>${heading}${paragraphs}<nav>${links}</nav></main></noscript>`
 }
 
 function describePage(html: string, page: Page, locale: Locale, origin: string): string {
