@@ -8,6 +8,8 @@ import { FridgeIcon } from '../../components/pixelIcons'
 import { shareImagePath, shareUrl, type ShareFormat, type ShareTarget, useShare } from './share'
 
 const formats: ShareFormat[] = ['story', 'square', 'wide']
+// What the renderer and the API render at the same time; one more would be answered with a 429.
+const MAX_RENDERS = 2
 const dimensions: Record<ShareFormat, string> = { story: '1080×1920', square: '1080×1080', wide: '1200×630' }
 
 export function ShareDialog() {
@@ -63,10 +65,12 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     }),
   })
   const image = images[formats.indexOf(format)]
-  const preparing = images.some((item) => item.fetchStatus !== 'idle')
-  // Render one format at a time, with the selected format first whenever it still needs an image.
-  const queued = image.isPending ? image : images.find((item) => item.isPending)
-  const next = preparing ? undefined : queued?.refetch
+  const inFlight = images.filter((item) => item.fetchStatus !== 'idle').length
+  const waiting = (item: (typeof images)[number]) => item.isPending && item.fetchStatus === 'idle'
+  // Render up to MAX_RENDERS formats at once (the renderer and the API accept no more), the selected one first
+  // whenever it still needs an image. Nothing running is cancelled: its render goes on server-side anyway.
+  const queued = waiting(image) ? image : images.find(waiting)
+  const next = inFlight < MAX_RENDERS ? queued?.refetch : undefined
   useEffect(() => {
     if (!next) return
     let active = true
@@ -162,7 +166,7 @@ function ShareOptions({ target }: { target: ShareTarget }) {
                   <div className="share-dialog__placeholder">
                     <p role="status">{t(image.isError && !image.isFetching ? 'share.unavailable' : 'share.preparing')}</p>
                     {image.isError && !image.isFetching && (
-                      <button type="button" disabled={preparing} onClick={() => void image.refetch()}>{t('fridge.retry')}</button>
+                      <button type="button" disabled={inFlight >= MAX_RENDERS} onClick={() => void image.refetch()}>{t('fridge.retry')}</button>
                     )}
                   </div>
                 )}

@@ -245,6 +245,7 @@ const server = createServer(async (request, response) => {
   const remaining = () => Math.max(1, deadline - performance.now())
   let lease
   let context
+  let png
   try {
     lease = await holder.acquire()
     context = await lease.browser.newContext({
@@ -279,16 +280,17 @@ const server = createServer(async (request, response) => {
     const notices = [tapeNotice]
     if (usesMagnet) notices.push(magnetNotice)
     if (notice) notices.push(notice)
-    const png = withAttribution(screenshot, notices)
-    response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }).end(png)
+    png = withAttribution(screenshot, notices)
   } catch (error) {
     console.error('Share render failed:', error.message)
-    response.writeHead(503).end()
   } finally {
+    // The context is closed, and its slot free, before the reply: a visitor's next request must not find it taken.
     await context?.close().catch(() => {})
     lease?.release()
     active -= 1
   }
+  if (png) response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }).end(png)
+  else response.writeHead(503).end()
 })
 
 // Importing this file (for its tests) must not open a port.

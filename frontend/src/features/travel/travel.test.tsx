@@ -395,6 +395,31 @@ describe('one click travels', () => {
     expect(screen.queryByText('Viewing December 12')).toBeNull()
   })
 
+  it('closes the calendar on a compact screen when "Back to today" is pressed, and the focus returns to the clock', async () => {
+    await boot()
+    await travelTo12th()
+    openClock()
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Back to today' }))
+
+    expect(screen.queryByText('Viewing December 12')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /travel to another day/ }))
+  })
+
+  it('keeps the calendar open on a desktop screen after "Back to today", like choosing a day does', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    await boot()
+    openClock()
+    fireEvent.click(await within(dialog()).findByRole('gridcell', { name: '12 December, 3 notes' }))
+    await screen.findByText('Viewing December 12')
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Back to today' }))
+
+    expect(screen.queryByText('Viewing December 12')).toBeNull()
+    expect(dialog()).toBeTruthy()
+  })
+
   it('dismisses on an outside press and leaves the clock and calendar controls operable', async () => {
     await boot()
     openClock()

@@ -95,6 +95,11 @@ function Properties() {
     if (restoreFocus) document.getElementById(CLOCK_BUTTON_ID)?.focus()
   }
 
+  const backToToday = () => {
+    useTimeTravel.getState().backToToday()
+    if (!window.matchMedia(desktopQuery).matches) close()
+  }
+
   const onGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const { key } = event
     const target = event.target as HTMLElement
@@ -289,7 +294,7 @@ function Properties() {
             </div>
           )}
           <div className="dtp__foot">
-            <button type="button" className="chunk" disabled={at === null} onClick={() => useTimeTravel.getState().backToToday()}>
+            <button type="button" className="chunk" disabled={at === null} onClick={backToToday}>
               {t('travel.back')}
             </button>
           </div>
