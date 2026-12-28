@@ -32,7 +32,7 @@ Las rutas de la heladera tienen el prefijo `/api/fridges/{slug}`.
 | `GET /share/instant` | Devuelve `{at}` con la hora UTC del servidor. |
 | `GET /share/view` | Con `at` o `note`, devuelve `{at, notes}` para la tarjeta. Cada nota lleva sus `stamps` en ese instante y `my_stamp: null`, porque la tarjeta es igual para todo el mundo. |
 | `GET /share/metadata` | Con `at` o `note`, devuelve `title`, `description`, `url`, `image`, `width` y `height`. Acepta `lang=es` o `lang=en` y la cabecera `Accept-Language`. |
-| `GET /share/image` | Con `at` o `note`, devuelve `image/png`. Acepta `format=story|square|wide` y el idioma. |
+| `GET /share/image` | Con `at` o `note`, devuelve `image/png`. Acepta `format=story|square|wide`, el idioma y `type=png|jpeg` (`png` por defecto; otro valor devuelve `422`). `type=jpeg` devuelve `image/jpeg` con la misma tarjeta, pensado para la vista previa del enlace: `og:image` de `/?at=` y de `/n/<id>` lo pide, porque WhatsApp descarta imágenes de más de unos 300 KB. Cada tipo tiene su propia entrada en la caché y pasa las mismas comprobaciones de contenido y moderación. |
 
 Al publicar, el cuerpo de la nota tiene estos campos.
 

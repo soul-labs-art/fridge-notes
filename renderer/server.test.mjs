@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { createBrowserHolder } from './server.mjs'
+import { createBrowserHolder, imageEncoding, withJpegAttribution } from './server.mjs'
 
 /** A browser that behaves like Playwright's where it matters: closing it emits 'disconnected'. */
 function fakeBrowser(log, name, newContext) {
@@ -331,4 +331,25 @@ test('a hung close with nothing to kill is dropped after the timeout so renders 
   const second = await guard(holder.acquire(), 2000)
   assert.equal(second.browser.name, 'b2')
   second.release()
+})
+
+test('type asks for a PNG by default, a compact JPEG on request, and nothing else', () => {
+  assert.deepEqual(imageEncoding(null), { screenshot: { type: 'png' }, contentType: 'image/png' })
+  assert.deepEqual(imageEncoding('png'), { screenshot: { type: 'png' }, contentType: 'image/png' })
+  assert.deepEqual(imageEncoding('jpeg'), { screenshot: { type: 'jpeg', quality: 80 }, contentType: 'image/jpeg' })
+  for (const other of ['jpg', 'gif', 'JPEG', '']) assert.equal(imageEncoding(other), undefined)
+})
+
+test('a JPEG keeps its attribution as comment segments right after the start-of-image marker', () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0, 2, 0xff, 0xd9])
+  assert.equal(withJpegAttribution(jpeg, []), jpeg)
+  const marked = withJpegAttribution(jpeg, ['one', 'two'])
+  const text = Buffer.from('Copyright\none\n\ntwo')
+  assert.deepEqual([...marked.subarray(0, 4)], [0xff, 0xd8, 0xff, 0xfe])
+  assert.equal(marked.readUInt16BE(4), text.length + 2)
+  assert.deepEqual(marked.subarray(6, 6 + text.length), text)
+  assert.deepEqual(marked.subarray(6 + text.length), jpeg.subarray(2))
+  const long = withJpegAttribution(jpeg, ['x'.repeat(70000)])
+  assert.equal(long.readUInt16BE(4), 65535)
+  assert.equal(long.length, jpeg.length + 70010 + 8)
 })

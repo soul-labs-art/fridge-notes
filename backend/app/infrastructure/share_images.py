@@ -3,6 +3,7 @@ from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from http.client import HTTPException
 from time import monotonic
+from urllib.parse import parse_qs
 from urllib.request import Request, urlopen
 from uuid import UUID
 
@@ -14,6 +15,7 @@ MAX_CACHED_IMAGES = 16
 # A story PNG is about 1.1 MB: all 16 fit at normal sizes, only unusually big images hit this.
 MAX_CACHED_BYTES = 24_000_000
 PNG = b"\x89PNG\r\n\x1a\n"
+JPEG = b"\xff\xd8\xff"
 # What a card draws that can change without the notes changing: the stamps each note shows.
 CardContents = tuple[tuple[UUID, tuple[Stamp, ...]], ...]
 
@@ -76,12 +78,16 @@ class ShareImages:
         return png
 
     def _render(self, path: str) -> bytes:
-        request = Request(self._renderer_url + "/image?" + path, headers={"Accept": "image/png"})
+        jpeg = parse_qs(path).get("type") == ["jpeg"]
+        request = Request(
+            self._renderer_url + "/image?" + path,
+            headers={"Accept": "image/jpeg" if jpeg else "image/png"},
+        )
         try:
             with urlopen(request, timeout=25) as response:
                 png = bytes(response.read(MAX_IMAGE + 1))
         except (OSError, HTTPException) as error:
             raise RendererUnavailable from error
-        if len(png) > MAX_IMAGE or not png.startswith(PNG):
+        if len(png) > MAX_IMAGE or not png.startswith(JPEG if jpeg else PNG):
             raise RendererUnavailable
         return png

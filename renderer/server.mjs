@@ -9,6 +9,9 @@ const formats = {
   square: { width: 1080, height: 1080 },
   wide: { width: 1200, height: 630 },
 }
+// A link preview must stay small and quick for chat apps (WhatsApp drops og:image files over ~300 KB), so it
+// is a JPEG; the downloadable cards stay PNG.
+const JPEG_QUALITY = 80
 const UUID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 const SLUG = /^[a-z0-9-]{1,64}$/
 const tapeNotice = 'Masking tape: Neitram, "Malerkrepp", https://commons.wikimedia.org/wiki/File:Malerkrepp.jpg. Cropped, straightened and tinted. CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/.'
@@ -199,6 +202,28 @@ function withAttribution(png, notices) {
   return Buffer.concat([png.subarray(0, -12), length, type, data, checksum, png.subarray(-12)])
 }
 
+/** What `type=` asks for: PNG unless it says jpeg; anything else is not an image type. */
+export function imageEncoding(type) {
+  if (type === null || type === 'png') return { screenshot: { type: 'png' }, contentType: 'image/png' }
+  if (type === 'jpeg') return { screenshot: { type: 'jpeg', quality: JPEG_QUALITY }, contentType: 'image/jpeg' }
+  return undefined
+}
+
+/** The JPEG twin of withAttribution: comment segments right after the start-of-image marker. */
+export function withJpegAttribution(jpeg, notices) {
+  if (!notices.length) return jpeg
+  const text = Buffer.from(`Copyright\n${notices.join('\n\n')}`)
+  const segments = []
+  // A comment segment holds at most 65533 bytes of text.
+  for (let start = 0; start < text.length; start += 65533) {
+    const chunk = text.subarray(start, start + 65533)
+    const header = Buffer.from([0xff, 0xfe, 0, 0])
+    header.writeUInt16BE(chunk.length + 2, 2)
+    segments.push(header, chunk)
+  }
+  return Buffer.concat([jpeg.subarray(0, 2), ...segments, jpeg.subarray(2)])
+}
+
 function d2License() {
   d2Notice ??= fetch(new URL('/collage/D2-ICONS-LICENSE.txt', origin), {
     signal: AbortSignal.timeout(5000),
@@ -224,11 +249,12 @@ const server = createServer(async (request, response) => {
   const at = url.searchParams.get('at')
   const note = url.searchParams.get('note')
   const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'es'
+  const encoding = imageEncoding(url.searchParams.get('type'))
   if (request.method !== 'GET' || url.pathname !== '/image') {
     response.writeHead(404).end()
     return
   }
-  if (!Object.hasOwn(formats, format) || !SLUG.test(slug ?? '') ||
+  if (!encoding || !Object.hasOwn(formats, format) || !SLUG.test(slug ?? '') ||
       Boolean(at) === Boolean(note) ||
       (at && (at.length > 40 || !Number.isFinite(Date.parse(at)))) ||
       (note && !UUID.test(note))) {
@@ -274,13 +300,13 @@ const server = createServer(async (request, response) => {
       page.locator('.sc-hero .note__magnet').count(),
     ])
     const [screenshot, notice] = await Promise.all([
-      page.screenshot({ type: 'png', animations: 'disabled', timeout: remaining() }),
+      page.screenshot({ ...encoding.screenshot, animations: 'disabled', timeout: remaining() }),
       usesD2 ? d2License() : undefined,
     ])
     const notices = [tapeNotice]
     if (usesMagnet) notices.push(magnetNotice)
     if (notice) notices.push(notice)
-    png = withAttribution(screenshot, notices)
+    png = encoding.screenshot.type === 'jpeg' ? withJpegAttribution(screenshot, notices) : withAttribution(screenshot, notices)
   } catch (error) {
     console.error('Share render failed:', error.message)
   } finally {
@@ -289,7 +315,7 @@ const server = createServer(async (request, response) => {
     lease?.release()
     active -= 1
   }
-  if (png) response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }).end(png)
+  if (png) response.writeHead(200, { 'Content-Type': encoding.contentType, 'Cache-Control': 'no-store' }).end(png)
   else response.writeHead(503).end()
 })
 
