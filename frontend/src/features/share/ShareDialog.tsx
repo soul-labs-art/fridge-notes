@@ -8,8 +8,7 @@ import { FridgeIcon } from '../../components/pixelIcons'
 import { shareImagePath, shareUrl, type ShareFormat, type ShareTarget, useShare } from './share'
 
 const formats: ShareFormat[] = ['story', 'square', 'wide']
-// What the renderer and the API render at the same time; one more would be answered with a 429.
-const MAX_RENDERS = 2
+const RETRY_DELAY = 1500
 const dimensions: Record<ShareFormat, string> = { story: '1080×1920', square: '1080×1080', wide: '1200×630' }
 
 export function ShareDialog() {
@@ -52,7 +51,7 @@ function ShareOptions({ target }: { target: ShareTarget }) {
         queryFn: async ({ signal }: { signal: AbortSignal }) => {
           const timeout = AbortSignal.timeout(35_000)
           const response = await fetch(path, { cache: 'no-store', signal: AbortSignal.any([signal, timeout]) })
-          if (!response.ok) throw new Error('share_unavailable')
+          if (!response.ok) throw Object.assign(new Error('share_unavailable'), { status: response.status })
           const blob = await response.blob()
           if (blob.type !== 'image/png' || blob.size === 0) throw new Error('share_unavailable')
           return new File([blob], `fridge-notes-${item}.png`, { type: blob.type })
@@ -65,12 +64,11 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     }),
   })
   const image = images[formats.indexOf(format)]
-  const inFlight = images.filter((item) => item.fetchStatus !== 'idle').length
-  const waiting = (item: (typeof images)[number]) => item.isPending && item.fetchStatus === 'idle'
-  // Render up to MAX_RENDERS formats at once (the renderer and the API accept no more), the selected one first
-  // whenever it still needs an image. Nothing running is cancelled: its render goes on server-side anyway.
-  const queued = waiting(image) ? image : images.find(waiting)
-  const next = inFlight < MAX_RENDERS ? queued?.refetch : undefined
+  // One render at a time on the 1-CPU renderer: only the selected format is requested, and a render started for
+  // another format is not cancelled (it goes on server-side), so the next one waits for it.
+  const busy = images.some((item) => item.fetchStatus !== 'idle')
+  const pending = image.isPending && image.fetchStatus === 'idle'
+  const next = !busy && pending ? image.refetch : undefined
   useEffect(() => {
     if (!next) return
     let active = true
@@ -79,6 +77,19 @@ function ShareOptions({ target }: { target: ShareTarget }) {
     })
     return () => { active = false }
   }, [next])
+  const [retried, setRetried] = useState<ShareFormat[]>([])
+  const failed = image.isError && !image.isFetching
+  const status = (image.error as { status?: number } | null)?.status
+  const autoRetry = failed && status !== 404 && !retried.includes(format)
+  const retry = image.refetch
+  useEffect(() => {
+    if (!autoRetry || busy) return
+    const timer = window.setTimeout(() => {
+      setRetried((list) => [...list, format])
+      void retry()
+    }, RETRY_DELAY)
+    return () => window.clearTimeout(timer)
+  }, [autoRetry, busy, format, retry])
   const file = image.data
   const storyImage = nativeShare && format === 'story' && file ? { files: [file] } : null
 
@@ -164,9 +175,9 @@ function ShareOptions({ target }: { target: ShareTarget }) {
                 ))}
                 {!file && (
                   <div className="share-dialog__placeholder">
-                    <p role="status">{t(image.isError && !image.isFetching ? 'share.unavailable' : 'share.preparing')}</p>
-                    {image.isError && !image.isFetching && (
-                      <button type="button" disabled={inFlight >= MAX_RENDERS} onClick={() => void image.refetch()}>{t('fridge.retry')}</button>
+                    <p role="status">{t(failed && !autoRetry ? 'share.unavailable' : 'share.preparing')}</p>
+                    {failed && !autoRetry && (
+                      <button type="button" disabled={busy} onClick={() => void image.refetch()}>{t('fridge.retry')}</button>
                     )}
                   </div>
                 )}

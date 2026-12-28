@@ -20,8 +20,10 @@ export default function RenderShare() {
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
         <PaperClips />
-        <ShareCard target={target} slug={params.get('slug') ?? 'global'}
-          format={format === 'story' || format === 'square' || format === 'wide' ? format : undefined} render />
+        <div className="share-render">
+          <ShareCard target={target} slug={params.get('slug') ?? 'global'}
+            format={format === 'story' || format === 'square' || format === 'wide' ? format : undefined} render />
+        </div>
       </QueryClientProvider>
     </I18nextProvider>
   )

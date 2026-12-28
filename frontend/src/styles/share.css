@@ -477,6 +477,14 @@
   gap: 1cqw;
 }
 
+/* The PNG keeps the notes' own shadows, but no other filter effects. */
+.share-render,
+.share-render :not(.note__shadow),
+.share-render ::before,
+.share-render ::after {
+  filter: none !important;
+}
+
 .share-frame {
   position: fixed;
   inset: 0;

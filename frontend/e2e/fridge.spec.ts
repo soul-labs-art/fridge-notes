@@ -4,6 +4,61 @@ import { readFile } from 'node:fs/promises'
 
 const noteArticle = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
 
+test('PNG render removes filters except note shadows without changing the live fridge or public card', async ({ page }) => {
+  const at = '2025-01-01T12:00:00Z'
+  const note = {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', z: 1, paper: 'yellow', paper_shape: 'heart',
+    x: 0.4, y: 0.4, rotation: 0, texts: [{ body: 'Shaped', x: 0.1, y: 0.1, rotation: 0, color: 'black', font: 'caveat' }],
+    drawing: { strokes: [], shapes: [] }, stickers: [], created_at: '2025-01-01T11:00:00Z',
+    expires_at: '2025-01-08T11:00:00Z', stamps: [], my_stamp: null,
+  }
+  const notes = [note, { ...note, id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', paper_shape: 'square', x: 0.7 }]
+  await page.clock.install({ time: new Date(at) })
+  await page.routeWebSocket('**/ws/**', ws => ws.close())
+  await page.route('**/api/**', async route => {
+    if (route.request().method() !== 'GET') return route.abort()
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/share/view') || url.pathname.endsWith('/notes')) {
+      return route.fulfill({ json: { at, notes: url.searchParams.has('note') ? [note] : notes } })
+    }
+    return route.continue()
+  })
+
+  await page.goto('/')
+  const liveShape = page.locator('.note--shaped .note__shadow').first()
+  const liveSquare = page.locator('.note--square').first()
+  await expect(liveShape).toHaveCSS('filter', /drop-shadow/)
+  await expect(liveSquare).toHaveCSS('box-shadow', /rgba/)
+  await expect(page.locator('.cut__tape').first()).toHaveCSS('filter', /drop-shadow/)
+  const shapedFilter = await liveShape.evaluate(el => getComputedStyle(el).filter)
+  const squareShadow = await liveSquare.evaluate(el => getComputedStyle(el).boxShadow)
+
+  await page.goto(`/n/${note.id}`)
+  await expect(page.locator('.sc-tp').first()).toHaveCSS('filter', /drop-shadow/)
+  await expect(page.locator('.note--shaped .note__shadow')).toHaveCSS('filter', shapedFilter)
+
+  await page.goto(`/_render/share?at=${encodeURIComponent(at)}&format=story`)
+  await expect(page.locator('.share-card')).toHaveAttribute('data-ready', 'true')
+  await expect(page.locator('.note--shaped .note__shadow')).toHaveCSS('filter', shapedFilter)
+  await expect(page.locator('.note--square')).toHaveCSS('box-shadow', squareShadow)
+  const remaining = await page.locator('.share-frame').evaluate(root =>
+    [root, ...root.querySelectorAll('*')].flatMap(el =>
+      ([null, '::before', '::after'] as const).flatMap(pseudo => {
+        const filter = getComputedStyle(el, pseudo).filter
+        return filter !== 'none' && !(pseudo === null && el.matches('.note--shaped .note__shadow'))
+          ? [`${el.tagName}.${el.classList.value}${pseudo ?? ''}: ${filter}`] : []
+      }),
+    ),
+  )
+  expect(remaining).toEqual([])
+
+  await page.goto(`/_render/share?note=${note.id}&format=square`)
+  await expect(page.locator('.share-card')).toHaveAttribute('data-ready', 'true')
+  await expect(page.locator('.note--shaped .note__shadow')).toHaveCSS('filter', shapedFilter)
+  await expect(page.locator('.share-card__paper')).toHaveCSS('filter', 'none')
+  await expect(page.locator('.sc-sil')).toHaveCSS('filter', 'none')
+})
+
 test('wide desktop windows keep the tall collage as browser zoom changes', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.boot')).toHaveCount(0)
