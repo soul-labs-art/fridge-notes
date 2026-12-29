@@ -73,7 +73,23 @@
         start('/api/catalog')
       })()
     </script>
+    <!-- The SVG comes first so browsers prefer it; Google Search reads only the raster ones (PNG, ICO, over 48 px). -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- The site name Google shows, instead of the one it infers from the hosting domain. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "fridge-notes",
+        "alternateName": ["Fridge Notes", "fridge-notes.soul-labs.art"],
+        "url": "https://fridge-notes.soul-labs.art/"
+      }
+    </script>
     <title>fridge-notes</title>
   </head>
   <body>
