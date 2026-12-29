@@ -114,6 +114,44 @@ describe('home and about metadata', () => {
   })
 })
 
+describe('the site name and icons (index.html)', () => {
+  const nodes = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]!))
+
+  it('declares one WebSite node on the home page, exactly once and unchanged', async () => {
+    stubApi()
+    for (const url of ['/', '/?lang=en']) {
+      expect(nodes(await render(url))).toEqual([{
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'fridge-notes',
+        alternateName: ['Fridge Notes', 'fridge-notes.soul-labs.art'],
+        url: 'https://fridge-notes.soul-labs.art/',
+      }])
+    }
+  })
+
+  it('keeps it once on the other pages without breaking their metadata', async () => {
+    stubApi()
+    for (const url of ['/about', `/n/${noteId}`, '/?at=2026-01-01T00:00:00Z']) {
+      const html = await render(url)
+      expect(nodes(html)).toHaveLength(1)
+      expect(property(html, 'og:title')).toBeTruthy()
+    }
+  })
+
+  it('links the SVG first, then the raster icons Google can read, and the Apple touch icon', () => {
+    const links = [...template.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g)].map((match) => match[0])
+    expect(links).toEqual([
+      '<link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
+      '<link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />',
+      '<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />',
+      '<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />',
+      '<link rel="icon" href="/favicon.ico" sizes="any" />',
+      '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />',
+    ])
+  })
+})
+
 describe('the first paint (index.html)', () => {
   const head = template.slice(0, template.indexOf('</head>'))
   const critical = /<style>([\s\S]*?)<\/style>/.exec(head)?.[1] ?? ''

@@ -384,6 +384,11 @@ read their Open Graph tags), and a path that is neither an app route nor a file 
 page. `public/robots.txt` and `public/sitemap.xml` carry the production origin as written. The
 server passes the visitor's `Accept-Language` to the API when it asks for a card's text.
 
+The site name Google shows comes from a `WebSite` JSON-LD node in `index.html` (name `fridge-notes`).
+The icons are in `public/`: `favicon.svg` for browsers, and `favicon-48/96/192.png`, `favicon.ico`
+(16/32/48) and `apple-touch-icon.png` for Google Search, which does not read SVG. They are
+rasterised from `favicon.svg`; if the art changes, render them again.
+
 ### Browser tests
 
 With the normal local stack stopped and from the repository root, use a separate project for

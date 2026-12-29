@@ -32,6 +32,9 @@ beforeAll(async () => {
   await cp(here('./public/404.html'), join(dist, '404.html'))
   await cp(here('./public/robots.txt'), join(dist, 'robots.txt'))
   await cp(here('./public/sitemap.xml'), join(dist, 'sitemap.xml'))
+  for (const icon of ['favicon.ico', 'favicon-48.png', 'favicon-96.png', 'favicon-192.png', 'apple-touch-icon.png']) {
+    await cp(here(`./public/${icon}`), join(dist, icon))
+  }
   await mkdir(join(dist, 'collage'), { recursive: true })
   await writeFile(join(dist, 'assets', 'app-abc123.js'), 'console.log(1)')
   await writeFile(join(dist, 'collage', 'kitchen.webp'), 'RIFF....WEBP')
@@ -155,6 +158,30 @@ describe('files', () => {
       'https://fridge-notes.soul-labs.art/',
       'https://fridge-notes.soul-labs.art/about',
     ])
+  })
+
+  it('serves the icons as images that search engines can read, and robots.txt does not block them', async () => {
+    const types = {
+      '/favicon.ico': /^image\/(x-icon|vnd\.microsoft\.icon)/,
+      '/favicon-48.png': /^image\/png/,
+      '/favicon-96.png': /^image\/png/,
+      '/favicon-192.png': /^image\/png/,
+      '/apple-touch-icon.png': /^image\/png/,
+    }
+    const robots = (await get('/robots.txt')).text
+    for (const [path, type] of Object.entries(types)) {
+      const { response, status } = await get(path)
+      expect(status, path).toBe(200)
+      expect(response.headers.get('content-type'), path).toMatch(type)
+      expect(robots).not.toContain(`Disallow: ${path}`)
+    }
+  })
+
+  it('declares the WebSite name once on the home page', async () => {
+    const { text } = await get('/')
+    const nodes = [...text.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]))
+    expect(nodes).toHaveLength(1)
+    expect(nodes[0]).toMatchObject({ '@type': 'WebSite', name: 'fridge-notes', url: 'https://fridge-notes.soul-labs.art/' })
   })
 
   it('serves hashed assets as immutable and answers 404 for a missing one', async () => {
