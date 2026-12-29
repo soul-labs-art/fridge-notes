@@ -208,7 +208,7 @@
   color: #1a1209;
   font-family: var(--font-w98);
   isolation: isolate;
-  background: #2a6f73 url('/collage/kitchen.webp') center/cover;
+  background: #2a6f73 url('/collage/kitchen-blur3-v2.webp') center/cover;
   box-shadow: 0 0 0 1px #000,3px 5px 0 rgba(0,0,0,.35);
 }
 

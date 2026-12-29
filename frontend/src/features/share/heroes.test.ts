@@ -19,7 +19,7 @@ const sources = (dir: string): string[] =>
   })
 
 describe('the hero photos are WebP (S23)', () => {
-  const heroes = { 'kitchen.webp': 90_000, 'kitchen-mobile.webp': 60_000, 'fridge.webp': 100_000, 'kraft.webp': 200_000 }
+  const heroes = { 'kitchen-blur3-v2.webp': 90_000, 'kitchen-mobile-blur3-v2.webp': 60_000, 'fridge.webp': 100_000, 'kraft.webp': 200_000 }
 
   it.each(Object.entries(heroes))('ships %s as a real, lighter WebP', (name, limit) => {
     const path = join('public/collage', name)
@@ -36,17 +36,31 @@ describe('the hero photos are WebP (S23)', () => {
     }
   })
 
+  it('aligns versioned kitchen preloads, stage, 404 and share readiness', () => {
+    const index = readFileSync('index.html', 'utf8')
+    const notFound = readFileSync('public/404.html', 'utf8')
+    const desktop = '/collage/kitchen-blur3-v2.webp'
+    const mobile = '/collage/kitchen-mobile-blur3-v2.webp'
+    for (const url of [desktop, mobile]) {
+      expect(index).toContain(`href="${url}"`)
+      expect(collage).toContain(url)
+      expect(notFound).toContain(url)
+    }
+    expect(share).toContain(desktop)
+    expect(shareCard).toContain(`'${desktop}'`)
+  })
+
   it('draws the stage, the door and the panels from the WebP files', () => {
-    expect(block(collage, '.stage__bg')).toContain('/collage/kitchen.webp')
+    expect(block(collage, '.stage__bg')).toContain('/collage/kitchen-blur3-v2.webp')
     expect(collage).toContain('/collage/fridge.webp')
     expect(collage).toContain('/collage/kraft.webp')
     expect(share).toContain('/collage/kraft.webp')
-    expect(share).toContain('/collage/kitchen.webp')
+    expect(share).toContain('/collage/kitchen-blur3-v2.webp')
   })
 
   it('uses the right half of the kitchen on a portrait screen, where only a strip of it shows', () => {
     const portrait = /@media \(max-aspect-ratio: 1\/1\)\s*{\s*\.stage__bg\s*{([^}]*)}/.exec(collage)?.[1] ?? ''
-    expect(portrait).toContain('/collage/kitchen-mobile.webp')
+    expect(portrait).toContain('/collage/kitchen-mobile-blur3-v2.webp')
     // Half of the width the whole photo is given: max(100vw, 224.93vh) / 2.
     expect(portrait).toMatch(/max\(calc\(50 \* var\(--vw\)\), calc\(112\.465 \* var\(--vh\)\)\) auto/)
   })
@@ -56,7 +70,7 @@ describe('the hero photos are WebP (S23)', () => {
   })
 
   it('has the share card decode the same files it paints', () => {
-    expect(shareCard).toContain("'/collage/kitchen.webp'")
+    expect(shareCard).toContain("'/collage/kitchen-blur3-v2.webp'")
     expect(shareCard).toContain("backgrounds.add('/collage/fridge.webp')")
     expect(shareCard).toContain("backgrounds.add('/collage/kraft.webp')")
   })

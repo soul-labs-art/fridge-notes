@@ -22,8 +22,11 @@ import './styles/travel.css'
 import './styles/share.css'
 import './styles/compact.css'
 import './styles/tooltip.css'
-import App from './App'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
+
+const pageModule = (location.pathname === '/_render/share'
+  ? import('./features/share/RenderShare')
+  : import('./App')).catch((error: unknown) => ({ default: () => { throw error } }))
 
 /** The most the backdrop waits for the scene; a slow connection or a failed request must never keep the app hidden. */
 const GIVE_UP_MS = 4000
@@ -118,12 +121,12 @@ const stylesheetsLoaded = () => Promise.all([...document.head.querySelectorAll<H
   })))
 
 void releaseBackdrop()
-// The app is imported statically, so the first render commits as soon as the styles are in.
-void stylesheetsLoaded().then(() => {
+// Start loading the chosen page while its stylesheets arrive.
+void Promise.all([stylesheetsLoaded(), pageModule]).then(([, { default: Page }]) => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <AppErrorBoundary>
-        <App />
+        <Page />
       </AppErrorBoundary>
     </StrictMode>,
   )

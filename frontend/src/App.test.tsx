@@ -518,8 +518,8 @@ describe('the first load', () => {
     + '<div id="root"><noscript><main class="boot__card"><h1>fridge-notes</h1></main></noscript></div>'
   const backdrop = () => document.querySelector('.boot')
   const MOTION = '(prefers-reduced-motion: reduce)'
-  const PHOTOS = '<link rel="preload" as="image" href="/collage/kitchen.webp" media="not all and (max-aspect-ratio: 1/1)">'
-    + '<link rel="preload" as="image" href="/collage/kitchen-mobile.webp" media="(max-aspect-ratio: 1/1)">'
+  const PHOTOS = '<link rel="preload" as="image" href="/collage/kitchen-blur3-v2.webp" media="not all and (max-aspect-ratio: 1/1)">'
+    + '<link rel="preload" as="image" href="/collage/kitchen-mobile-blur3-v2.webp" media="(max-aspect-ratio: 1/1)">'
     + '<link rel="preload" as="image" href="/collage/fridge.webp">'
 
   /** A landscape window, with or without reduced motion; every photo decodes through `decode`. */
@@ -550,14 +550,61 @@ describe('the first load', () => {
     document.body.innerHTML = ''
     document.head.querySelectorAll('link[rel="preload"], link[rel="stylesheet"]').forEach((link) => link.remove())
     vi.doUnmock('./App')
+    vi.doUnmock('./features/share/RenderShare')
     vi.resetModules()
   })
 
-  it('imports the app statically instead of lazy-loading it', () => {
+  it('starts the route-specific module before waiting for styles', () => {
     const main = readFileSync('src/main.tsx', 'utf8')
-    expect(main).toMatch(/^import App from '\.\/App'$/m)
-    expect(main).not.toMatch(/import\('\.\/App'\)/)
-    expect(main).not.toMatch(/lazy\(/)
+    expect(main).not.toMatch(/^import App from '\.\/App'$/m)
+    expect(main).toMatch(/location\.pathname === '\/_render\/share'\s*\?\s*import\('\.\/features\/share\/RenderShare'\)\s*:\s*import\('\.\/App'\)/)
+    expect(main.indexOf("import('./features/share/RenderShare')")).toBeLessThan(main.indexOf('Promise.all([stylesheetsLoaded()'))
+  })
+
+  it.each([
+    ['/_render/share?format=wide', 'renderer', 'app'],
+    ['/_render/share/', 'app', 'renderer'],
+    ['/', 'app', 'renderer'],
+  ])('warms only the chosen page for %s before styles arrive', async (path, chosen, other) => {
+    document.body.innerHTML = STATIC_PAGE
+    document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/assets/index-test.css" media="print">')
+    const sheet = document.head.querySelector('link[rel="stylesheet"]')!
+    history.replaceState(null, '', path)
+    stubBrowser()
+    const loaded: string[] = []
+    vi.doMock('./App', () => { loaded.push('app'); return { default: () => <p>app page</p> } })
+    vi.doMock('./features/share/RenderShare', () => { loaded.push('renderer'); return { default: () => <p>renderer page</p> } })
+
+    await import('./main')
+    await waitFor(() => expect(loaded).toEqual([chosen]))
+    expect(screen.queryByText(`${chosen} page`)).toBeNull()
+    expect(loaded).not.toContain(other)
+    sheet.dispatchEvent(new Event('load'))
+    expect(await screen.findByText(`${chosen} page`)).toBeTruthy()
+    expect(loaded).toEqual([chosen])
+  })
+
+  it.each([
+    ['/_render/share?format=wide', './features/share/RenderShare'],
+    ['/', './App'],
+  ])('shows the error boundary when the page import fails for %s', async (path, module) => {
+    document.body.innerHTML = STATIC_PAGE
+    document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/assets/index-test.css" media="print">')
+    const sheet = document.head.querySelector('link[rel="stylesheet"]')!
+    history.replaceState(null, '', path)
+    stubBrowser()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const failure = new Error('page import failed')
+    let attempted = false
+    vi.doMock(module, () => { attempted = true; throw failure })
+
+    await import('./main')
+    await waitFor(() => expect(attempted).toBe(true))
+    expect(screen.queryByRole('alert')).toBeNull()
+    sheet.dispatchEvent(new Event('load'))
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Reload page|Recargar página/ })).toBeTruthy()
   })
 
   it('starts the app only once the stylesheet, loaded without blocking the first paint, has arrived', async () => {
@@ -586,7 +633,7 @@ describe('the first load', () => {
     await import('./main')
     await screen.findByText('the app')
     // The photos of a landscape window are asked for, the portrait crop is not.
-    expect(asked.sort()).toEqual(['/collage/fridge.webp', '/collage/kitchen.webp'])
+    expect(asked.sort()).toEqual(['/collage/fridge.webp', '/collage/kitchen-blur3-v2.webp'])
     await leave()
     expect(backdrop()).not.toBeNull()
     expect(backdrop()!.classList.contains('boot--leaving')).toBe(false)
@@ -694,11 +741,12 @@ describe('the first load', () => {
     document.body.innerHTML = STATIC_PAGE
     history.replaceState(null, '', '/_render/share?at=2026-12-22T12:00:00Z&format=wide')
     stubBrowser()
-    stubApp()
+    vi.doMock('./features/share/RenderShare', () => ({ default: () => <p>renderer page</p> }))
 
     await import('./main')
 
     expect(backdrop()).toBeNull()
+    expect(await screen.findByText('renderer page')).toBeTruthy()
   })
 
   it('marks the fridge region ready once the notes and the catalog have arrived', async () => {

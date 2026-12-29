@@ -21,6 +21,7 @@ async function open(page: Page, lang: 'en' | 'es', memory: boolean) {
   await expect(page.getByRole('img', { name: /^(Total visits|Visits through|Visitas)/ })).toBeVisible()
   const box = async (loc: ReturnType<Page['locator']>) => (await loc.boundingBox())!
   const win = page.locator('.under .window')
+  await expect(page.locator('.visitors__today')).not.toBeEmpty()
   const w = await box(win)
   const s = await box(stamp)
   const l = await box(page.locator('.visitors__today'))
@@ -43,7 +44,10 @@ for (const lang of ['en', 'es'] as const) {
       const memory = await run(true)
       expect(memory.win).toEqual(live.win)
       expect(memory.stamp).toEqual(live.stamp)
-      expect(memory.label).toEqual(live.label)
+      // The label stays for assistive technology only: no visible box, so it never widens or reflows the panel.
+      expect(live.label.width).toBeLessThanOrEqual(1)
+      expect(memory.label.width).toBeLessThanOrEqual(1)
+      expect(live.stamp.x - (live.odo.x + live.odo.width)).toBeLessThan(16)
       expect(memory.odo).toEqual(live.odo)
       expect(live.stamp.width).toBeGreaterThan(40)
       expect(Math.abs(live.stamp.width - live.stamp.height)).toBeLessThan(0.5 + live.stamp.width * 0.2) // rotated square
