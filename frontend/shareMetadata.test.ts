@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import en from './src/i18n/locales/en.ts'
+import es from './src/i18n/locales/es.ts'
 import { robotsTag, shareMetadata } from './shareMetadata.ts'
 import config from './vite.config.ts'
 
@@ -52,9 +54,8 @@ describe('home and about metadata', () => {
     const fetchMock = stubApi()
     const html = await render('/')
     expect(html).toContain('<html lang="es">')
-    expect(title(html)).toBe('fridge-notes · una heladera compartida para notas anónimas')
-    expect(named(html, 'description')).toContain('heladera compartida para notas anónimas')
-    expect(named(html, 'description')).toContain('Spencer Chang')
+    expect(title(html)).toBe('fridge-notes · notas anónimas en una heladera compartida')
+    expect(named(html, 'description')).toBe('Una heladera compartida en internet: un muro de notas anónimas, sin cuenta, que caen a los siete días. Communal computing inspirado en Spencer Chang.')
     expect(canonical(html)).toBe(`${origin}/`)
     expect(property(html, 'og:title')).toBe(title(html))
     expect(property(html, 'og:description')).toBe(named(html, 'description'))
@@ -70,8 +71,8 @@ describe('home and about metadata', () => {
   it('describes the home page in English with ?lang=en', async () => {
     const html = await render('/?lang=en')
     expect(html).toContain('<html lang="en">')
-    expect(title(html)).toBe('fridge-notes · a shared fridge for anonymous notes')
-    expect(named(html, 'description')).toContain('shared fridge for anonymous notes')
+    expect(title(html)).toBe('fridge-notes · anonymous notes on a shared fridge')
+    expect(named(html, 'description')).toBe('A shared fridge on the internet: a wall of anonymous notes, no account, that fall after seven days. Communal computing inspired by Spencer Chang.')
     expect(canonical(html)).toBe(`${origin}/?lang=en`)
     expect(property(html, 'og:url')).toBe(`${origin}/?lang=en`)
     expect(property(html, 'og:title')).toBe(title(html))
@@ -80,14 +81,16 @@ describe('home and about metadata', () => {
   it('describes the about page in each language', async () => {
     const es = await render('/about')
     expect(es).toContain('<html lang="es">')
-    expect(title(es)).toBe('Sobre esta heladera · fridge-notes')
+    expect(title(es)).toBe('Sobre esta heladera: notas anónimas · fridge-notes')
+    expect(named(es, 'description')).toBe('Cómo funciona fridge-notes: una heladera compartida de notas anónimas, sin cuenta, que caen a los siete días. Sellos en vez de likes y communal computing.')
     expect(canonical(es)).toBe(`${origin}/about`)
     expect(property(es, 'og:url')).toBe(`${origin}/about`)
     expect(named(es, 'description')).not.toBe(named(await render('/'), 'description'))
 
     const en = await render('/about?lang=en')
     expect(en).toContain('<html lang="en">')
-    expect(title(en)).toBe('About this fridge · fridge-notes')
+    expect(title(en)).toBe('About this fridge: anonymous notes · fridge-notes')
+    expect(named(en, 'description')).toBe('How fridge-notes works: a shared fridge of anonymous notes, no account, that fall after seven days. Stamps instead of likes, and communal computing.')
     expect(canonical(en)).toBe(`${origin}/about?lang=en`)
     expect(property(en, 'og:url')).toBe(`${origin}/about?lang=en`)
   })
@@ -120,7 +123,7 @@ describe('the site name and icons (index.html)', () => {
   it('declares one WebSite node on the home page, exactly once and unchanged', async () => {
     stubApi()
     for (const url of ['/', '/?lang=en']) {
-      expect(nodes(await render(url))).toEqual([{
+      expect(nodes(await render(url)).filter((node) => node['@type'] === 'WebSite')).toEqual([{
         '@context': 'https://schema.org',
         '@type': 'WebSite',
         name: 'fridge-notes',
@@ -134,7 +137,7 @@ describe('the site name and icons (index.html)', () => {
     stubApi()
     for (const url of ['/about', `/n/${noteId}`, '/?at=2026-01-01T00:00:00Z']) {
       const html = await render(url)
-      expect(nodes(html)).toHaveLength(1)
+      expect(nodes(html).filter((node) => node['@type'] === 'WebSite')).toHaveLength(1)
       expect(property(html, 'og:title')).toBeTruthy()
     }
   })
@@ -149,6 +152,126 @@ describe('the site name and icons (index.html)', () => {
       '<link rel="icon" href="/favicon.ico" sizes="any" />',
       '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />',
     ])
+  })
+})
+
+describe('language versions', () => {
+  const alternates = (html: string) => [...html.matchAll(/<link rel="alternate" hreflang="([^"]*)" href="([^"]*)">/g)].map((match) => [match[1], decode(match[2])])
+  const locales = (html: string) => [...html.matchAll(/<meta property="og:locale(?::alternate)?" content="([^"]*)">/g)].map((match) => match[0])
+
+  it.each([['/', ''], ['/about', '/about']])('links the es, en and x-default versions of %s from both languages', async (path, page) => {
+    for (const url of [path, `${path}?lang=en`]) {
+      expect(alternates(await render(url))).toEqual([
+        ['es', `${origin}${page || '/'}`],
+        ['en', `${origin}${page || '/'}?lang=en`],
+        ['x-default', `${origin}${page || '/'}`],
+      ])
+    }
+  })
+
+  it('says the locale of the page and offers the other one', async () => {
+    expect(locales(await render('/'))).toEqual([
+      '<meta property="og:locale" content="es_419">',
+      '<meta property="og:locale:alternate" content="en_US">',
+    ])
+    expect(locales(await render('/about?lang=en'))).toEqual([
+      '<meta property="og:locale" content="en_US">',
+      '<meta property="og:locale:alternate" content="es_419">',
+    ])
+  })
+
+  it('keeps each canonical on its own language and never adds the tags to noindex pages', async () => {
+    expect(canonical(await render('/?lang=en'))).toBe(`${origin}/?lang=en`)
+    stubApi()
+    for (const url of [`/n/${noteId}`, '/?at=2026-01-01T00:00:00Z', '/_render/share']) {
+      const html = await render(url)
+      expect(alternates(html)).toEqual([])
+      expect(locales(html)).toEqual([])
+    }
+  })
+})
+
+describe('noindex at parameters', () => {
+  it.each(['/?at=', '/about?at=2026-01-01T00:00:00Z', '/about?at='])(
+    'keeps %s noindex without indexable-only metadata, while preserving its page metadata',
+    async (url) => {
+      const fetchMock = stubApi()
+      const html = await render(url)
+      const about = url.startsWith('/about')
+      expect(robotsTag(url)).toBe('noindex')
+      expect(title(html)).toBe(about ? 'Sobre esta heladera: notas anónimas · fridge-notes' : 'fridge-notes · notas anónimas en una heladera compartida')
+      expect(canonical(html)).toBe(`${origin}${about ? '/about' : '/'}`)
+      expect(property(html, 'og:title')).toBe(title(html))
+      expect(property(html, 'og:url')).toBe(canonical(html))
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(html).not.toContain('hreflang=')
+      expect(html).not.toContain('property="og:locale')
+      const nodes = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]!))
+      expect(nodes.map((node) => node['@type'])).toEqual(['WebSite'])
+    },
+  )
+})
+
+describe('structured data per page', () => {
+  const nodes = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]!))
+  const ofType = (html: string, type: string) => nodes(html).filter((node) => node['@type'] === type)
+
+  it('adds a WebApplication to the home page beside the single WebSite', async () => {
+    for (const [url, description] of [['/', named(await render('/'), 'description')], ['/?lang=en', named(await render('/?lang=en'), 'description')]]) {
+      const html = await render(url!)
+      expect(ofType(html, 'WebSite')).toHaveLength(1)
+      expect(ofType(html, 'WebApplication')).toEqual([{
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name: 'fridge-notes',
+        url: `${origin}/`,
+        applicationCategory: 'SocialNetworkingApplication',
+        operatingSystem: 'Web',
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        inLanguage: ['es', 'en'],
+        description,
+      }])
+      expect(ofType(html, 'FAQPage')).toEqual([])
+    }
+  })
+
+  it.each([['/about', es], ['/about?lang=en', en]])('adds a FAQPage on %s whose questions are the visible ones', async (url, locale) => {
+    const html = await render(url)
+    expect(ofType(html, 'WebSite')).toHaveLength(1)
+    expect(ofType(html, 'WebApplication')).toEqual([])
+    const credits = locale.credits as Record<string, string>
+    expect(ofType(html, 'FAQPage')).toEqual([{
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: [1, 2, 3, 4, 5].map((n) => ({
+        '@type': 'Question',
+        name: credits[`faqQ${n}`],
+        acceptedAnswer: { '@type': 'Answer', text: credits[`faqA${n}`] },
+      })),
+    }])
+  })
+
+  it('keeps the notes and memories with the WebSite only, and cannot be closed early by the origin', async () => {
+    stubApi()
+    for (const url of [`/n/${noteId}`, '/?at=2026-01-01T00:00:00Z']) {
+      expect(nodes(await render(url)).map((node) => node['@type'])).toEqual(['WebSite'])
+    }
+    const hostile = await shareMetadata(template, '/', api, { origin: 'https://fridge.test/</script><x' })
+    expect(hostile).not.toContain('</script><x')
+    expect(ofType(hostile, 'WebApplication')[0]?.url).toBe('https://fridge.test/</script><x/')
+  })
+
+  it('writes the about text and its questions into the noscript fallback', async () => {
+    for (const [url, locale] of [['/about', es], ['/about?lang=en', en]] as const) {
+      const fallback = root(await render(url))
+      const credits = locale.credits as Record<string, string>
+      expect(fallback).toContain(`<h2>${credits.faqTitle}</h2>`)
+      for (const n of [1, 2, 3, 4, 5]) {
+        expect(decode(fallback)).toContain(credits[`faqQ${n}`])
+        expect(decode(fallback)).toContain(credits[`faqA${n}`])
+      }
+    }
   })
 })
 

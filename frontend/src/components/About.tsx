@@ -36,15 +36,28 @@ export function About({ onClose }: { onClose: () => void }) {
           </div>
           <div className="window-body about__body" tabIndex={0}>
             <p>{t('credits.project')}</p>
+            <h2>{t('credits.whatTitle')}</h2>
+            <p>{t('credits.what')}</p>
+            <h2>{t('credits.howTitle')}</h2>
+            <ul>
+              {[1, 2, 3, 4].map((n) => <li key={n}>{t(`credits.how${n}`)}</li>)}
+            </ul>
             <div className="about__story">
               <h2>{t('credits.philosophyTitle')}</h2>
               <p>{t('credits.philosophy')}</p>
-              <p>{t('credits.inspiration')} <a href="https://news.spencer.place/p/the-internet-has-no-benches">The Internet has no benches ↗</a></p>
+              <p>{t('credits.inspiration')} <a href="https://www.elysian.press/p/the-internet-has-no-benches">The Internet Has No Benches ↗</a></p>
               <h2>{t('credits.timeTitle')}</h2>
               <p>{t('credits.time')}</p>
               <h2>{t('credits.fullTitle')}</h2>
               <p>{t('credits.full')}</p>
             </div>
+            <h2>{t('credits.faqTitle')}</h2>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <div key={n}>
+                <h3>{t(`credits.faqQ${n}`)}</h3>
+                <p>{t(`credits.faqA${n}`)}</p>
+              </div>
+            ))}
             <p>{t('visitors.bench')} <BenchIcon width={28} height={14} /></p>
             <h2>{t('credits.assets')}</h2>
             <ul>

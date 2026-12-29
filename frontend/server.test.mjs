@@ -102,6 +102,10 @@ describe('the app routes', () => {
     expect(english.text).toContain('<html lang="en">')
     expect(canonical(english.text)).toBe(`${origin}/?lang=en`)
     expect(english.response.headers.get('x-robots-tag')).toBeNull()
+    for (const page of [about, english]) {
+      expect([...page.text.matchAll(/hreflang="([^"]*)"/g)].map((match) => match[1])).toEqual(['es', 'en', 'x-default'])
+    }
+    expect(about.text).toContain('"@type":"FAQPage"')
   })
 
   it('keeps notes out of search results but still gives social bots their tags', async () => {
@@ -122,6 +126,22 @@ describe('the app routes', () => {
     expect(response.headers.get('x-robots-tag')).toBe('noindex')
     expect(text).toContain('og:image')
   })
+
+  it.each(['/?at=', '/about?at=2026-01-01T00:00:00Z', '/about?at='])(
+    'serves %s noindex without indexable-only metadata',
+    async (url) => {
+      const { response, status, text } = await get(url)
+      expect(status).toBe(200)
+      expect(response.headers.get('x-robots-tag')).toBe('noindex')
+      const about = url.startsWith('/about')
+      expect(title(text)).toBe(about ? 'Sobre esta heladera: notas anónimas · fridge-notes' : 'fridge-notes · notas anónimas en una heladera compartida')
+      expect(canonical(text)).toBe(`${origin}${about ? '/about' : '/'}`)
+      expect(text).not.toContain('hreflang=')
+      expect(text).not.toContain('property="og:locale')
+      const nodes = [...text.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]))
+      expect(nodes.map((node) => node['@type'])).toEqual(['WebSite'])
+    },
+  )
 
   it('keeps the renderer page out of search results', async () => {
     const { response, status } = await get('/_render/share?slug=global')
@@ -150,14 +170,32 @@ describe('files', () => {
     expect(text).toMatch(/^Sitemap: https:\/\/fridge-notes\.soul-labs\.art\/sitemap\.xml$/m)
   })
 
-  it('serves a sitemap with the two indexable pages', async () => {
+  it('serves a sitemap with both pages in both languages, each with its alternates and a date', async () => {
     const { response, status, text } = await get('/sitemap.xml')
     expect(status).toBe(200)
     expect(response.headers.get('content-type')).toMatch(/xml/)
-    expect([...text.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1])).toEqual([
-      'https://fridge-notes.soul-labs.art/',
-      'https://fridge-notes.soul-labs.art/about',
+    expect(text).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9" xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml">/)
+    expect(text.trimEnd().endsWith('</urlset>')).toBe(true)
+    // Every opened element is closed: no stray or missing tag.
+    const stack = []
+    for (const [, close, name, selfClosing] of text.matchAll(/<(\/?)([A-Za-z:]+)[^>]*?(\/?)>/g)) {
+      if (selfClosing) continue
+      if (close) expect(stack.pop()).toBe(name)
+      else stack.push(name)
+    }
+    expect(stack).toEqual([])
+
+    const site = 'https://fridge-notes.soul-labs.art'
+    const urls = [...text.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((match) => match[1])
+    expect(urls.map((url) => /<loc>([^<]*)<\/loc>/.exec(url)?.[1])).toEqual([
+      `${site}/`, `${site}/?lang=en`, `${site}/about`, `${site}/about?lang=en`,
     ])
+    for (const [index, page] of ['/', '/', '/about', '/about'].entries()) {
+      expect(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/.test(urls[index])).toBe(true)
+      expect([...urls[index].matchAll(/<xhtml:link rel="alternate" hreflang="([^"]*)" href="([^"]*)"\/>/g)].map((match) => [match[1], match[2]])).toEqual([
+        ['es', `${site}${page}`], ['en', `${site}${page}?lang=en`], ['x-default', `${site}${page}`],
+      ])
+    }
   })
 
   it('serves the icons as images that search engines can read, and robots.txt does not block them', async () => {
@@ -180,8 +218,9 @@ describe('files', () => {
   it('declares the WebSite name once on the home page', async () => {
     const { text } = await get('/')
     const nodes = [...text.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]))
-    expect(nodes).toHaveLength(1)
+    expect(nodes.filter((node) => node['@type'] === 'WebSite')).toHaveLength(1)
     expect(nodes[0]).toMatchObject({ '@type': 'WebSite', name: 'fridge-notes', url: 'https://fridge-notes.soul-labs.art/' })
+    expect(nodes.filter((node) => node['@type'] === 'WebApplication')).toHaveLength(1)
   })
 
   it('serves hashed assets as immutable and answers 404 for a missing one', async () => {
