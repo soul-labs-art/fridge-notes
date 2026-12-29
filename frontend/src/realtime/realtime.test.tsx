@@ -351,10 +351,8 @@ describe('ghost cursors', () => {
     await screen.findByText(/The fridge is empty/)
 
     receive(socket, { type: 'cursors', cursors: [{ id: 'aaaa', x: 0.25, y: 0.5 }, { id: 'bbbb', x: 0.8, y: 0.1 }] })
-    expect(ghosts()).toHaveLength(0)
     const presence = screen.getByRole('button', { name: /people in the kitchen/ })
-    fireEvent.click(presence)
-    expect(presence.getAttribute('aria-expanded')).toBe('true')
+    expect(presence.getAttribute('aria-expanded')).toBe('false')
     expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['aaaa', 'bbbb'])
     expect(ghosts()[0].style.left).toBe('25%')
     expect(ghosts()[0].style.top).toBe('50%')
@@ -363,8 +361,11 @@ describe('ghost cursors', () => {
     expect(name).toMatch(/\w+ \w+/)
     expect(ghosts()[1].textContent).not.toBe(name)
     fireEvent.click(presence)
-    expect(ghosts()).toHaveLength(0)
+    expect(presence.getAttribute('aria-expanded')).toBe('true')
+    expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['aaaa', 'bbbb'])
     fireEvent.click(presence)
+    expect(presence.getAttribute('aria-expanded')).toBe('false')
+    expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['aaaa', 'bbbb'])
 
     skew = 2000
     receive(socket, { type: 'cursors', cursors: [{ id: 'aaaa', x: 0.3, y: 0.55 }] })
@@ -380,11 +381,20 @@ describe('ghost cursors', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
     const { socket } = await connect()
     await screen.findByText(/The fridge is empty/)
-    fireEvent.click(screen.getByRole('button', { name: /people in the kitchen/ }))
 
     receive(socket, { type: 'cursors', cursors: [{ id: 'ok', x: 0.5, y: 0.5 }, { id: 'bad', x: 2, y: 0.5 }, { id: 'worse', x: 'a', y: 0 }, { x: 0.1, y: 0.1 }] })
     expect(ghosts().map((g) => g.dataset.ghost)).toEqual(['ok'])
     act(() => socket.drop(1006))
+
+    expect(ghosts()).toHaveLength(0)
+  })
+
+  it('never draws them in a past view', async () => {
+    history.replaceState(null, '', '/?at=2026-12-12T23:59:59.999Z')
+    const { socket } = await connect({ notesAt: (at) => ({ body: { at, notes: [] } }) })
+    await screen.findByRole('button', { name: /people in the kitchen/ })
+
+    receive(socket, { type: 'cursors', cursors: [{ id: 'aaaa', x: 0.25, y: 0.5 }] })
 
     expect(ghosts()).toHaveLength(0)
   })

@@ -12,19 +12,18 @@ const pct = (v: number) => `${Math.round(v * 10000) / 100}%`
 export function GhostCursors() {
   const { i18n } = useTranslation()
   const cursors = useRealtime((s) => s.cursors)
-  const visible = useRealtime((s) => s.showCursors)
   const any = Object.keys(cursors).length > 0
   const layer = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
     const element = layer.current
-    if (!visible || !element) return
+    if (!element) return
     const scaleCursors = (zoom: number) => element.style.setProperty('--inv', (1 / zoom).toFixed(3))
     scaleCursors(useFridgeView.getState().zoom)
     return useFridgeView.subscribe(({ zoom }, previous) => {
       if (zoom !== previous.zoom) scaleCursors(zoom)
     })
-  }, [visible])
+  }, [])
 
   // A cursor nobody has updated for ~3 s belongs to someone who left or went still.
   useEffect(() => {
@@ -32,8 +31,6 @@ export function GhostCursors() {
     const timer = setInterval(() => useRealtime.getState().sweepCursors(performance.now()), SWEEP_MS)
     return () => clearInterval(timer)
   }, [any])
-
-  if (!visible) return null
 
   return (
     <div className="ghosts" aria-hidden="true" ref={layer}>

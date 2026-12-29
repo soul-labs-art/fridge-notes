@@ -395,13 +395,11 @@ describe('presence', () => {
 
 describe('ghost cursors', () => {
   const ghosts = () => Array.from(document.querySelectorAll<HTMLElement>('[data-ghost]')).map((g) => g.dataset.ghost)
-  const showCursors = () => fireEvent.click(screen.getByRole('button', { name: /people in the kitchen/ }))
 
   it('drops positions outside 0-1 or not numbers, and keeps the rest', () => {
     mockApi({})
     render(<App />)
     act(() => lastSocket().open())
-    showCursors()
 
     act(() =>
       lastSocket().receive({
@@ -428,7 +426,6 @@ describe('ghost cursors', () => {
     render(<App />)
     act(() => lastSocket().open())
     await settle(10)
-    showCursors()
 
     act(() => lastSocket().receive({ type: 'cursors', cursors: [{ id: 'g', x: 0.4, y: 0.4 }] }))
     await settle(2900)
@@ -444,7 +441,6 @@ describe('ghost cursors', () => {
     render(<App />)
     act(() => lastSocket().open())
     await settle(10)
-    showCursors()
 
     for (let i = 0; i < 6; i++) {
       act(() => lastSocket().receive({ type: 'cursors', cursors: [{ id: 'g', x: 0.1 * i, y: 0.4 }] }))
