@@ -155,6 +155,12 @@
   gap: 2px;
 }
 
+/* Enlarge only the visitor counter, anchored at the edge nearest the label. */
+.visitors__row .odo {
+  transform: scale(1.15);
+  transform-origin: right center;
+}
+
 .odo__digit {
   display: grid;
   place-items: center;
