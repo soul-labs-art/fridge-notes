@@ -347,7 +347,7 @@ so the count of a crashed worker disappears by itself. A worker that starts asks
 their counts instead of waiting for the next heartbeat. Counts are eventually consistent: a socket
 can see a count that is a moment behind. The page shows it as "N people in the kitchen" on the taskbar at every
 screen size; on narrow ones only the dot and the number are drawn and the sentence stays as the accessible name.
-Click or tap the button to see the kitchen's anonymous names and cursor colors, including your own. The other visitors' cursors appear on the live door while the list is open.
+Click or tap the button to see the kitchen's anonymous names and cursor colors, including your own. The other visitors' cursors are always shown on the live door (never in a past view), whether or not the list is open.
 
 The top plate shows one cell per place on the fridge, with occupied cells colored in and the room left
 printed across the grid. The "About this fridge" footer link opens the project story and credits in a dialog.

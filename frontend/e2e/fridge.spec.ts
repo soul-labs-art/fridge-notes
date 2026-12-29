@@ -623,7 +623,8 @@ test('two browsers pin concurrently, stamp a neighbour’s note, and revisit the
     const hue = await otherVisitor.locator('.cursor-icon').evaluate((icon) => icon.style.getPropertyValue('--hue'))
     await expect(first.locator('.ghost')).toHaveCSS('--hue', hue)
     await presence.click()
-    await expect(cursor).toHaveCount(0)
+    await expect(kitchen).toHaveCount(0)
+    await expect(cursor).toHaveCount(1)
     await Promise.all([prepare(first, names[0]), prepare(second, names[1])])
 
     await Promise.all([first, second].map(async (page, index) => {
