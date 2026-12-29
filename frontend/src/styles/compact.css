@@ -407,9 +407,24 @@
   }
 }
 
-@media (pointer: coarse) {
-  .stage .zc {
-    display: none;
+/* On very short viewports, let the chrome scroll rather than fitting the fridge into the remaining sliver. */
+@media (max-height: calc(400px * 0.9)) {
+  .stage:not(.stage--editor) {
+    grid-template-rows: auto minmax(min-content, 1fr) auto auto;
+    overflow-y: auto;
+  }
+
+  .stage:not(.stage--editor) .stage__bg {
+    position: fixed;
+    transform: none;
+  }
+
+  .stage:not(.stage--editor) .stage__main {
+    grid-template-rows: minmax(min-content, 1fr) auto auto;
+  }
+
+  .stage:not(.stage--editor) .stage__door {
+    grid-template-rows: auto minmax(200px, 1fr);
   }
 }
 

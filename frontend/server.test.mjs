@@ -212,8 +212,8 @@ describe('unknown paths', () => {
     beforeAll(async () => { page = (await get('/nope')).text })
 
     it('is the collage: the kitchen, the fridge and a taped paper window with a Win98 title bar, never flat brown', () => {
-      expect(page).toContain('/collage/kitchen.webp')
-      expect(page).toContain('/collage/kitchen-mobile.webp')
+      expect(page).toContain('/collage/kitchen-blur3-v2.webp')
+      expect(page).toContain('/collage/kitchen-mobile-blur3-v2.webp')
       expect(page).toContain('/collage/fridge.webp')
       expect(page).toContain('/collage/fasteners/tape.webp')
       expect(page).toMatch(/class="cut__paper"/)

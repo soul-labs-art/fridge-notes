@@ -165,8 +165,8 @@ describe('the first paint (index.html)', () => {
 
   it('preloads the photos of this screen at high priority, ahead of the script', () => {
     const wanted: Record<string, RegExp | null> = {
-      '/collage/kitchen.webp': /media="not all and \(max-aspect-ratio: 1\/1\)"/,
-      '/collage/kitchen-mobile.webp': /media="\(max-aspect-ratio: 1\/1\)"/,
+      '/collage/kitchen-blur3-v2.webp': /media="not all and \(max-aspect-ratio: 1\/1\)"/,
+      '/collage/kitchen-mobile-blur3-v2.webp': /media="\(max-aspect-ratio: 1\/1\)"/,
       '/collage/fridge.webp': null,
     }
     for (const [href, media] of Object.entries(wanted)) {

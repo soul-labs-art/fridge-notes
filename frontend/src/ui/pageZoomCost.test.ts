@@ -35,7 +35,7 @@ describe('big layers carry no live filter', () => {
 
   it('never blurs the kitchen photo a second time, in the app, the share card or the static 404 page', () => {
     const rules = [collage, share, notFound].flatMap((css) => [...css.matchAll(/([^{}]+){([^{}]*)}/g)].map((match) => ({ selector: match[1].trim(), body: match[2] })))
-    const kitchen = rules.filter((rule) => /kitchen(-mobile)?\.webp/.test(rule.body))
+    const kitchen = rules.filter((rule) => /kitchen(-mobile)?(?:-blur3-v2)?\.webp/.test(rule.body))
     expect(kitchen.length).toBeGreaterThanOrEqual(4)
     expect(kitchen.filter((rule) => /(^|[;\s])filter\s*:/.test(rule.body)).map((rule) => rule.selector)).toEqual([])
   })

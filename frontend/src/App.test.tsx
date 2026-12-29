@@ -518,8 +518,8 @@ describe('the first load', () => {
     + '<div id="root"><noscript><main class="boot__card"><h1>fridge-notes</h1></main></noscript></div>'
   const backdrop = () => document.querySelector('.boot')
   const MOTION = '(prefers-reduced-motion: reduce)'
-  const PHOTOS = '<link rel="preload" as="image" href="/collage/kitchen.webp" media="not all and (max-aspect-ratio: 1/1)">'
-    + '<link rel="preload" as="image" href="/collage/kitchen-mobile.webp" media="(max-aspect-ratio: 1/1)">'
+  const PHOTOS = '<link rel="preload" as="image" href="/collage/kitchen-blur3-v2.webp" media="not all and (max-aspect-ratio: 1/1)">'
+    + '<link rel="preload" as="image" href="/collage/kitchen-mobile-blur3-v2.webp" media="(max-aspect-ratio: 1/1)">'
     + '<link rel="preload" as="image" href="/collage/fridge.webp">'
 
   /** A landscape window, with or without reduced motion; every photo decodes through `decode`. */
@@ -633,7 +633,7 @@ describe('the first load', () => {
     await import('./main')
     await screen.findByText('the app')
     // The photos of a landscape window are asked for, the portrait crop is not.
-    expect(asked.sort()).toEqual(['/collage/fridge.webp', '/collage/kitchen.webp'])
+    expect(asked.sort()).toEqual(['/collage/fridge.webp', '/collage/kitchen-blur3-v2.webp'])
     await leave()
     expect(backdrop()).not.toBeNull()
     expect(backdrop()!.classList.contains('boot--leaving')).toBe(false)

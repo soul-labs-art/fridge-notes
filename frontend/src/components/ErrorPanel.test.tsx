@@ -33,7 +33,7 @@ describe('ErrorPanel (S26)', () => {
     const backdrop = container.querySelector('.errscreen')!
     expect(backdrop.querySelector(':scope > .stage__bg')?.getAttribute('aria-hidden')).toBe('true')
     expect(backdrop.querySelector(':scope > .errscreen__world[aria-hidden="true"] .fridge__top')).toBeTruthy()
-    expect(css()).toMatch(/\.stage__bg {[^}]*url\(\/collage\/kitchen\.webp\)/)
+    expect(css()).toMatch(/\.stage__bg {[^}]*url\(\/collage\/kitchen-blur3-v2\.webp\)/)
   })
 
   it('centres the panel on both axes and fills the window', () => {

@@ -4,6 +4,220 @@ import { readFile } from 'node:fs/promises'
 
 const noteArticle = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
 
+async function mockGestureApi(page: Page, baseURL: string) {
+  await page.routeWebSocket('**/*', ws => ws.close())
+  await page.route('**/*', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin !== new URL(baseURL).origin || request.method() !== 'GET') return route.abort()
+    if (url.pathname === '/') {
+      const html = await readFile('index.html', 'utf8')
+      return route.fulfill({ contentType: 'text/html', body: html.replace('</head>', `<script type="module">import RefreshRuntime from '/@react-refresh'; RefreshRuntime.injectIntoGlobalHook(window); window.$RefreshReg$ = () => {}; window.$RefreshSig$ = () => type => type; window.__vite_plugin_react_preamble_installed__ = true;</script></head>`) })
+    }
+    return route.continue()
+  })
+  await page.route(url => url.origin === new URL(baseURL).origin && url.pathname.startsWith('/api/'), route => {
+    if (route.request().method() !== 'GET') return route.abort()
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/catalog') return route.fulfill({ json: { papers: [{ key: 'yellow', color: '#fff2a0' }], inks: [{ key: 'black', color: '#1f2937' }], fonts: ['caveat'], paper_shapes: ['square'], shapes: [], stickers: [], sticker_groups: [], stamps: [], limits: { text_max: 280, strokes_max: 64, points_max: 2000, stickers_max: 12, rotation_max: 12 } } })
+    if (path === '/api/fridges/global/notes' || path === '/api/fridges/global/share/view') return route.fulfill({ json: { at: '2025-01-01T00:00:00Z', notes: [] } })
+    if (path === '/api/fridges/global') return route.fulfill({ json: { slug: 'global', name: 'global', capacity: 150, note_ttl_seconds: 604800, visible_count: 0 } })
+    if (path === '/api/fridges/global/visitors') return route.fulfill({ json: { date: '2025-01-01', count: 0 } })
+    return route.abort()
+  })
+}
+
+for (const memory of [false, true]) {
+  test(`short zoom layout proxy in ${memory ? 'memory' : 'live'} view`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: { width: 639, height: 359 }, locale: 'en-US' })
+    try {
+      const page = await context.newPage()
+      await mockGestureApi(page, baseURL!)
+      await page.goto(memory ? '/?lang=en&at=2025-01-01T00%3A00%3A00Z' : '/?lang=en')
+      const fridge = page.locator('#fridge')
+      await expect(fridge).toHaveAttribute('data-ready', 'true')
+      if (memory) await expect(page.getByRole('region', { name: 'Read-only memory' })).toBeVisible()
+      // 180 CSS px reserves roughly half this short viewport for the fridge, rather than fitting it into the leftover sliver.
+      expect((await fridge.boundingBox())!.height).toBeGreaterThanOrEqual(180)
+      const stage = page.locator('.stage')
+      await expect(page.locator('.boot')).toHaveCount(0)
+      const backgroundCoversViewport = async () => {
+        const coverage = await page.locator('.stage__bg').evaluate(el => {
+          const rect = el.getBoundingClientRect()
+          const stageRect = el.closest('.stage')!.getBoundingClientRect()
+          const points = [2, window.innerHeight - 2].map(y => document.elementsFromPoint(2, y).includes(el))
+          return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+            stageLeft: stageRect.left, stageTop: stageRect.top, stageRight: stageRect.right, stageBottom: stageRect.bottom,
+            image: getComputedStyle(el).backgroundImage, points }
+        })
+        expect(coverage.left).toBeLessThanOrEqual(coverage.stageLeft + 1)
+        expect(coverage.top).toBeLessThanOrEqual(coverage.stageTop + 1)
+        expect(coverage.right).toBeGreaterThanOrEqual(coverage.stageRight - 1)
+        expect(coverage.bottom).toBeGreaterThanOrEqual(coverage.stageBottom - 1)
+        expect(coverage.image).toContain('kitchen-')
+        expect(coverage.points).toEqual([true, true])
+      }
+      await backgroundCoversViewport()
+      await stage.evaluate(el => { el.scrollTop = el.scrollHeight })
+      expect(await stage.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+      await backgroundCoversViewport()
+      await stage.evaluate(el => { el.scrollTop = 0 })
+      expect(await stage.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
+      const zoom = page.getByRole('button', { name: 'Zoom in' })
+      await zoom.scrollIntoViewIfNeeded()
+      await expect(zoom).toBeInViewport({ ratio: 1 })
+      const before = await page.locator('[data-world]').evaluate(el => (el as HTMLElement).style.transform)
+      await zoom.click()
+      await expect.poll(() => page.locator('[data-world]').evaluate(el => (el as HTMLElement).style.transform)).not.toBe(before)
+      const clock = page.getByRole('button', { name: /Memories · travel to another day/ })
+      await clock.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
+      await expect(clock).toBeInViewport({ ratio: 1 })
+      expect(await stage.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+      await clock.click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(clock).toBeFocused()
+    } finally {
+      await context.close()
+    }
+  })
+}
+
+for (const width of [320, 390, 639]) {
+  for (const memory of [false, true]) {
+    // 639 CSS px is a compact-layout proxy, not a simulation of browser zoom.
+    test(`coarse pointer zoom controls at ${width}px in ${memory ? 'memory' : 'live'} view`, async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ baseURL, viewport: { width, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US' })
+      try {
+        const page = await context.newPage()
+        await mockGestureApi(page, baseURL!)
+        await page.goto(memory ? '/?lang=en&at=2025-01-01T00%3A00%3A00Z' : '/?lang=en')
+        await expect(page.locator('#fridge')).toHaveAttribute('data-ready', 'true')
+        if (memory) await expect(page.getByRole('region', { name: 'Read-only memory' })).toBeVisible()
+        const zoom = page.locator('.zc')
+        const controls = ['Zoom out', 'Zoom in', 'Fit the whole fridge'].map(name => page.getByRole('button', { name }))
+        for (const control of controls) {
+          await expect(control).toBeVisible()
+          const box = (await control.boundingBox())!
+          expect(box.width).toBeGreaterThanOrEqual(44)
+          expect(box.height).toBeGreaterThanOrEqual(44)
+          expect(box.x).toBeGreaterThanOrEqual(0)
+          expect(box.y).toBeGreaterThanOrEqual(0)
+          expect(box.x + box.width).toBeLessThanOrEqual(width)
+          expect(box.y + box.height).toBeLessThanOrEqual(844)
+        }
+        const group = (await zoom.boundingBox())!
+        for (const other of [page.getByRole('button', { name: 'New note' }), page.locator('.under-wrap'), page.locator('#fridge')]) {
+          const box = (await other.boundingBox())!
+          expect(group.x + group.width <= box.x || box.x + box.width <= group.x || group.y + group.height <= box.y || box.y + box.height <= group.y).toBe(true)
+        }
+        const transform = () => page.locator('[data-world]').evaluate(el => (el as HTMLElement).style.transform)
+        const before = await transform()
+        await controls[1].tap()
+        await expect.poll(transform).not.toBe(before)
+        const after = await transform()
+        await controls[0].tap()
+        await expect.poll(transform).not.toBe(after)
+      } finally {
+        await context.close()
+      }
+    })
+  }
+}
+
+for (const viewport of [{ width: 1278, height: 718 }, { width: 390, height: 844 }]) {
+  test(`gesture ownership at ${viewport.width}px`, async ({ browser, baseURL }) => {
+    let context = await browser.newContext({ baseURL, viewport, hasTouch: true, isMobile: viewport.width < 600, locale: 'en-US' })
+    let page = await context.newPage()
+    const preparePage = async () => {
+      page.on('pageerror', error => console.log(`page error: ${error.message}`))
+      await mockGestureApi(page, baseURL!)
+      await page.goto('/?lang=en')
+      await expect(page.locator('#fridge')).toHaveAttribute('data-ready', 'true')
+    }
+    try {
+      await preparePage()
+      const transform = () => page.locator('[data-world]').evaluate(el => (el as HTMLElement).style.transform)
+      const door = page.locator('#fridge .door')
+      const box = (await door.boundingBox())!
+      const inside = { x: box.x + box.width / 2, y: box.y + box.height * 0.4 }
+      const outside = viewport.width > 600 ? { x: 80, y: 350 } : { x: 10, y: 350 }
+      const hit = (point: { x: number, y: number }) => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.door, .fridge__cut') !== null, point)
+      expect(await hit(inside)).toBe(true)
+      expect(await hit(outside)).toBe(false)
+      const initial = await transform()
+      await touchDrag(page, [outside.x, outside.y], [outside.x + 20, outside.y + 20])
+      await page.waitForTimeout(200)
+      expect(await transform()).toBe(initial)
+      const pinch = async (a: { x: number, y: number }, b: { x: number, y: number }) => {
+        const input = await context.newCDPSession(page)
+        try {
+          await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [a, b] })
+          await input.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x, y: a.y - 30 }, { x: b.x, y: b.y + 30 }] })
+          await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        } finally {
+          await input.detach()
+        }
+      }
+      expect(await hit({ x: outside.x, y: outside.y - 40 })).toBe(false)
+      expect(await hit({ x: outside.x, y: outside.y + 40 })).toBe(false)
+      await pinch({ x: outside.x, y: outside.y - 40 }, { x: outside.x, y: outside.y + 40 })
+      await page.waitForTimeout(200)
+      expect(await transform()).toBe(initial)
+      expect(await page.evaluate(() => visualViewport!.scale)).toBeGreaterThan(1)
+      // Native pinch zoom survives reload; start local-gesture checks in a fresh viewport.
+      await context.close()
+      context = await browser.newContext({ baseURL, viewport, hasTouch: viewport.width < 600, isMobile: viewport.width < 600, locale: 'en-US' })
+      page = await context.newPage()
+      await preparePage()
+      expect(await page.evaluate(() => visualViewport!.scale)).toBe(1)
+      const before = await transform()
+      await page.mouse.move(outside.x, outside.y)
+      await page.mouse.wheel(0, -120)
+      await page.waitForTimeout(200)
+      expect(await transform()).toBe(before)
+      await page.mouse.move(inside.x, inside.y)
+      await page.mouse.wheel(0, -120)
+      await expect.poll(transform).not.toBe(before)
+      expect(await hit(inside)).toBe(true)
+      const zoomed = await transform()
+      await page.mouse.wheel(0, -120)
+      await expect.poll(transform).not.toBe(zoomed)
+
+      const afterWheel = await transform()
+      await touchDrag(page, [inside.x, inside.y], [inside.x + 30, inside.y + 30])
+      await expect.poll(transform).not.toBe(afterWheel)
+
+      const localBefore = await transform()
+      const center = inside
+      expect(await hit(center)).toBe(true)
+      await pinch({ x: center.x, y: center.y - 40 }, { x: center.x, y: center.y + 40 })
+      await expect.poll(transform).not.toBe(localBefore)
+      expect(await page.evaluate(() => visualViewport!.scale)).toBe(1)
+      const transformedOutside = { x: viewport.width - 5, y: 5 }
+      expect(await hit(transformedOutside)).toBe(false)
+      const afterLocalPinch = await transform()
+      await page.mouse.move(transformedOutside.x, transformedOutside.y)
+      await page.mouse.wheel(0, -120)
+      await page.waitForTimeout(200)
+      expect(await transform()).toBe(afterLocalPinch)
+
+      if (viewport.width > 600) {
+        const afterPinch = await transform()
+        await page.getByRole('button', { name: 'Zoom in' }).click({ timeout: 5000 })
+        await expect.poll(transform).not.toBe(afterPinch)
+      }
+      const afterControl = await transform()
+      await page.locator('#fridge').focus()
+      await page.keyboard.press('Control+=')
+      expect(await transform()).toBe(afterControl)
+    } finally {
+      await context.close()
+    }
+  })
+}
+
 for (const viewport of [{ width: 1278, height: 718 }, { width: 748, height: 844 }, { width: 390, height: 844 }, { width: 320, height: 844 }]) {
   test(`memory banner reserves space above notes at ${viewport.width}px`, async ({ page }) => {
     const at = '2025-01-01T12:00:00Z'

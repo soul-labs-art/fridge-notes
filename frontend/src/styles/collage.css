@@ -7,20 +7,20 @@
   isolation: isolate;
 }
 
-/* The photo files are already blurred (2px), a little desaturated and darker: a live filter on a full-screen layer is not needed. */
+/* The photo files are already blurred (3px), a little desaturated and darker: a live filter on a full-screen layer is not needed. */
 .stage__bg {
   position: absolute;
   inset: 0;
   z-index: 0;
   /* No flat wood colour under the photo: if the page is shown before it arrives (index.html gives up waiting after 4 s), the page colour shows. */
-  background: url(/collage/kitchen.webp) right 38% / max(calc(100 * var(--vw)), calc(224.93 * var(--vh))) auto no-repeat;
+  background: url(/collage/kitchen-blur3-v2.webp) right 38% / max(calc(100 * var(--vw)), calc(224.93 * var(--vh))) auto no-repeat;
   transform: scale(1.05);
 }
 
 /* A portrait screen shows a strip of the right side of the photo: it gets the right half, at the same size and place. */
 @media (max-aspect-ratio: 1/1) {
   .stage__bg {
-    background-image: url(/collage/kitchen-mobile.webp);
+    background-image: url(/collage/kitchen-mobile-blur3-v2.webp);
     background-size: max(calc(50 * var(--vw)), calc(112.465 * var(--vh))) auto;
   }
 }
@@ -146,9 +146,22 @@
   inset: 0;
   z-index: var(--z-fridge);
   overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Only the painted fridge and its interactive content own gestures; the kitchen stays native. */
+.fv .fridge__cut,
+.fv .fridge__kick,
+.fv .fridge__seam,
+.fv .door {
+  pointer-events: auto;
   touch-action: none;
   cursor: grab;
-  user-select: none;
+}
+
+.fv__slip {
+  pointer-events: auto;
 }
 
 .fv--panning {
