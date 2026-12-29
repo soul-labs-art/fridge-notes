@@ -384,6 +384,15 @@ read their Open Graph tags), and a path that is neither an app route nor a file 
 page. `public/robots.txt` and `public/sitemap.xml` carry the production origin as written. The
 server passes the visitor's `Accept-Language` to the API when it asks for a card's text.
 
+The titles and descriptions carry the phrases people search for (anonymous notes, shared fridge,
+communal computing; «notas anónimas», «heladera compartida», «muro de notas»), and the About dialog is
+a real page of text with a FAQ, in the rendered DOM and condensed in the `<noscript>`. `/` and `/about`
+also get `hreflang` alternates (`es`, `en` with `?lang=en`, `x-default` the Spanish one) and `og:locale`
+(`es_419` / `en_US`); a `WebApplication` JSON-LD node on `/` and a `FAQPage` on `/about` are written per
+language by `shareMetadata.ts`, which repeats the FAQ of `src/i18n/locales` (the runtime image ships only that
+file; a test keeps both equal). Noindex pages get none of this. `public/sitemap.xml` lists the four URLs
+(`/`, `/about`, each with `?lang=en`) with alternates and `lastmod`: update the date when a page's text changes.
+
 The site name Google shows comes from a `WebSite` JSON-LD node in `index.html` (name `fridge-notes`).
 The icons are in `public/`: `favicon.svg` for browsers, and `favicon-48/96/192.png`, `favicon.ico`
 (16/32/48) and `apple-touch-icon.png` for Google Search, which does not read SVG. They are

@@ -54,6 +54,25 @@ describe('the fridge credits modal', () => {
   })
 })
 
+describe('the about page is a real page', () => {
+  it.each([
+    ['es', 'Preguntas frecuentes', ['¿Es anónimo?', '¿Necesito cuenta?', '¿Cuánto dura una nota?', '¿Qué pasa cuando la heladera se llena?', '¿Puedo borrar mi nota?'], ['Qué es fridge-notes', 'Cómo funciona', 'Communal computing: un banco en internet']],
+    ['en', 'Frequently asked questions', ['Is it anonymous?', 'Do I need an account?', 'How long does a note last?', 'What happens when the fridge is full?', 'Can I delete my note?'], ['What fridge-notes is', 'How it works', 'Communal computing: a bench on the internet']],
+  ] as const)('shows the sections, the questions and the Spencer Chang essay in %s', async (lang, faq, questions, sections) => {
+    history.replaceState(null, '', '/about')
+    await i18n.changeLanguage(lang)
+    render(<App />)
+
+    const dialog = screen.getByRole('dialog')
+    for (const heading of sections) expect(within(dialog).getByRole('heading', { level: 2, name: heading })).not.toBeNull()
+    expect(within(dialog).getByRole('heading', { level: 2, name: faq })).not.toBeNull()
+    expect(within(dialog).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(questions)
+    expect(within(dialog).getByRole('link', { name: /The Internet Has No Benches/ }).getAttribute('href'))
+      .toBe('https://www.elysian.press/p/the-internet-has-no-benches')
+    expect(dialog.textContent).toMatch(lang === 'es' ? /150 notas/ : /150 notes/)
+  })
+})
+
 describe('the credits list the fridge magnets (S11)', () => {
   const credit = (label: string) =>
     screen.getByText((_, element) => element?.tagName === 'LI' && element.textContent?.startsWith(label) === true)
@@ -135,8 +154,8 @@ describe('the credits list the paper textures (S5, L18)', () => {
 
 describe('the page title follows the About dialog', () => {
   const TITLES = {
-    en: { home: 'fridge-notes · a shared fridge for anonymous notes', about: 'About this fridge · fridge-notes' },
-    es: { home: 'fridge-notes · una heladera compartida para notas anónimas', about: 'Sobre esta heladera · fridge-notes' },
+    en: { home: 'fridge-notes · anonymous notes on a shared fridge', about: 'About this fridge: anonymous notes · fridge-notes' },
+    es: { home: 'fridge-notes · notas anónimas en una heladera compartida', about: 'Sobre esta heladera: notas anónimas · fridge-notes' },
   } as const
   const closeButton = (label: string) => {
     const dialog = screen.getByRole('dialog', { name: label })
