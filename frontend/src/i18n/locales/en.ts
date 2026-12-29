@@ -305,7 +305,7 @@ const en: Messages = {
     about: 'About this fridge',
     project: 'fridge-notes is a shared fridge on the internet: a wall of anonymous notes where anyone leaves a note, with no account, and each one falls after seven days.',
     whatTitle: 'What fridge-notes is',
-    what: 'Picture the fridge of a shared house, but open to the world. Anyone can pin a note next to everyone else’s, without creating an account and without giving a name. Nothing is kept forever: each note falls after seven days and makes room for the next.',
+    what: 'Picture the fridge of a shared house, but open to the world. Anyone can pin a note next to everyone else’s, without creating an account and without giving a name. Each note falls from the live door after seven days. Memories of earlier moments are read-only.',
     howTitle: 'How it works',
     how1: 'Write or draw: a note can hold up to 280 characters of text, a freehand drawing and stickers.',
     how2: 'Stamps instead of likes: you can put a stamp on someone else’s note. There are no counts or rankings, and nobody knows how many stamps a note has.',

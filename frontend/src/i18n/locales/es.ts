@@ -301,7 +301,7 @@ const es = {
     about: 'Sobre esta heladera',
     project: 'fridge-notes es una heladera compartida en internet: un muro de notas anónimas donde cualquiera deja una nota, sin cuenta, y cada una cae a los siete días.',
     whatTitle: 'Qué es fridge-notes',
-    what: 'Imagina la heladera de una casa compartida, pero abierta al mundo. Cualquiera puede pegar una nota junto a las de otras personas, sin crear una cuenta y sin dar su nombre. Nada se archiva para siempre: cada nota cae a los siete días y deja sitio a las siguientes.',
+    what: 'Imagina la heladera de una casa compartida, pero abierta al mundo. Cualquiera puede pegar una nota junto a las de otras personas, sin crear una cuenta y sin dar su nombre. Cada nota cae de la puerta en vivo a los siete días. Los recuerdos de momentos anteriores son de solo lectura.',
     howTitle: 'Cómo funciona',
     how1: 'Escribe o dibuja: una nota puede llevar hasta 280 caracteres de texto, un dibujo a mano y stickers.',
     how2: 'Sellos en lugar de «me gusta»: puedes poner un sello en una nota ajena. No hay contadores ni rankings, y nadie sabe cuántos sellos tiene una nota.',

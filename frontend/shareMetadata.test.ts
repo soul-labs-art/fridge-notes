@@ -191,6 +191,27 @@ describe('language versions', () => {
   })
 })
 
+describe('noindex at parameters', () => {
+  it.each(['/?at=', '/about?at=2026-01-01T00:00:00Z', '/about?at='])(
+    'keeps %s noindex without indexable-only metadata, while preserving its page metadata',
+    async (url) => {
+      const fetchMock = stubApi()
+      const html = await render(url)
+      const about = url.startsWith('/about')
+      expect(robotsTag(url)).toBe('noindex')
+      expect(title(html)).toBe(about ? 'Sobre esta heladera: notas anónimas · fridge-notes' : 'fridge-notes · notas anónimas en una heladera compartida')
+      expect(canonical(html)).toBe(`${origin}${about ? '/about' : '/'}`)
+      expect(property(html, 'og:title')).toBe(title(html))
+      expect(property(html, 'og:url')).toBe(canonical(html))
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(html).not.toContain('hreflang=')
+      expect(html).not.toContain('property="og:locale')
+      const nodes = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]!))
+      expect(nodes.map((node) => node['@type'])).toEqual(['WebSite'])
+    },
+  )
+})
+
 describe('structured data per page', () => {
   const nodes = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]!))
   const ofType = (html: string, type: string) => nodes(html).filter((node) => node['@type'] === type)

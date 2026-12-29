@@ -73,6 +73,20 @@ describe('the about page is a real page', () => {
   })
 })
 
+describe('the live fridge and memories', () => {
+  it.each([
+    ['es', 'Cada nota cae de la puerta en vivo a los siete días. Los recuerdos de momentos anteriores son de solo lectura.', 'Nada se archiva para siempre'],
+    ['en', 'Each note falls from the live door after seven days. Memories of earlier moments are read-only.', 'Nothing is kept forever'],
+  ] as const)('describes the note and memories without a retention promise in %s', async (lang, copy, unsupported) => {
+    history.replaceState(null, '', '/about')
+    await i18n.changeLanguage(lang)
+    render(<App />)
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(copy, { exact: false })).toBeTruthy()
+    expect(dialog.textContent).not.toContain(unsupported)
+  })
+})
+
 describe('the credits list the fridge magnets (S11)', () => {
   const credit = (label: string) =>
     screen.getByText((_, element) => element?.tagName === 'LI' && element.textContent?.startsWith(label) === true)

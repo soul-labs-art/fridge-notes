@@ -127,6 +127,22 @@ describe('the app routes', () => {
     expect(text).toContain('og:image')
   })
 
+  it.each(['/?at=', '/about?at=2026-01-01T00:00:00Z', '/about?at='])(
+    'serves %s noindex without indexable-only metadata',
+    async (url) => {
+      const { response, status, text } = await get(url)
+      expect(status).toBe(200)
+      expect(response.headers.get('x-robots-tag')).toBe('noindex')
+      const about = url.startsWith('/about')
+      expect(title(text)).toBe(about ? 'Sobre esta heladera: notas anónimas · fridge-notes' : 'fridge-notes · notas anónimas en una heladera compartida')
+      expect(canonical(text)).toBe(`${origin}${about ? '/about' : '/'}`)
+      expect(text).not.toContain('hreflang=')
+      expect(text).not.toContain('property="og:locale')
+      const nodes = [...text.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((match) => JSON.parse(match[1]))
+      expect(nodes.map((node) => node['@type'])).toEqual(['WebSite'])
+    },
+  )
+
   it('keeps the renderer page out of search results', async () => {
     const { response, status } = await get('/_render/share?slug=global')
     expect(status).toBe(200)

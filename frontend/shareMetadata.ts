@@ -132,7 +132,7 @@ function jsonLd(node: object): string {
 
 const OG_LOCALES: Record<Locale, string> = { es: 'es_419', en: 'en_US' }
 
-function describePage(html: string, page: Page, locale: Locale, origin: string): string {
+function describePage(html: string, page: Page, locale: Locale, origin: string, indexable: boolean): string {
   const text = TEXT[locale]
   const suffix = locale === 'en' ? '?lang=en' : ''
   const path = `${origin}${page === 'about' ? '/about' : '/'}`
@@ -147,16 +147,20 @@ function describePage(html: string, page: Page, locale: Locale, origin: string):
     `<meta property="og:title" content="${escape(title)}">`,
     `<meta property="og:description" content="${escape(description)}">`,
     `<meta property="og:url" content="${escape(url)}">`,
-    `<meta property="og:locale" content="${OG_LOCALES[locale]}">`,
-    `<meta property="og:locale:alternate" content="${OG_LOCALES[locale === 'es' ? 'en' : 'es']}">`,
-    // The Spanish and English versions of this page point at each other; the Spanish one is the default.
-    `<link rel="alternate" hreflang="es" href="${escape(path)}">`,
-    `<link rel="alternate" hreflang="en" href="${escape(`${path}?lang=en`)}">`,
-    `<link rel="alternate" hreflang="x-default" href="${escape(path)}">`,
     // There is no static card image, so the plain summary card.
     `<meta name="twitter:card" content="summary">`,
   ]
-  if (page === 'home') {
+  if (indexable) {
+    tags.push(
+      `<meta property="og:locale" content="${OG_LOCALES[locale]}">`,
+      `<meta property="og:locale:alternate" content="${OG_LOCALES[locale === 'es' ? 'en' : 'es']}">`,
+      // The Spanish and English versions of this page point at each other; the Spanish one is the default.
+      `<link rel="alternate" hreflang="es" href="${escape(path)}">`,
+      `<link rel="alternate" hreflang="en" href="${escape(`${path}?lang=en`)}">`,
+      `<link rel="alternate" hreflang="x-default" href="${escape(path)}">`,
+    )
+  }
+  if (indexable && page === 'home') {
     tags.push(jsonLd({
       '@context': 'https://schema.org',
       '@type': 'WebApplication',
@@ -169,7 +173,7 @@ function describePage(html: string, page: Page, locale: Locale, origin: string):
       inLanguage: ['es', 'en'],
       description,
     }))
-  } else {
+  } else if (indexable) {
     tags.push(jsonLd({
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
@@ -192,7 +196,7 @@ export async function shareMetadata(html: string, requestUrl: string, api: strin
   const at = url.pathname === '/' ? url.searchParams.get('at') : null
   if (!note && !at) {
     const page = pageOf(url.pathname)
-    return page ? describePage(html, page, locale, options.origin) : html
+    return page ? describePage(html, page, locale, options.origin, robotsTag(requestUrl) !== 'noindex') : html
   }
   const query = new URLSearchParams(note ? { note } : { at: at! })
   if (lang) query.set('lang', lang)
